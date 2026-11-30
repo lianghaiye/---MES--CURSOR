@@ -159,6 +159,12 @@ const routes = [
     meta: { title: '齐套与供应看板', standalone: true },
   },
   {
+    path: '/board/purchase-trace/screen',
+    name: 'board-purchase-trace-screen',
+    component: () => import('@/views/board/PurchaseTraceBoardView.vue'),
+    meta: { title: '采购追溯看板', standalone: true },
+  },
+  {
     path: '/board/carousel/play/:schemeId',
     name: 'board-carousel-play',
     component: () => import('@/views/board/BoardCarouselPlayView.vue'),
@@ -1365,6 +1371,8 @@ const routes = [
         ...emptyChild('after-sales-service-orders', '服务工单'),
       },
       { path: 'after-sales/returns', ...emptyChild('after-sales-returns', '退换货') },
+      /* /board 裸路径落到看板列表，避免被通配重定向回首页 */
+      { path: 'board', redirect: '/board/catalog' },
       {
         path: 'board/catalog',
         name: 'board-catalog',
@@ -1388,6 +1396,12 @@ const routes = [
         name: 'board-kit-supply',
         component: () => import('@/views/board/KitSupplyBoardView.vue'),
         meta: { title: '齐套与供应看板' },
+      },
+      {
+        path: 'board/purchase-trace',
+        name: 'board-purchase-trace',
+        component: () => import('@/views/board/PurchaseTraceBoardView.vue'),
+        meta: { title: '采购追溯看板' },
       },
       { path: 'wms/warehouse', ...emptyChild('wms-warehouse', '仓储管理') },
       { path: 'qms/trace', ...emptyChild('qms-trace', '质量追溯') },

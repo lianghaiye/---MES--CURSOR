@@ -1,6 +1,7 @@
 /**
  * 关键件到货消息（站内提醒，非业务单据）
  * 入库确认后，命中主数据「关键件标识」的明细写入本列表；工作台待办展示今日到货数。
+ * 消息可带 salesOrderNo(销售订单号)：入库时按采购单反查写入，便于跳转到货跟踪「按销售订单」。
  */
 import { reactive, watch } from 'vue'
 import dayjs from 'dayjs'
@@ -11,6 +12,8 @@ import { materialInfoState } from '@/store/materialInfoStore'
 const STORAGE_KEY = 'i_doms_key_part_arrivals'
 const DATA_VERSION = 1
 const FLAG_SEED_KEY = 'i_doms_key_part_flag_seed_v1'
+/** 演示种子默认挂靠的销售订单号（与到货跟踪 SO 演示单一致） */
+const SEED_SALES_ORDER_NO = 'SO-ARRIVAL-DEMO-001'
 
 function nowText() {
   return dayjs().format('YYYY-MM-DD HH:mm:ss')
@@ -18,6 +21,74 @@ function nowText() {
 
 function uid(prefix = 'kpa') {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+}
+
+/**
+ * 按采购单号反查销售订单号（优先匹配物料行，否则用表头）
+ * 延迟 require，避免与 purchaseOrderStore 循环依赖
+ * @param {string} sourceOrderNo 采购单号 / 源单号
+ * @param {string} [itemCode] 物料编码，用于行级命中
+ * @returns {string}
+ */
+export function resolveSalesOrderNoFromPurchase(sourceOrderNo, itemCode) {
+  const poNo = String(sourceOrderNo || '').trim()
+  if (!poNo) return ''
+  try {
+    // eslint-disable-next-line global-require
+    const { purchaseOrderState } = require('@/store/purchaseOrderStore')
+    const po = (purchaseOrderState.orders || []).find((o) => {
+      const no = String(o.orderNo || '').trim()
+      const doc = String(o.docNo || '').trim()
+      return no === poNo || doc === poNo
+    })
+    if (!po) return ''
+    const code = String(itemCode || '').trim()
+    if (code) {
+      const line = (po.lineItems || []).find(
+        (l) => String(l.itemCode || l.productCode || '').trim() === code,
+      )
+      if (line) {
+        const fromArr = (line.sourceSalesOrderNos || [])
+          .map((n) => String(n || '').trim())
+          .filter(Boolean)
+        if (fromArr.length) return fromArr.join('、')
+        const lineSo = String(line.salesOrderNo || '').trim()
+        if (lineSo) return lineSo
+      }
+    }
+    return String(po.salesOrderNo || '').trim()
+  } catch {
+    return ''
+  }
+}
+
+/**
+ * 综合入库单字段 + 采购反查，得到应写入消息的销售订单号
+ * @param {object} order 入库单
+ * @param {object} line 入库明细行
+ * @param {string} sourceOrderNo 源采购单号
+ */
+function resolveSalesOrderNoForArrival(order, line, sourceOrderNo) {
+  // 入库单/行上若已带销售订单号，直接用（避免再查 PO）
+  const fromOrder = String(order?.salesOrderNo || order?.sourceSalesOrderNo || '').trim()
+  if (fromOrder) return fromOrder
+  const fromLine = String(line?.salesOrderNo || '').trim()
+  if (fromLine) return fromLine
+  const itemCode = String(line?.itemCode || line?.productCode || '').trim()
+  return resolveSalesOrderNoFromPurchase(sourceOrderNo, itemCode)
+}
+
+/** 历史本地缓存补全 salesOrderNo，不改已有非空值 */
+function backfillSalesOrderNo(messages) {
+  ;(messages || []).forEach((m) => {
+    if (String(m.salesOrderNo || '').trim()) return
+    m.salesOrderNo = resolveSalesOrderNoFromPurchase(m.sourceOrderNo, m.itemCode)
+    // 演示种子：采购反查不到时仍挂演示销售单，方便通知跳转验收
+    if (!String(m.salesOrderNo || '').trim() && String(m.id || '').startsWith('kpa-seed-')) {
+      m.salesOrderNo = m.id === 'kpa-seed-3' ? 'SO-20261102-AT' : SEED_SALES_ORDER_NO
+    }
+  })
+  return messages
 }
 
 function buildSeedMessages() {
@@ -36,6 +107,8 @@ function buildSeedMessages() {
       inboundDocNo: 'PDYK-20260920001',
       inboundLineId: 'ib-type-stocktake-1-l1',
       sourceOrderNo: 'PO20261028001',
+      // 演示：种子挂靠到货跟踪销售订单演示单，便于通知跳转验收
+      salesOrderNo: SEED_SALES_ORDER_NO,
       confirmedAt: base.subtract(1, 'hour').format('YYYY-MM-DD HH:mm:ss'),
       confirmer: 'admin1',
       readAt: '',
@@ -53,6 +126,7 @@ function buildSeedMessages() {
       inboundDocNo: 'CGRK-20261028012',
       inboundLineId: 'kpa-seed-2-line',
       sourceOrderNo: 'PO20261025008',
+      salesOrderNo: SEED_SALES_ORDER_NO,
       confirmedAt: base.subtract(3, 'hour').format('YYYY-MM-DD HH:mm:ss'),
       confirmer: 'admin1',
       readAt: '',
@@ -70,6 +144,7 @@ function buildSeedMessages() {
       inboundDocNo: '1-20260718-U001',
       inboundLineId: 'ib-unit-demo-single-l1',
       sourceOrderNo: 'PO20260718001',
+      salesOrderNo: 'SO-20261102-AT',
       confirmedAt: base.subtract(1, 'day').format('YYYY-MM-DD HH:mm:ss'),
       confirmer: 'admin1',
       readAt: base.subtract(20, 'minute').format('YYYY-MM-DD HH:mm:ss'),
@@ -122,7 +197,8 @@ function loadFromStorage() {
     if (!raw) return null
     const parsed = JSON.parse(raw)
     if (parsed?.version === DATA_VERSION && Array.isArray(parsed.messages)) {
-      return parsed.messages
+      // 旧缓存可能无 salesOrderNo，启动时按采购单补全
+      return backfillSalesOrderNo(parsed.messages)
     }
   } catch {
     /* ignore */
@@ -240,6 +316,11 @@ export function recordKeyPartArrivalsFromInbound(order, lines, opts = {}) {
 
     const itemName = line.itemName || line.productName || ''
     const unit = line.unit || line.inventoryUnit || ''
+    const sourceOrderNo = order.sourceOrderNo || order.purchaseOrderNo || ''
+    // 关联销售订单号：入库字段优先，否则按采购单反查
+    const salesOrderNo = resolveSalesOrderNoForArrival(order, line, sourceOrderNo)
+    // 文案后缀：有销售订单号才拼一段，避免空占位
+    const salesOrderHint = salesOrderNo ? `销售订单 ${salesOrderNo}。` : ''
     keyPartArrivalState.messages.unshift({
       id: uid(),
       itemCode,
@@ -252,7 +333,8 @@ export function recordKeyPartArrivalsFromInbound(order, lines, opts = {}) {
       inboundOrderId: order.id || '',
       inboundDocNo: docNo,
       inboundLineId: lineId,
-      sourceOrderNo: order.sourceOrderNo || order.purchaseOrderNo || '',
+      sourceOrderNo,
+      salesOrderNo,
       confirmedAt,
       confirmer: operator,
       readAt: '',
@@ -265,7 +347,7 @@ export function recordKeyPartArrivalsFromInbound(order, lines, opts = {}) {
       publishMessage('KEY_PART_ARRIVED', {
         bizNo: docNo || itemCode,
         itemCode,
-        vars: { itemName, qty, unit, itemCode },
+        vars: { itemName, qty, unit, itemCode, salesOrderNo, salesOrderHint },
       })
     } catch {
       /* ignore */

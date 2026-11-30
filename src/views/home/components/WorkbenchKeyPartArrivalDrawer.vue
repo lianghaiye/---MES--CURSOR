@@ -25,7 +25,7 @@
       :columns="columns"
       :data-source="displayRows"
       :pagination="{ pageSize: 8, hideOnSinglePage: true }"
-      :scroll="{ x: 860 }"
+      :scroll="{ x: 1020 }"
       :locale="{ emptyText: filter === 'unread' ? '暂无未读关键件到货' : '暂无关键件到货记录' }"
       :row-class-name="(record) => (record.readAt ? '' : 'row-unread')"
     >
@@ -43,6 +43,16 @@
         <template v-else-if="column.key === 'qty'">
           {{ formatQty(record.qty) }}{{ record.unit ? ` ${record.unit}` : '' }}
         </template>
+        <template v-else-if="column.key === 'salesOrderNo'">
+          <a
+            v-if="record.salesOrderNo"
+            class="link-code"
+            @click.prevent="goBySalesOrder(record)"
+          >
+            {{ record.salesOrderNo }}
+          </a>
+          <span v-else>—</span>
+        </template>
         <template v-else-if="column.key === 'doc'">
           <a v-if="record.inboundOrderId || record.inboundDocNo" @click.prevent="goInbound(record)">
             {{ record.inboundDocNo || '入库单' }}
@@ -53,6 +63,14 @@
           <a-space>
             <a-button v-if="!record.readAt" type="link" size="small" @click="onMarkRead(record)">
               已读
+            </a-button>
+            <a-button
+              v-if="record.salesOrderNo"
+              type="link"
+              size="small"
+              @click="goBySalesOrder(record)"
+            >
+              按销售单
             </a-button>
             <a-button
               v-if="record.inboundOrderId || record.inboundDocNo"
@@ -107,9 +125,10 @@ const columns = [
   { title: '关键件', key: 'item', width: 200 },
   { title: '数量', key: 'qty', width: 100, align: 'right' },
   { title: '仓库', dataIndex: 'warehouse', width: 100, ellipsis: true },
+  { title: '销售订单', key: 'salesOrderNo', width: 150, ellipsis: true },
   { title: '入库单', key: 'doc', width: 150 },
   { title: '到货时间', dataIndex: 'confirmedAt', width: 160 },
-  { title: '操作', key: 'actions', fixed: 'right', width: 140 },
+  { title: '操作', key: 'actions', fixed: 'right', width: 180 },
 ]
 
 watch(
@@ -144,6 +163,23 @@ function goInbound(record) {
     router.push({ path: '/inventory/inbound', query: { docNo: record.inboundDocNo } })
   }
 }
+
+/** 跳转到货跟踪「按销售订单」，带上消息里的销售订单号 */
+function goBySalesOrder(record) {
+  const so = String(record?.salesOrderNo || '').trim()
+  if (!so) {
+    message.warning('该到货记录未关联销售订单号')
+    return
+  }
+  markKeyPartArrivalRead(record.id)
+  const path = '/production/arrival-tracking'
+  openTab(path, '到货跟踪')
+  router.push({
+    path,
+    query: { tab: 'by-sales-order', salesOrderNo: so },
+  })
+  emit('update:open', false)
+}
 </script>
 
 <style scoped lang="less">
@@ -171,6 +207,11 @@ function goInbound(record) {
 .item-meta {
   color: rgba(0, 0, 0, 0.45);
   font-size: 12px;
+}
+
+.link-code {
+  color: #1677ff;
+  cursor: pointer;
 }
 
 :deep(.row-unread) td {

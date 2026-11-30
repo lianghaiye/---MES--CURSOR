@@ -4,7 +4,8 @@ import { createBoardCatalogSeed } from '@/mock/boardCatalogSeed'
 
 const STORAGE_KEY = 'i_doms_board_catalog'
 const SEED_VERSION_KEY = 'i_doms_board_catalog_seed_v'
-const CURRENT_SEED_VERSION = '2'
+/** 升版本可让本地缓存失效并重新灌入种子（含新增看板） */
+const CURRENT_SEED_VERSION = '3'
 
 function nowText() {
   return dayjs().format('YYYY-MM-DD HH:mm:ss')

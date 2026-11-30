@@ -18,5 +18,13 @@ export function createBoardCatalogSeed() {
       enabled: true,
       updatedAt: now,
     },
+    {
+      id: 'board-purchase-trace',
+      code: 'purchase-trace',
+      name: '采购追溯看板',
+      playPath: '/board/purchase-trace/screen',
+      enabled: true,
+      updatedAt: now,
+    },
   ]
 }
