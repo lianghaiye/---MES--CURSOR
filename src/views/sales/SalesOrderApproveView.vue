@@ -11,9 +11,7 @@
             <a-tag :color="salesOrderStatusColor(record.progressStatus)">
               {{ record.progressStatus }}
             </a-tag>
-            <a-tag :color="salesDeliveryStatusColor(record.deliveryStatus)">
-              {{ record.deliveryStatus || '未发货' }}
-            </a-tag>
+            <SalesOrderFulfillmentTags :order="record" />
           </div>
         </div>
 
@@ -191,7 +189,8 @@ import {
   isShipAttachmentFeatureEnabled,
 } from '@/store/functionParamStore'
 import { filterColumnsBySalesOrderDiscount } from '@/utils/salesOrderPricing'
-import { salesOrderStatusColor, salesDeliveryStatusColor } from '@/utils/salesOrderStatus'
+import { salesOrderStatusColor } from '@/utils/salesOrderStatus'
+import SalesOrderFulfillmentTags from './components/SalesOrderFulfillmentTags.vue'
 import SalesOrderBasicInfoSection from './components/SalesOrderBasicInfoSection.vue'
 import SalesOrderStockRemindPanel from './components/SalesOrderStockRemindPanel.vue'
 import {

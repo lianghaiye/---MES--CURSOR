@@ -25,6 +25,7 @@
 import { computed } from 'vue'
 import { isSalesOrderDiscountEnabled } from '@/store/functionParamStore'
 import { DISCOUNT_STRATEGY_LABELS } from '@/utils/salesOrderPricing'
+import { formatSalesOrderFulfillmentStatus } from '@/utils/salesOrderFulfillmentStatus'
 
 const props = defineProps({
   order: { type: Object, required: true },
@@ -43,7 +44,7 @@ const metaItems = computed(() => {
   const o = props.order
   return [
     { key: 'progressStatus', label: '状态', value: display(o.progressStatus) },
-    { key: 'deliveryStatus', label: '发货状态', value: display(o.deliveryStatus) },
+    { key: 'deliveryStatus', label: '发货状态', value: formatSalesOrderFulfillmentStatus(o) },
     { key: 'creator', label: '创建人', value: display(o.creator) },
     { key: 'createdAt', label: '创建时间', value: display(o.createdAt) },
     { key: 'approver', label: '审批人', value: display(o.approver) },
