@@ -136,6 +136,7 @@ export const sideMenus = {
   ],
   inventory: [
     { key: 'pending-outbound', label: '待出库列表', path: '/inventory/pending-outbound' },
+    { key: 'pending-io-summary', label: '待入待出统计', path: '/inventory/pending-io-summary' },
     { key: 'outbound', label: '出库管理', path: '/inventory/outbound' },
     { key: 'pending-inbound', label: '待入库列表', path: '/inventory/pending-inbound' },
     { key: 'inbound', label: '入库管理', path: '/inventory/inbound' },
@@ -546,6 +547,7 @@ export const routeTitles = {
   '/inventory/inbound-details': '入库详情',
   '/inventory/outbound': '出库管理',
   '/inventory/pending-outbound': '待出库列表',
+  '/inventory/pending-io-summary': '待入待出统计',
   '/inventory/outbound/:id': '出库单详情',
   '/inventory/sales-outbound': '出库管理',
   '/inventory/inbound': '入库管理',
