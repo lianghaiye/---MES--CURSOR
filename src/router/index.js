@@ -761,6 +761,12 @@ const routes = [
         meta: { title: '待出库列表' },
       },
       {
+        path: 'inventory/pending-io-summary',
+        name: 'inventory-pending-io-summary',
+        component: () => import('@/views/inventory/PendingIoSummaryView.vue'),
+        meta: { title: '待入待出统计' },
+      },
+      {
         path: 'inventory/outbound/:id/edit',
         name: 'inventory-outbound-edit',
         component: () => import('@/views/inventory/OutboundOrderEditView.vue'),

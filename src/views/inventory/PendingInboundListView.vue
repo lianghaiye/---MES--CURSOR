@@ -577,14 +577,19 @@ const appliedFilters = ref({ ...filters })
 const selectedOrderIds = ref([])
 const pagination = reactive({ current: 1, pageSize: 10 })
 
+/** 地址栏带入单号 / 物料编码时写入筛选。query 被清掉（从统计页看全部）时同步清空，避免还停在上一颗物料 */
 function applyFiltersFromRouteQuery() {
   const docNo = String(route.query.docNo || route.query.keyword || '').trim()
   const itemCode = String(route.query.itemCode || '').trim()
   const sourceOrderNo = String(route.query.sourceOrderNo || '').trim()
-  if (!docNo && !itemCode && !sourceOrderNo) return
-  if (docNo) filters.docNo = docNo
-  if (itemCode) filters.itemCode = itemCode
-  if (sourceOrderNo) filters.sourceOrderNo = sourceOrderNo
+  const changed =
+    filters.docNo !== docNo ||
+    filters.itemCode !== itemCode ||
+    filters.sourceOrderNo !== sourceOrderNo
+  if (!changed) return
+  filters.docNo = docNo
+  filters.itemCode = itemCode
+  filters.sourceOrderNo = sourceOrderNo
   appliedFilters.value = { ...filters }
   pagination.current = 1
 }
