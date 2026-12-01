@@ -4,34 +4,13 @@
       <a-form layout="inline" class="filter-form horizontal-form" :model="filters">
         <a-row :gutter="[12, 8]" style="width: 100%">
           <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="申请单号">
-              <a-input
-                v-model:value="filters.reqNo"
-                allow-clear
-                placeholder="搜索申请单号"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="申请状态">
+            <a-form-item label="状态">
               <a-select
                 v-model:value="filters.auditStatus"
                 allow-clear
                 placeholder="全部"
                 size="small"
                 :options="auditStatusOptions"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="领料方式">
-              <a-select
-                v-model:value="filters.mode"
-                allow-clear
-                placeholder="全部"
-                size="small"
-                :options="modeOptions"
               />
             </a-form-item>
           </a-col>
@@ -47,11 +26,51 @@
             </a-form-item>
           </a-col>
           <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="工单号">
+            <a-form-item label="申请单号">
               <a-input
-                v-model:value="filters.workOrderNo"
+                v-model:value="filters.reqNo"
                 allow-clear
-                placeholder="关联工单"
+                placeholder="搜索申请单号"
+                size="small"
+              />
+            </a-form-item>
+          </a-col>
+          <a-col :xs="24" :sm="12" :md="6">
+            <a-form-item label="产品名称">
+              <a-input
+                v-model:value="filters.productName"
+                allow-clear
+                placeholder="请输入"
+                size="small"
+              />
+            </a-form-item>
+          </a-col>
+          <a-col :xs="24" :sm="12" :md="6">
+            <a-form-item label="产品编号">
+              <a-input
+                v-model:value="filters.productCode"
+                allow-clear
+                placeholder="请输入"
+                size="small"
+              />
+            </a-form-item>
+          </a-col>
+          <a-col :xs="24" :sm="12" :md="6">
+            <a-form-item label="规格型号">
+              <a-input
+                v-model:value="filters.specModel"
+                allow-clear
+                placeholder="请输入"
+                size="small"
+              />
+            </a-form-item>
+          </a-col>
+          <a-col :xs="24" :sm="12" :md="6">
+            <a-form-item label="出库单号">
+              <a-input
+                v-model:value="filters.outboundDocNo"
+                allow-clear
+                placeholder="请输入"
                 size="small"
               />
             </a-form-item>
@@ -66,7 +85,16 @@
               />
             </a-form-item>
           </a-col>
-          <a-col :xs="24" :sm="12" :md="8">
+          <a-col :xs="24" :sm="12" :md="6">
+            <a-form-item label="申请时间">
+              <a-range-picker
+                v-model:value="filters.createdRange"
+                size="small"
+                style="width: 100%"
+              />
+            </a-form-item>
+          </a-col>
+          <a-col :xs="24" :sm="12" :md="6">
             <a-form-item class="filter-actions-item">
               <a-space>
                 <a-button type="primary" size="small" @click="handleSearch">搜索</a-button>
@@ -88,6 +116,14 @@
         <a-button size="small" @click="openExportModal">导出</a-button>
       </a-space>
       <a-space :size="4" class="toolbar-icons">
+        <!-- 视图切换（单据视图 / 明细视图）+ 默认视图设置 -->
+        <LayoutModeSwitch
+          :model-value="layoutMode"
+          :storage-key="LAYOUT_STORAGE_KEY"
+          :options="LAYOUT_OPTIONS"
+          default-fallback="table"
+          @update:model-value="setLayoutMode"
+        />
         <a-tooltip title="刷新">
           <a-button type="text" size="small" @click="handleRefresh">
             <ReloadOutlined />
@@ -99,15 +135,76 @@
     <a-alert type="info" show-icon class="summary-bar" :banner="false">
       <template #message>
         <span>
-          当前表格已选择 <strong>{{ selectedRowKeys.length }}</strong> 项
-          <a-button type="link" size="small" @click="selectedRowKeys = []">清空</a-button>
-          共计 {{ filteredList.length }} 条数据
+          当前表格已选择
+          <strong>{{ isDetailView ? selectedDetailKeys.length : selectedRowKeys.length }}</strong>
+          项
+          <a-button type="link" size="small" @click="clearSelection">清空</a-button>
+          <template v-if="isDetailView">共计 {{ detailRows.length }} 条明细</template>
+          <template v-else>共计 {{ filteredList.length }} 条数据</template>
         </span>
       </template>
     </a-alert>
 
     <div class="table-card">
+      <!-- 明细视图：一行一个产品（物料），申请单级字段按申请单合并单元格（与销售明细列表一致） -->
       <a-table
+        v-if="isDetailView"
+        :columns="mergedDetailColumns"
+        :data-source="pagedDetailRows"
+        row-key="rowKey"
+        size="small"
+        bordered
+        :pagination="false"
+        :scroll="{ x: detailScrollX }"
+        :row-selection="detailRowSelection"
+      >
+        <template #bodyCell="{ column, record, index }">
+          <template v-if="column.key === 'index'">
+            {{ (pagination.current - 1) * pagination.pageSize + index + 1 }}
+          </template>
+          <template v-else-if="column.key === 'auditStatus'">
+            <a-tag :color="auditColor(record.auditStatus)">{{ record.auditStatus }}</a-tag>
+          </template>
+          <template v-else-if="column.key === 'outboundStatus'">
+            <a-badge :status="statusBadge(record.outboundStatus)" :text="record.outboundStatus" />
+          </template>
+          <template v-else-if="column.key === 'reqNo'">
+            <a class="link-code" @click.prevent="goDetail(record.req)">{{ record.reqNo }}</a>
+          </template>
+          <template v-else-if="column.key === 'mode'">
+            <a-tag :color="modeColor(record.mode)">{{ record.modeLabel }}</a-tag>
+          </template>
+          <template v-else-if="column.key === 'outboundDocNo'">
+            <template v-if="outboundLinksOf(record.req).length">
+              <a
+                v-for="(link, idx) in outboundLinksOf(record.req)"
+                :key="link.id || link.docNo"
+                class="link-code"
+                @click.prevent="goOutbound(link)"
+              >
+                {{ link.docNo
+                }}<template v-if="idx < outboundLinksOf(record.req).length - 1">、</template>
+              </a>
+            </template>
+            <span v-else class="muted">—</span>
+          </template>
+          <template v-else-if="column.key === 'action'">
+            <a-space :size="4">
+              <a-button type="link" size="small" @click="goDetail(record.req)">详情</a-button>
+              <a-button type="link" size="small" @click="openPrintOne(record.req)">打印</a-button>
+              <template v-if="record.auditStatus === MATERIAL_REQ_AUDIT.PENDING">
+                <a-button type="link" size="small" @click="onApprove(record.req)">通过</a-button>
+                <a-button type="link" size="small" danger @click="onReject(record.req)">
+                  驳回
+                </a-button>
+              </template>
+            </a-space>
+          </template>
+        </template>
+      </a-table>
+
+      <a-table
+        v-else
         :columns="columns"
         :data-source="pagedList"
         row-key="id"
@@ -174,7 +271,7 @@
         <a-pagination
           v-model:current="pagination.current"
           v-model:page-size="pagination.pageSize"
-          :total="filteredList.length"
+          :total="isDetailView ? detailRows.length : filteredList.length"
           size="small"
           show-size-changer
           :page-size-options="['10', '20', '50']"
@@ -222,7 +319,10 @@ import {
   MATERIAL_REQ_AUDIT_OPTIONS,
   isMaterialOutboundSkipApproval,
 } from '@/store/mobileMaterialReqStore'
+import dayjs from 'dayjs'
 import ExportExcelModal from '@/components/ExportExcelModal.vue'
+import LayoutModeSwitch from '@/components/LayoutModeSwitch.vue'
+import { getDefaultLayoutMode } from '@/utils/layoutModePreference'
 import MaterialRequisitionPrintModal from '@/views/production/components/MaterialRequisitionPrintModal.vue'
 import { useListExport } from '@/composables/useListExport'
 import {
@@ -232,13 +332,31 @@ import {
 
 const router = useRouter()
 
+// 视图：table=单据视图（一行一张申请单）；detail=明细视图（一行一个产品）
+const LAYOUT_STORAGE_KEY = 'i_doms_material_req_layout'
+const LAYOUT_OPTIONS = [
+  { value: 'table', label: '单据视图' },
+  { value: 'detail', label: '明细视图' },
+]
+const layoutMode = ref(
+  getDefaultLayoutMode(
+    LAYOUT_STORAGE_KEY,
+    LAYOUT_OPTIONS.map((o) => o.value),
+    'table',
+  ),
+)
+const isDetailView = computed(() => layoutMode.value === 'detail')
+
 const filters = reactive({
-  reqNo: '',
-  mode: undefined,
-  auditStatus: undefined,
+  auditStatus: undefined, // 状态（申请状态）
   outboundStatus: undefined,
-  workOrderNo: '',
+  reqNo: '',
+  productName: '',
+  productCode: '',
+  specModel: '',
+  outboundDocNo: '',
   applicant: '',
+  createdRange: null, // 申请时间范围 [dayjs, dayjs]
 })
 
 const applied = reactive({ ...filters })
@@ -248,14 +366,10 @@ const pagination = reactive({
   pageSize: 10,
 })
 
+// 单据视图勾选的申请单 id
 const selectedRowKeys = ref([])
-
-const modeOptions = [
-  { label: '工单领料', value: MATERIAL_REQ_MODES.WORK_ORDER },
-  { label: '工单领料（多工单）', value: MATERIAL_REQ_MODES.BATCH },
-  { label: '订单领料', value: MATERIAL_REQ_MODES.SALES_ORDER },
-  { label: '快速领料', value: MATERIAL_REQ_MODES.QUICK },
-]
+// 明细视图勾选的明细行 key（`${申请单id}-${行序号}`）
+const selectedDetailKeys = ref([])
 
 const auditStatusOptions = MATERIAL_REQ_AUDIT_OPTIONS
 
@@ -293,10 +407,40 @@ const printRecords = ref([])
 
 const allList = computed(() => listMobileMaterialReqs())
 
+/** 产品类条件（产品名称 / 编号 / 规格型号）是否有填写：作用于申请单下的物料明细行 */
+const hasProductFilter = computed(() =>
+  Boolean(applied.productName.trim() || applied.productCode.trim() || applied.specModel.trim()),
+)
+
+/** 某物料明细行是否满足产品类条件（未填条件则恒为真） */
+function lineMatchesProduct(line) {
+  const name = applied.productName.trim().toLowerCase()
+  const code = applied.productCode.trim().toLowerCase()
+  const spec = applied.specModel.trim().toLowerCase()
+  const has = (v, kw) =>
+    String(v || '')
+      .toLowerCase()
+      .includes(kw)
+  if (name && !has(line.itemName, name)) return false
+  if (code && !has(line.itemCode, code)) return false
+  if (spec && !has(line.specModel, spec)) return false
+  return true
+}
+
+/** 申请单上满足产品类条件的明细行；未填产品条件时返回全部行 */
+function matchedLines(record) {
+  const lines = record.lines || []
+  return hasProductFilter.value ? lines.filter(lineMatchesProduct) : lines
+}
+
 const filteredList = computed(() => {
   const reqNo = applied.reqNo.trim().toLowerCase()
-  const wo = applied.workOrderNo.trim().toLowerCase()
+  const outDocNo = applied.outboundDocNo.trim().toLowerCase()
   const applicant = applied.applicant.trim().toLowerCase()
+  // 申请时间范围：按天闭区间比较
+  const range = applied.createdRange
+  const rangeStart = range?.[0] ? dayjs(range[0]).startOf('day') : null
+  const rangeEnd = range?.[1] ? dayjs(range[1]).endOf('day') : null
   return allList.value.filter((r) => {
     if (
       reqNo &&
@@ -305,7 +449,6 @@ const filteredList = computed(() => {
         .includes(reqNo)
     )
       return false
-    if (applied.mode && r.mode !== applied.mode) return false
     if (applied.auditStatus && r.auditStatus !== applied.auditStatus) return false
     if (applied.outboundStatus && r.outboundStatus !== applied.outboundStatus) return false
     if (
@@ -315,20 +458,159 @@ const filteredList = computed(() => {
         .includes(applicant)
     )
       return false
-    if (wo) {
-      const text = `${relatedWorkOrderText(r)} ${r.workOrderCode || ''} ${(r.workOrders || [])
-        .map((w) => w.code)
-        .join(' ')}`.toLowerCase()
-      if (!text.includes(wo)) return false
+    // 出库单号：一张申请单可能关联多张出库单，任一命中即可
+    if (outDocNo && !outboundLinksOf(r).some((o) => o.docNo.toLowerCase().includes(outDocNo)))
+      return false
+    if (rangeStart || rangeEnd) {
+      const created = dayjs(r.createdAt)
+      if (!created.isValid()) return false
+      if (rangeStart && created.isBefore(rangeStart)) return false
+      if (rangeEnd && created.isAfter(rangeEnd)) return false
     }
+    // 产品类条件：至少有一条明细行命中
+    if (hasProductFilter.value && !matchedLines(r).length) return false
     return true
   })
+})
+
+/**
+ * 明细视图数据：申请单按物料明细拆成多行（一行一个产品）。
+ * 申请单没有明细时仍保留一行占位，避免单据在明细视图里「消失」。
+ */
+const detailRows = computed(() => {
+  const rows = []
+  filteredList.value.forEach((r) => {
+    const lines = matchedLines(r)
+    const base = {
+      req: r,
+      reqId: r.id,
+      reqNo: r.reqNo,
+      auditStatus: r.auditStatus,
+      outboundStatus: r.outboundStatus,
+      mode: r.mode,
+      modeLabel: r.modeLabel,
+      workOrderText: relatedWorkOrderText(r),
+      workshop: r.workshop,
+      applicant: r.applicant,
+      createdAt: r.createdAt,
+    }
+    if (!lines.length) {
+      rows.push({ ...base, rowKey: `${r.id}-0`, qtyText: '—' })
+      return
+    }
+    lines.forEach((l, idx) => {
+      const qty = l.shipQty
+      rows.push({
+        ...base,
+        rowKey: `${r.id}-${idx}`,
+        itemName: l.itemName,
+        itemCode: l.itemCode,
+        specModel: l.specModel,
+        material: l.material,
+        drawingNo: l.drawingNo,
+        // 申领数量拼单位，如「10 件」
+        qtyText: qty == null || qty === '' ? '—' : `${qty}${l.unit ? ` ${l.unit}` : ''}`,
+      })
+    })
+  })
+  return rows
 })
 
 const pagedList = computed(() => {
   const start = (pagination.current - 1) * pagination.pageSize
   return filteredList.value.slice(start, start + pagination.pageSize)
 })
+
+const pagedDetailRows = computed(() => {
+  const start = (pagination.current - 1) * pagination.pageSize
+  return detailRows.value.slice(start, start + pagination.pageSize)
+})
+
+/** 当前选中的申请单 id：单据视图直接取勾选；明细视图由勾选的明细行反推（去重） */
+const selectedReqIds = computed(() => {
+  if (!isDetailView.value) return selectedRowKeys.value
+  const keySet = new Set(selectedDetailKeys.value)
+  return [...new Set(detailRows.value.filter((r) => keySet.has(r.rowKey)).map((r) => r.reqId))]
+})
+
+// ===== 明细视图列 =====
+// 申请单级字段：同一申请单的多行合并单元格（仅当前页内合并）
+const DETAIL_MERGE_KEYS = new Set([
+  'auditStatus',
+  'outboundStatus',
+  'reqNo',
+  'mode',
+  'workOrderText',
+  'workshop',
+  'outboundDocNo',
+  'applicant',
+  'createdAt',
+  'action',
+])
+
+const detailColumns = [
+  { title: '序号', key: 'index', width: 56, align: 'center', fixed: 'left' },
+  { title: '状态', key: 'auditStatus', width: 90, fixed: 'left' },
+  { title: '出库状态', key: 'outboundStatus', width: 100, fixed: 'left' },
+  { title: '申请单号', key: 'reqNo', width: 150, fixed: 'left' },
+  { title: '领料方式', key: 'mode', width: 110 },
+  {
+    title: '关联工单',
+    key: 'workOrderText',
+    dataIndex: 'workOrderText',
+    width: 180,
+    ellipsis: true,
+  },
+  { title: '产品名称', key: 'itemName', dataIndex: 'itemName', width: 150, ellipsis: true },
+  { title: '产品编号', key: 'itemCode', dataIndex: 'itemCode', width: 130, ellipsis: true },
+  { title: '规格型号', key: 'specModel', dataIndex: 'specModel', width: 120, ellipsis: true },
+  { title: '材质', key: 'material', dataIndex: 'material', width: 90, ellipsis: true },
+  { title: '图号', key: 'drawingNo', dataIndex: 'drawingNo', width: 110, ellipsis: true },
+  { title: '申领数量', key: 'qtyText', dataIndex: 'qtyText', width: 100, align: 'right' },
+  { title: '领用车间', key: 'workshop', dataIndex: 'workshop', width: 110 },
+  { title: '出库单号', key: 'outboundDocNo', width: 200 },
+  { title: '申请人', key: 'applicant', dataIndex: 'applicant', width: 90 },
+  { title: '申请时间', key: 'createdAt', dataIndex: 'createdAt', width: 170 },
+  // 操作列：与单据视图一致，按申请单合并，固定右侧
+  { title: '操作', key: 'action', width: 200, fixed: 'right' },
+]
+
+const detailScrollX = detailColumns.reduce((sum, c) => sum + (Number(c.width) || 0), 0)
+
+/** 当前页每行的 rowSpan：同申请单连续行的首行 = 该申请单在本页的行数，其余为 0 */
+const detailRowSpans = computed(() => {
+  const list = pagedDetailRows.value
+  const spans = new Array(list.length).fill(1)
+  let i = 0
+  while (i < list.length) {
+    let j = i + 1
+    while (j < list.length && list[j].reqId === list[i].reqId) j += 1
+    spans[i] = j - i
+    for (let k = i + 1; k < j; k += 1) spans[k] = 0
+    i = j
+  }
+  return spans
+})
+
+const mergedDetailColumns = computed(() =>
+  detailColumns.map((col) => {
+    if (!DETAIL_MERGE_KEYS.has(col.key)) return col
+    return {
+      ...col,
+      customCell: (_record, index) => ({
+        rowSpan: detailRowSpans.value[index] ?? 1,
+        style: { verticalAlign: 'middle' },
+      }),
+    }
+  }),
+)
+
+const detailRowSelection = computed(() => ({
+  selectedRowKeys: selectedDetailKeys.value,
+  onChange: (keys) => {
+    selectedDetailKeys.value = keys
+  },
+}))
 
 const exportFlatRows = computed(() =>
   flattenMaterialRequisitionRows(filteredList.value, {
@@ -338,7 +620,7 @@ const exportFlatRows = computed(() =>
 )
 const selectedExportFlatRows = computed(() =>
   flattenMaterialRequisitionRows(
-    allList.value.filter((r) => selectedRowKeys.value.includes(r.id)),
+    allList.value.filter((r) => selectedReqIds.value.includes(r.id)),
     { relatedWorkOrderText, relatedProductText },
   ),
 )
@@ -370,17 +652,34 @@ const rowSelection = computed(() => ({
 watch(
   () => [
     applied.reqNo,
-    applied.mode,
     applied.auditStatus,
     applied.outboundStatus,
-    applied.workOrderNo,
+    applied.productName,
+    applied.productCode,
+    applied.specModel,
+    applied.outboundDocNo,
     applied.applicant,
+    applied.createdRange,
   ],
   () => {
     pagination.current = 1
-    selectedRowKeys.value = []
+    clearSelection()
   },
 )
+
+/** 切换视图：回到第一页并清空勾选（两种视图的行结构不同） */
+function setLayoutMode(mode) {
+  if (layoutMode.value === mode) return
+  layoutMode.value = mode
+  pagination.current = 1
+  clearSelection()
+}
+
+/** 清空两种视图的勾选 */
+function clearSelection() {
+  selectedRowKeys.value = []
+  selectedDetailKeys.value = []
+}
 
 onMounted(() => {
   refreshMobileMaterialReqs()
@@ -391,12 +690,15 @@ function handleSearch() {
 }
 
 function handleReset() {
-  filters.reqNo = ''
-  filters.mode = undefined
   filters.auditStatus = undefined
   filters.outboundStatus = undefined
-  filters.workOrderNo = ''
+  filters.reqNo = ''
+  filters.productName = ''
+  filters.productCode = ''
+  filters.specModel = ''
+  filters.outboundDocNo = ''
   filters.applicant = ''
+  filters.createdRange = null
   Object.assign(applied, { ...filters })
 }
 
@@ -421,11 +723,11 @@ function openPrintOne(record) {
 }
 
 function openPrintModal() {
-  if (!selectedRowKeys.value.length) {
+  if (!selectedReqIds.value.length) {
     message.warning('请先选择要打印的领料申请')
     return
   }
-  const targets = filteredList.value.filter((r) => selectedRowKeys.value.includes(r.id))
+  const targets = filteredList.value.filter((r) => selectedReqIds.value.includes(r.id))
   if (!targets.length) {
     message.warning('未找到可打印的领料申请')
     return
