@@ -22,7 +22,7 @@ export const BOM_FULFILLMENT_PATH_LABELS = {
 /** 字段展示名：说明 BOM 从哪来（产品库 / 设计任务） */
 export const BOM_FULFILLMENT_FIELD_LABEL = 'BOM来源'
 
-export const WORK_ITEM_STATUS_PENDING_BOM = '待BOM'
+export const WORK_ITEM_STATUS_PENDING_BOM = '设计中'
 
 export function bomFulfillmentPathLabel(path) {
   return BOM_FULFILLMENT_PATH_LABELS[path] || '—'

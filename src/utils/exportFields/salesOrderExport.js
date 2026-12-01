@@ -1,6 +1,7 @@
 import { cell, numCell } from './exportFieldHelpers'
 
 import { DISCOUNT_STRATEGY_LABELS } from '@/utils/salesOrderPricing'
+import { formatSalesOrderFulfillmentStatus } from '@/utils/salesOrderFulfillmentStatus'
 
 function formatDateTime(val) {
   if (!val) return ''
@@ -11,7 +12,11 @@ export const salesOrderExportFields = [
   { key: 'progressStatus', title: '状态', getValue: (row) => cell(row, 'progressStatus') },
   { key: 'orderNo', title: '销售单号', getValue: (row) => cell(row, 'orderNo') },
   { key: 'customerName', title: '客户名称', getValue: (row) => cell(row, 'customerName') },
-  { key: 'deliveryStatus', title: '发货状态', getValue: (row) => cell(row, 'deliveryStatus') },
+  {
+    key: 'deliveryStatus',
+    title: '发货状态',
+    getValue: (row) => formatSalesOrderFulfillmentStatus(row),
+  },
   { key: 'totalQty', title: '销售数量', getValue: (row) => numCell(row.totalQty, 0) },
   {
     key: 'totalIssuedQty',

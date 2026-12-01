@@ -1113,7 +1113,7 @@ function openExceptionCreate() {
 .outsourcing-order-detail-page {
   margin: -12px;
   padding: 12px;
-  min-height: calc(100vh - 112px);
+  min-height: calc(var(--vh-z, 100vh) - 112px);
   background: var(--page-bg, #f0f2f5);
   display: flex;
   flex-direction: column;

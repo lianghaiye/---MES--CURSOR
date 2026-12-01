@@ -243,7 +243,7 @@ function scrollTo(selector) {
 .prd-page {
   margin: -12px;
   padding: 12px;
-  height: calc(100vh - 56px - 40px - 24px);
+  height: calc(var(--vh-z, 100vh) - 56px - 40px - 24px);
   display: flex;
   flex-direction: column;
   overflow: hidden;

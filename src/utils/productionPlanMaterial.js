@@ -86,9 +86,9 @@ export function applyPlanQtyByDeductMode(workItem, deductInventory = true) {
   walk(workItem.materials)
 }
 
-const PLAN_QTY_EDITABLE_WI_STATUS = new Set(['待下达', '待BOM', '设计中'])
+const PLAN_QTY_EDITABLE_WI_STATUS = new Set(['待下达', '设计中'])
 
-/** 工作项计划数量是否可改：待下达/待BOM/设计中允许修改 */
+/** 工作项计划数量是否可改：待下达/设计中允许修改 */
 export function isWorkItemPlanQtyLocked(workItem, order) {
   if (!workItem) return false
   const st = workItem.status || ''
@@ -289,7 +289,7 @@ function withWorkItemBomIdentity(material, wi, extra = {}) {
 export function getSelfMadeMaterialsForPlan(order) {
   const all = []
   order?.workItems?.forEach((wi) => {
-    if (wi?.status === '设计中' || wi?.status === '待BOM') return
+    if (wi?.status === '设计中') return
     resolveWorkItemMaterials(wi)
     const top = wi._topMaterial || buildTopLevelPlanMaterial(wi)
     if (top && isTopLevelSelfMade(top.supplyType)) {
@@ -315,7 +315,7 @@ export function isTopLevelSelfMade(supplyType) {
 export function getAssemblyMaterialsForPlan(order) {
   const all = []
   order?.workItems?.forEach((wi) => {
-    if (wi?.status === '设计中' || wi?.status === '待BOM') return
+    if (wi?.status === '设计中') return
     resolveWorkItemMaterials(wi)
     const top = wi._topMaterial || buildTopLevelPlanMaterial(wi)
     if (top?.supplyType === '组装') {

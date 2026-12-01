@@ -137,7 +137,7 @@ function scrollToReq(id) {
   margin: -12px;
   padding: 16px 20px 32px;
   background: var(--page-bg, #f0f2f5);
-  min-height: calc(100vh - 112px);
+  min-height: calc(var(--vh-z, 100vh) - 112px);
 }
 
 .prd-header {

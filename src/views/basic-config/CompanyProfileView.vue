@@ -185,7 +185,7 @@ function onReset() {
   margin: -12px;
   padding: 12px;
   background: var(--page-bg, #f0f2f5);
-  min-height: calc(100vh - 112px);
+  min-height: calc(var(--vh-z, 100vh) - 112px);
   box-sizing: border-box;
 }
 

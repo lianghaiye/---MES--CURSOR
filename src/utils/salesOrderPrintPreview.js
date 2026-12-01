@@ -4,6 +4,7 @@
 
 import { DISCOUNT_STRATEGY_LABELS } from '@/utils/salesOrderPricing'
 import { isSalesOrderDiscountEnabled } from '@/store/functionParamStore'
+import { formatSalesOrderFulfillmentStatus } from '@/utils/salesOrderFulfillmentStatus'
 
 const STORAGE_PREFIX = 'sales-order-print-preview:'
 
@@ -72,7 +73,7 @@ export function buildSalesOrderPrintPayload(order, options = {}) {
     { label: '合同编号', value: order.contractNo },
     { label: '紧急度', value: order.urgency },
     { label: '状态', value: order.progressStatus },
-    { label: '发货状态', value: order.deliveryStatus || '未发货' },
+    { label: '发货状态', value: formatSalesOrderFulfillmentStatus(order) },
     { label: '结算币种', value: order.settlementCurrency },
     { label: '结算类型', value: order.settlementType },
     { label: '交货方式', value: order.deliveryMethod },

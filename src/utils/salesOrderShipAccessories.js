@@ -434,12 +434,12 @@ export function fulfillShipAccessoryGapsBySupply(salesOrder, accessories, option
     if (results.produce.length) {
       markAccessoryBucketConverted(buckets.produce, 'produce')
       const verb = planRes.created ? '已生成生产计划' : '已写入生产计划'
-      const pendingBom = results.produce.filter((w) => w.status === '待BOM').length
+      const pendingBom = results.produce.filter((w) => w.status === '设计中').length
       const ready = results.produce.length - pendingBom
       const parts = []
       if (ready > 0) parts.push(`待下达 ${ready} 项`)
       if (pendingBom > 0) {
-        parts.push(`待BOM ${pendingBom} 项`)
+        parts.push(`设计中 ${pendingBom} 项`)
         if (results.designTasks.length) {
           parts.push(`已建补BOM设计任务 ${results.designTasks.length} 条`)
         }

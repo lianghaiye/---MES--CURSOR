@@ -530,6 +530,13 @@ const routes = [
         meta: { title: '生产计划' },
       },
       {
+        // 生产计划详情（列表视图点「详情」在新标签页打开）；复用 ProductionPlanView，按路由名切换为仅详情模式
+        path: 'planning/production-plan/:id/detail',
+        name: 'planning-production-plan-detail',
+        component: () => import('@/views/planning/ProductionPlanView.vue'),
+        meta: { title: '生产计划详情' },
+      },
+      {
         path: 'planning/kit-supply',
         redirect: '/production/kit-supply',
       },

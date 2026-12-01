@@ -68,11 +68,19 @@
         <a-button v-if="canConvertPurchaseOrOutsource" @click="emitAction('to-outsource')">
           转外协
         </a-button>
+        <!-- 齐套检查（总装工单）：紧跟「转外协」之后 -->
+        <a-button v-if="variant === 'assembly'" @click="emitAction('kit-check')">
+          齐套检查
+        </a-button>
         <a-button v-if="canComplete" class="btn-complete" @click="emitAction('complete')">
           完成
         </a-button>
         <a-button v-if="canCreateRework" type="primary" ghost @click="emitAction('create-rework')">
           发起返工
+        </a-button>
+        <!-- 齐套检查（生产工单）：放在「发起返工」之后 -->
+        <a-button v-if="variant === 'production'" @click="emitAction('kit-check')">
+          齐套检查
         </a-button>
       </a-space>
     </div>
@@ -322,7 +330,10 @@ const showDetailActionBar = computed(
     canTerminate.value ||
     canConvertPurchaseOrOutsource.value ||
     canComplete.value ||
-    canCreateRework.value,
+    canCreateRework.value ||
+    // 生产 / 总装工单始终有「齐套检查」按钮，操作栏需常显
+    props.variant === 'production' ||
+    props.variant === 'assembly',
 )
 
 function emitAction(key) {

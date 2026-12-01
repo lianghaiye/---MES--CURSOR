@@ -74,7 +74,7 @@ function statusColor(status) {
   margin: -12px;
   padding: 20px 24px 32px;
   background: #f5f7fa;
-  min-height: calc(100vh - 120px);
+  min-height: calc(var(--vh-z, 100vh) - 120px);
 }
 
 .index-header {

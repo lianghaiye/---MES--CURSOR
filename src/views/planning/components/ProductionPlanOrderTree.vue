@@ -184,7 +184,7 @@ function openDocument(node) {
 }
 
 .tree-wrap {
-  max-height: calc(100vh - 320px);
+  max-height: calc(var(--vh-z, 100vh) - 320px);
   overflow: auto;
   padding: 4px 0;
 

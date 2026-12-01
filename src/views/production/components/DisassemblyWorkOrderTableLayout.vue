@@ -3,22 +3,17 @@
     <div class="table-toolbar">
       <span class="table-summary">共 {{ total }} 条工单</span>
       <div class="table-toolbar-right">
+        <LayoutModeSwitch
+          :model-value="layoutMode"
+          :storage-key="layoutStorageKey"
+          @update:model-value="emit('update:layoutMode', $event)"
+        />
         <a-tooltip title="刷新">
           <a-button type="text" size="small" class="toolbar-icon-btn" @click="emit('refresh')">
             <ReloadOutlined />
           </a-button>
         </a-tooltip>
         <TableColumnSettingButton @click="columnDrawerOpen = true" />
-        <a-tooltip title="切换为卡片视图">
-          <a-button
-            type="text"
-            size="small"
-            class="toolbar-icon-btn"
-            @click="emit('toggle-layout')"
-          >
-            <AppstoreOutlined />
-          </a-button>
-        </a-tooltip>
       </div>
     </div>
 
@@ -99,10 +94,11 @@
 
 <script setup>
 import { computed } from 'vue'
-import { AppstoreOutlined, ReloadOutlined } from '@ant-design/icons-vue'
+import { ReloadOutlined } from '@ant-design/icons-vue'
 import { statusColor, urgencyTagColor, urgencyLabel } from '@/utils/disassemblyWorkOrder'
 import TableColumnSettingDrawer from '@/components/TableColumnSettingDrawer.vue'
 import TableColumnSettingButton from '@/components/TableColumnSettingButton.vue'
+import LayoutModeSwitch from '@/components/LayoutModeSwitch.vue'
 import { useTableColumnSettings } from '@/composables/useTableColumnSettings'
 
 const props = defineProps({
@@ -111,11 +107,13 @@ const props = defineProps({
   pagination: { type: Object, required: true },
   selectedIds: { type: Array, default: () => [] },
   activeId: { type: String, default: null },
+  layoutMode: { type: String, default: 'table' },
+  layoutStorageKey: { type: String, default: 'i_doms_dwo_layout' },
 })
 
 const emit = defineEmits([
   'refresh',
-  'toggle-layout',
+  'update:layoutMode',
   'select',
   'action',
   'update:pagination',

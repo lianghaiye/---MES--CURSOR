@@ -299,6 +299,8 @@ function pushPartLine(lines, plan, wi, m, levelNo, meta = {}) {
     drawingNo: m.drawingNo || m.drawingNumber || '',
     specMaterialText: [spec, material].filter(Boolean).join(' ') || '—',
     supplyType: m.supplyType || '',
+    // 单套用量（BOM 单位用量）：齐套检查按它折算「可齐套套数」
+    unitUsage: num(m.unitUsage),
     demandQty: demand,
     physicalQty: physical > 0 ? physical : available,
     stockQty: physical > 0 ? physical : available,

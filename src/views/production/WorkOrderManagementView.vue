@@ -116,17 +116,14 @@
         <a-button class="batch-dispatch-btn" size="small" @click="handleBatchDispatch">
           批量下发
         </a-button>
+        <a-button size="small" @click="handleKitCheck">齐套检查</a-button>
       </a-space>
       <div class="split-action-right">
-        <a-radio-group
-          :value="layoutMode"
-          button-style="solid"
-          class="layout-mode-switch"
-          @change="onLayoutModeChange"
-        >
-          <a-radio-button value="split">主从视图</a-radio-button>
-          <a-radio-button value="table">列表视图</a-radio-button>
-        </a-radio-group>
+        <LayoutModeSwitch
+          :model-value="layoutMode"
+          :storage-key="LAYOUT_STORAGE_KEY"
+          @update:model-value="setLayoutMode"
+        />
         <a-tooltip title="刷新">
           <a-button type="text" class="layout-toggle-btn" @click="handleSearch">
             <ReloadOutlined />
@@ -276,6 +273,7 @@
         :selected-ids="selectedIds"
         :active-id="selectedId"
         :layout-mode="layoutMode"
+        :layout-storage-key="LAYOUT_STORAGE_KEY"
         column-settings-key="work-order-list-v3"
         @refresh="handleSearch"
         @update:layout-mode="setLayoutMode"
@@ -308,6 +306,7 @@
           <a-button class="batch-dispatch-btn" size="small" @click="handleBatchDispatch">
             批量下发
           </a-button>
+          <a-button size="small" @click="handleKitCheck">齐套检查</a-button>
         </template>
       </WorkOrderTableLayout>
 
@@ -347,6 +346,11 @@
     />
 
     <WorkOrderConvertModals ref="convertModalsRef" />
+    <AssemblyKitCheckModal
+      v-model:open="kitCheckOpen"
+      :work-order="kitCheckTarget"
+      kit-view="production"
+    />
 
     <EditScheduleQtyModal
       v-model:open="editScheduleQtyModalOpen"
@@ -449,12 +453,15 @@ import { bomOptions } from '@/mock/workOrderMaster'
 import CreateWorkOrderModal from './components/CreateWorkOrderModal.vue'
 import WorkOrderTerminateModal from './components/WorkOrderTerminateModal.vue'
 import { appendWorkOrderOperationLog } from '@/utils/workOrderOperationLog'
+import AssemblyKitCheckModal from './components/AssemblyKitCheckModal.vue'
 import CreateScheduleBatchModal from './components/CreateScheduleBatchModal.vue'
 import EditScheduleQtyModal from './components/EditScheduleQtyModal.vue'
 import WorkOrderConvertModals from './components/WorkOrderConvertModals.vue'
 import WorkOrderDetailPanel from './components/WorkOrderDetailPanel.vue'
 import WorkOrderPrintModal from './components/WorkOrderPrintModal.vue'
 import WorkOrderTableLayout from './components/WorkOrderTableLayout.vue'
+import LayoutModeSwitch from '@/components/LayoutModeSwitch.vue'
+import { getDefaultLayoutMode } from '@/utils/layoutModePreference'
 import ExportExcelModal from '@/components/ExportExcelModal.vue'
 import ListFilterBar from '@/components/ListFilterBar.vue'
 import { REWORK_ORDER_SOURCE } from '@/constants/reworkOrder'
@@ -525,7 +532,7 @@ const editScheduleQtyModalOpen = ref(false)
 const editScheduleQtyTarget = ref(null)
 const urgencyDraft = ref('正常')
 const urgencyTargetId = ref(null)
-const layoutMode = ref(localStorage.getItem(LAYOUT_STORAGE_KEY) || 'split')
+const layoutMode = ref(getDefaultLayoutMode(LAYOUT_STORAGE_KEY))
 const detailDrawerOpen = ref(false)
 const batchPrintOpen = ref(false)
 const batchPrintOrders = ref([])
@@ -690,17 +697,12 @@ function setLayoutMode(mode) {
   if (mode !== 'split' && mode !== 'table') return
   if (layoutMode.value === mode) return
   layoutMode.value = mode
-  localStorage.setItem(LAYOUT_STORAGE_KEY, mode)
   if (mode === 'split') {
     detailDrawerOpen.value = false
   } else {
     pagination.current = 1
     if (pagination.pageSize > 20) pagination.pageSize = 10
   }
-}
-
-function onLayoutModeChange(e) {
-  setLayoutMode(e?.target?.value ?? e)
 }
 
 function onTableRowSelect(id) {
@@ -927,6 +929,30 @@ async function handleBatchDispatch() {
   selectedIds.value = []
 }
 
+// 齐套检查弹窗状态与目标工单
+const kitCheckOpen = ref(false)
+const kitCheckTarget = ref(null)
+
+/**
+ * 齐套检查：针对单个生产工单。
+ * 勾选 1 条用该条；未勾选则用当前高亮（主从布局选中）的工单；勾选多条不支持。
+ */
+function handleKitCheck() {
+  if (selectedIds.value.length > 1) {
+    message.warning('齐套检查一次只能检查一条工单，请只勾选一条')
+    return
+  }
+  const target = selectedIds.value.length
+    ? workOrderState.orders.find((o) => o.id === selectedIds.value[0])
+    : selectedOrder.value
+  if (!target) {
+    message.warning('请先选择要检查的生产工单')
+    return
+  }
+  kitCheckTarget.value = target
+  kitCheckOpen.value = true
+}
+
 function onBatchMenu({ key }) {
   if (key === 'import') message.info('批量导入功能开发中')
   else if (key === 'export') openExportModal()
@@ -1105,6 +1131,12 @@ function confirmUrgency() {
 
 async function onDetailAction({ key, workOrder: wo, record, patch }) {
   if (!wo) return
+  // 详情页「齐套检查」：直接检查当前详情工单
+  if (key === 'kit-check') {
+    kitCheckTarget.value = wo
+    kitCheckOpen.value = true
+    return
+  }
   if (key === 'create-rework') {
     const page = findCreatePageByListPath('/production/rework-orders')
     if (!page) return
@@ -1286,7 +1318,7 @@ async function onScheduleBatchSubmit(payload) {
   margin: -12px;
   padding: 12px;
   background: var(--page-bg, #f0f2f5);
-  min-height: calc(100vh - 112px);
+  min-height: calc(var(--vh-z, 100vh) - 112px);
 }
 
 .filter-card,
@@ -1401,7 +1433,7 @@ async function onScheduleBatchSubmit(payload) {
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  max-height: calc(100vh - 220px);
+  max-height: calc(var(--vh-z, 100vh) - 220px);
 
   .list-title-row {
     display: flex;
@@ -1541,7 +1573,7 @@ async function onScheduleBatchSubmit(payload) {
   flex: 1;
   min-width: 0;
   padding: 8px 12px 10px;
-  max-height: calc(100vh - 220px);
+  max-height: calc(var(--vh-z, 100vh) - 220px);
   overflow-y: auto;
 }
 

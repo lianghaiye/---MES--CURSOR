@@ -58,7 +58,7 @@
       size="small"
       bordered
       :pagination="false"
-      :scroll="{ x: tableScrollX, y: 'calc(100vh - 320px)' }"
+      :scroll="{ x: tableScrollX, y: 'calc(var(--vh-z, 100vh) - 320px)' }"
       class="gen-table"
     >
       <template #headerCell="{ column }">
@@ -1018,7 +1018,7 @@ function handleConfirm() {
 .generate-po-page {
   padding: 12px 16px 24px;
   background: #fff;
-  min-height: calc(100vh - 120px);
+  min-height: calc(var(--vh-z, 100vh) - 120px);
 }
 
 .page-header {

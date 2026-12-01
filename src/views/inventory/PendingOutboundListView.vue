@@ -165,15 +165,11 @@
         </a-dropdown>
       </a-space>
       <div class="split-action-right">
-        <a-radio-group
-          :value="layoutMode"
-          button-style="solid"
-          class="layout-mode-switch"
-          @change="onLayoutModeChange"
-        >
-          <a-radio-button value="split">主从视图</a-radio-button>
-          <a-radio-button value="table">列表视图</a-radio-button>
-        </a-radio-group>
+        <LayoutModeSwitch
+          :model-value="layoutMode"
+          :storage-key="LAYOUT_STORAGE_KEY"
+          @update:model-value="setLayoutMode"
+        />
         <a-tooltip title="刷新">
           <a-button type="text" class="layout-toggle-btn" @click="handleSearch">
             <ReloadOutlined />
@@ -319,15 +315,11 @@
           </a-dropdown>
         </a-space>
         <a-space :size="8" class="toolbar-icons" align="center">
-          <a-radio-group
-            :value="layoutMode"
-            button-style="solid"
-            class="layout-mode-switch"
-            @change="onLayoutModeChange"
-          >
-            <a-radio-button value="split">主从视图</a-radio-button>
-            <a-radio-button value="table">列表视图</a-radio-button>
-          </a-radio-group>
+          <LayoutModeSwitch
+            :model-value="layoutMode"
+            :storage-key="LAYOUT_STORAGE_KEY"
+            @update:model-value="setLayoutMode"
+          />
           <a-tooltip title="刷新">
             <a-button type="text" @click="handleSearch">
               <ReloadOutlined />
@@ -544,6 +536,8 @@ import { syncMaterialReqOnOutboundRefuse } from '@/store/mobileMaterialReqStore'
 import { getFactoryQcById, qcResultBlocksOutbound } from '@/store/factoryQcStore'
 import TableColumnSettingDrawer from '@/components/TableColumnSettingDrawer.vue'
 import TableColumnSettingButton from '@/components/TableColumnSettingButton.vue'
+import LayoutModeSwitch from '@/components/LayoutModeSwitch.vue'
+import { getDefaultLayoutMode } from '@/utils/layoutModePreference'
 import { findCreatePageByListPath } from '@/config/createPages'
 import { openCreateTab } from '@/utils/openCreateTab'
 import { useTableColumnSettings } from '@/composables/useTableColumnSettings'
@@ -566,7 +560,7 @@ const route = useRoute()
 const router = useRouter()
 const { openTab } = useTabs()
 
-const layoutMode = ref(localStorage.getItem(LAYOUT_STORAGE_KEY) || 'split')
+const layoutMode = ref(getDefaultLayoutMode(LAYOUT_STORAGE_KEY))
 const selectedId = ref('')
 const detailTab = ref('basic')
 const refuseModalOpen = ref(false)
@@ -740,11 +734,6 @@ function setLayoutMode(mode) {
   if (mode !== 'split' && mode !== 'table') return
   if (layoutMode.value === mode) return
   layoutMode.value = mode
-  localStorage.setItem(LAYOUT_STORAGE_KEY, mode)
-}
-
-function onLayoutModeChange(e) {
-  setLayoutMode(e?.target?.value ?? e)
 }
 
 function selectOrder(id) {
@@ -1107,7 +1096,7 @@ function handleBatchInitiateQc() {
   margin: -12px;
   padding: 12px;
   background: var(--page-bg, #f0f2f5);
-  min-height: calc(100vh - 112px);
+  min-height: calc(var(--vh-z, 100vh) - 112px);
 }
 
 .filter-card,
@@ -1245,7 +1234,7 @@ function handleBatchInitiateQc() {
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  max-height: calc(100vh - 220px);
+  max-height: calc(var(--vh-z, 100vh) - 220px);
 
   .list-title-row {
     display: flex;
@@ -1284,7 +1273,7 @@ function handleBatchInitiateQc() {
   flex: 1;
   min-width: 0;
   padding: 8px 12px 10px;
-  max-height: calc(100vh - 220px);
+  max-height: calc(var(--vh-z, 100vh) - 220px);
   overflow: hidden;
   display: flex;
   flex-direction: column;

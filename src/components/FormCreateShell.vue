@@ -225,8 +225,8 @@ const innerStyle = computed(() => {
 .form-detail-page {
   margin: -12px;
   padding: 12px;
-  height: calc(100vh - 112px);
-  max-height: calc(100vh - 112px);
+  height: calc(var(--vh-z, 100vh) - 112px);
+  max-height: calc(var(--vh-z, 100vh) - 112px);
   min-height: 0;
   background: var(--page-bg, #f0f2f5);
   display: flex;
@@ -277,7 +277,7 @@ const innerStyle = computed(() => {
   margin: -12px;
   padding: 12px 12px 24px;
   background: var(--page-bg, #f0f2f5);
-  min-height: calc(100vh - 112px);
+  min-height: calc(var(--vh-z, 100vh) - 112px);
   box-sizing: border-box;
   /* 明细随内容撑开，整页滚动；勿锁高度导致表内滚动 */
   height: auto;

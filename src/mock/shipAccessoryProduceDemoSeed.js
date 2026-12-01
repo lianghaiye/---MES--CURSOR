@@ -2,7 +2,7 @@
  * 自制随货配件 → 生产计划 / 补BOM设计任务 联调演示
  *
  * 订单 A：自制配件有产品 BOM → 计划「待下达」
- * 订单 B：自制配件无 BOM → 计划「待BOM」+ 补BOM 轻类型设计任务
+ * 订单 B：自制配件无 BOM → 计划「设计中」+ 补BOM 轻类型设计任务
  */
 import dayjs from 'dayjs'
 import { createLineItem, createSalesOrder } from '@/mock/salesOrders'
@@ -24,7 +24,7 @@ export const SHIP_ACC_PRODUCE_DEMO = {
   planReadyId: 'pp-ship-acc-produce-ready',
   wiReadyId: 'wi-ship-acc-produce-ready',
 
-  /** 无 BOM：待BOM + 补BOM任务 */
+  /** 无 BOM：设计中 + 补BOM任务 */
   orderPendingId: 'so-ship-acc-produce-pending',
   orderPendingNo: 'XSDD20261027-ACC-PENDING',
   linePending: 'line-ship-acc-produce-pending',
@@ -134,7 +134,7 @@ export function buildShipAccProducePendingSalesOrder() {
     id: d.orderPendingId,
     orderNo: d.orderPendingNo,
     contractNo: 'HT-20261027-ACC-N',
-    customerName: '自制随货配件演示·待BOM',
+    customerName: '自制随货配件演示·设计中',
     region: '华北',
     salesperson: '李强',
     progressStatus: '进行中',
@@ -146,7 +146,7 @@ export function buildShipAccProducePendingSalesOrder() {
     approver: 'admin1',
     approvedAt: now.format('YYYY-MM-DD HH:mm'),
     urgency: '特急',
-    remark: '演示：随货配件自制件无产品 BOM → 计划待BOM + 补BOM设计任务',
+    remark: '演示：随货配件自制件无产品 BOM → 计划设计中 + 补BOM设计任务',
     inventoryStatus: '缺口',
     contactPerson: '赵收货',
     contactPhone: '13800003302',
@@ -244,7 +244,7 @@ function buildPendingPlanWorkItem() {
       shipAccessoryLineId: d.accPendingId,
       fromShipAccessory: true,
       designTaskId: d.designTaskId,
-      status: '待BOM',
+      status: '设计中',
       expanded: true,
       salesQty: planQty,
       orderQty: planQty,
@@ -265,7 +265,7 @@ function buildPendingPlanWorkItem() {
       bomVersion: '',
       ebomSnapshot: { materials: [] },
       materials: [],
-      matchingRequirements: '随货配件待BOM，请完成补BOM设计任务',
+      matchingRequirements: '随货配件设计中，请完成补BOM设计任务',
       remark: '随货配件自制演示·无BOM',
     },
     null,
@@ -310,18 +310,18 @@ export function buildShipAccProducePendingPlan() {
     planSource: PLAN_SOURCE.SALES_ORDER,
     salesOrderNo: d.orderPendingNo,
     orderNo: d.orderPendingNo,
-    customerName: '自制随货配件演示·待BOM',
+    customerName: '自制随货配件演示·设计中',
     productQty: 2,
     salesperson: '李强',
     urgency: '特急',
-    orderStatus: '待BOM',
+    orderStatus: '设计中',
     orderDate: dayjs().format('YYYY-MM-DD'),
     deliveryDate,
     region: '华北',
     settlementType: '',
     deliveryMethod: '物流',
-    remark: '演示：随货配件自制·无BOM → 待BOM + 补BOM设计任务',
-    tags: ['待BOM'],
+    remark: '演示：随货配件自制·无BOM → 设计中 + 补BOM设计任务',
+    tags: ['设计中'],
     daysToDelivery: 14,
     planAssemblyDate: '',
     planCompleteDate: deliveryDate,
@@ -350,7 +350,7 @@ export function buildShipAccBomOnlyDesignTask() {
     salesLineId: '',
     shipAccessoryLineId: d.accPendingId,
     fromShipAccessory: true,
-    customerName: '自制随货配件演示·待BOM',
+    customerName: '自制随货配件演示·设计中',
     contractNo: 'HT-20261027-ACC-N',
     remark: '随货配件补BOM（供应型态：自制件）',
     quantity: 2,

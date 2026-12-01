@@ -25,11 +25,19 @@ body,
  */
 .main-layout .main-body {
   zoom: 0.8;
+  /*
+   * 缩放后的视口高度：zoom 内 100vh 不随缩放变化，页面里写 calc(100vh - Npx) 会比可视区矮 20%，
+   * 底部出现空档。页面统一写 calc(var(--vh-z, 100vh) - Npx)；
+   * 100vh / 0.8 还原到缩放坐标，-21px 是原 112px 偏移在缩放后的校正（顶栏/标签栏不在 zoom 内）。
+   * 弹窗等 teleport 到 body 的内容取不到该变量，会回退到 100vh，保持原行为。
+   */
+  --vh-z: calc(100vh / 0.8 - 21px);
 }
 
 @media print {
   .main-layout .main-body {
     zoom: 1;
+    --vh-z: 100vh;
   }
 }
 

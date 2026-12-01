@@ -719,7 +719,7 @@ watch(
   --proc-serial-h: 0;
   --proc-parallel-min-h: 0;
   /* 适配内容区高度；字体随视口缩放，常见车间电视 1080p/4K 可读 */
-  height: calc(100vh - 132px);
+  height: calc(var(--vh-z, 100vh) - 132px);
   min-height: 560px;
   max-height: 100%;
   padding: clamp(12px, 1vw, 20px);
@@ -1543,7 +1543,7 @@ watch(
 @media (max-width: 1200px) {
   .wo-monitor {
     height: auto;
-    min-height: calc(100vh - 132px);
+    min-height: calc(var(--vh-z, 100vh) - 132px);
     overflow: auto;
   }
   .kpi-row,
@@ -1561,7 +1561,7 @@ watch(
 
 @media (min-width: 1920px) {
   .wo-monitor:not(.is-fullscreen) {
-    height: calc(100vh - 140px);
+    height: calc(var(--vh-z, 100vh) - 140px);
   }
 }
 </style>

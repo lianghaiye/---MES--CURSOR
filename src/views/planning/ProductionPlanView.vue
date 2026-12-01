@@ -1,10 +1,23 @@
 <template>
   <div class="production-plan">
-    <div class="filter-card">
+    <!-- 详情标签页（仅详情模式）不显示筛选区，避免与列表视图的筛选混淆 -->
+    <div v-if="!isDetailPage" class="filter-card">
       <a-form :model="filters" class="filter-form horizontal-form" layout="inline">
         <a-row :gutter="[12, 8]" style="width: 100%">
           <a-col :span="24">
-            <a-form-item label="订单编号">
+            <a-form-item label="计划状态">
+              <a-select
+                v-model:value="filters.orderStatus"
+                allow-clear
+                placeholder="全部"
+                size="small"
+                style="width: 100%"
+                :options="planStatusOpts"
+              />
+            </a-form-item>
+          </a-col>
+          <a-col :span="24">
+            <a-form-item label="计划单号">
               <a-input
                 v-model:value="filters.orderNo"
                 allow-clear
@@ -17,6 +30,26 @@
             <a-form-item label="客户名称">
               <a-input
                 v-model:value="filters.customerName"
+                allow-clear
+                placeholder="请输入"
+                size="small"
+              />
+            </a-form-item>
+          </a-col>
+          <a-col :span="24">
+            <a-form-item label="产品名称">
+              <a-input
+                v-model:value="filters.productName"
+                allow-clear
+                placeholder="请输入"
+                size="small"
+              />
+            </a-form-item>
+          </a-col>
+          <a-col :span="24">
+            <a-form-item label="产品编号">
+              <a-input
+                v-model:value="filters.productCode"
                 allow-clear
                 placeholder="请输入"
                 size="small"
@@ -45,23 +78,6 @@
                 style="width: 100%"
                 :options="planSourceFilterOpts"
               />
-            </a-form-item>
-          </a-col>
-          <a-col :span="24">
-            <a-form-item label="订单状态">
-              <a-select
-                v-model:value="filters.orderStatus"
-                allow-clear
-                placeholder="全部"
-                size="small"
-                style="width: 100%"
-              >
-                <a-select-option value="部分下达">部分下达</a-select-option>
-                <a-select-option value="待下达">待下达</a-select-option>
-                <a-select-option value="执行中">执行中</a-select-option>
-                <a-select-option value="已完成">已完成</a-select-option>
-                <a-select-option value="已终止">已终止</a-select-option>
-              </a-select>
             </a-form-item>
           </a-col>
           <a-col :span="24">
@@ -94,8 +110,27 @@
       </a-form>
     </div>
 
-    <div class="master-detail">
-      <div class="order-list-panel">
+    <!-- 视图切换工具条：主从视图 / 列表视图，选择写入 localStorage 记住 -->
+    <div v-if="!isDetailPage" class="plan-toolbar">
+      <!-- 左侧数量提示与视图按钮同一行，避免单独占一行 -->
+      <a-alert type="info" show-icon :banner="false" class="plan-summary">
+        <template #message>
+          共计 <strong>{{ planSummary.total }}</strong> 条数据、待下达
+          <strong>{{ planSummary.pending }}</strong> 条、部分下达
+          <strong>{{ planSummary.partial }}</strong> 条、设计中
+          <strong>{{ planSummary.designing }}</strong> 条
+        </template>
+      </a-alert>
+      <LayoutModeSwitch
+        :model-value="layoutMode"
+        :storage-key="PLAN_LAYOUT_STORAGE_KEY"
+        @update:model-value="onLayoutModeChange"
+      />
+    </div>
+
+    <!-- 主从视图（详情标签页也走这里，但隐藏左侧列表，仅显示详情） -->
+    <div v-if="isDetailPage || layoutMode === 'split'" class="master-detail">
+      <div v-if="!isDetailPage" class="order-list-panel">
         <div
           v-for="order in pagedOrders"
           :key="order.id"
@@ -139,9 +174,10 @@
       <div v-if="selectedOrder" class="detail-panel" :class="{ 'is-fullscreen': detailFullscreen }">
         <template v-if="!detailFullscreen">
           <div class="detail-header">
-            <div>
+            <!-- 标题与状态标签同一行：标签紧跟在客户名称后面，空间不够时自动换行 -->
+            <div class="detail-title-row">
               <h3>{{ selectedOrder.orderNo }} · {{ selectedOrder.customerName }}</h3>
-              <a-space>
+              <a-space :size="8" wrap>
                 <a-tag color="blue">距离交付还剩 {{ selectedOrder.daysToDelivery }} 天</a-tag>
                 <a-tag v-for="tag in selectedOrder.tags" :key="tag" :color="tagColor(tag)">
                   {{ tag }}
@@ -234,8 +270,6 @@
                           ? 'processing'
                           : record.status === '设计中'
                             ? 'orange'
-                            : record.status === '待BOM'
-                              ? 'gold'
                               : record.status === '已终止'
                                 ? 'default'
                                 : 'default'
@@ -705,7 +739,16 @@
           </a-tab-pane>
         </a-tabs>
       </div>
-      <a-empty v-else class="detail-empty" description="请选择左侧订单" />
+      <a-empty
+        v-else
+        class="detail-empty"
+        :description="isDetailPage ? '未找到该生产计划' : '请选择左侧订单'"
+      />
+    </div>
+
+    <!-- 列表视图：点击「详情」在新标签页打开详情，不在本页展开 -->
+    <div v-else class="plan-table-wrap">
+      <ProductionPlanTableLayout :data-source="filteredOrders" @open-detail="openPlanDetailTab" />
     </div>
 
     <GenerateAssemblyWorkOrderModal
@@ -847,7 +890,11 @@ import TableColumnSettingButton from '@/components/TableColumnSettingButton.vue'
 import TableColumnSettingDrawer from '@/components/TableColumnSettingDrawer.vue'
 import BomPrintModal from '@/views/product-process/components/BomPrintModal.vue'
 import ProductionPlanOrderTree from '@/views/planning/components/ProductionPlanOrderTree.vue'
+import ProductionPlanTableLayout from '@/views/planning/components/ProductionPlanTableLayout.vue'
+import LayoutModeSwitch from '@/components/LayoutModeSwitch.vue'
+import { getDefaultLayoutMode } from '@/utils/layoutModePreference'
 import PlanSupplierSelect from '@/views/planning/components/PlanSupplierSelect.vue'
+import { planTagColor as tagColor } from '@/utils/productionPlanTag'
 import {
   productionPlanPrintBaseColumns,
   productionPlanPrintColumnSettings,
@@ -861,6 +908,8 @@ const { openTab } = useTabs()
 const filters = reactive({
   orderNo: '',
   customerName: '',
+  productName: '',
+  productCode: '',
   urgency: undefined,
   orderStatus: undefined,
   planSource: undefined,
@@ -869,6 +918,12 @@ const filters = reactive({
 })
 
 const planSourceFilterOpts = PLAN_SOURCE_OPTIONS.filter((o) => o.value)
+
+/** 计划状态筛选项：与生产计划 orderStatus(订单状态) 取值一致 */
+const planStatusOpts = ['设计中', '待下达', '部分下达', '执行中', '已完成', '已终止'].map((v) => ({
+  label: v,
+  value: v,
+}))
 
 function isStockReplenishPlan(order) {
   const source = order?.planSource || (order?.salesOrderNo ? PLAN_SOURCE.SALES_ORDER : '')
@@ -1023,6 +1078,23 @@ const pagedOrders = computed(() => {
 })
 
 const selectedOrder = computed(() => filteredOrders.value.find((o) => o.id === selectedId.value))
+
+/**
+ * 顶部数量提示的统计（基于当前筛选结果）：
+ * - total：计划总条数
+ * - pending：订单状态为「待下达」的计划
+ * - partial：订单状态为「部分下达」的计划
+ * - designing：订单状态为「设计中」（原待BOM，已统一改名）的计划
+ */
+const planSummary = computed(() => {
+  const list = filteredOrders.value
+  return {
+    total: list.length,
+    pending: list.filter((o) => o.orderStatus === '待下达').length,
+    partial: list.filter((o) => o.orderStatus === '部分下达').length,
+    designing: list.filter((o) => o.orderStatus === '设计中').length,
+  }
+})
 
 const planOrderTreeData = computed(() => {
   if (!selectedOrder.value) return []
@@ -1450,6 +1522,8 @@ function onTerminatePlan() {
 }
 
 watch(filteredOrders, (list) => {
+  // 详情标签页固定展示路由指定的计划，不因列表变化自动切换到其他计划
+  if (isDetailPage) return
   if (!list.find((o) => o.id === selectedId.value)) {
     selectedId.value = list[0]?.id || null
   }
@@ -1542,14 +1616,10 @@ function openAssemblyWorkOrderModal() {
     return
   }
   if (activeWorkItem.value?.status === '设计中') {
-    message.warning('当前工作项处于「设计中」，请先完成设计任务审核')
-    return
-  }
-  if (activeWorkItem.value?.status === '待BOM') {
     message.warning(
       activeWorkItem.value?.fromShipAccessory
-        ? '当前随货配件工作项「待BOM」，请先完成补BOM设计任务'
-        : '当前工作项处于「待BOM」，请先维护产品 BOM 或改选 BOM 来源后补绑',
+        ? '当前随货配件工作项「设计中」，请先完成补BOM设计任务'
+        : '当前工作项处于「设计中」，请先完成设计任务审核或维护产品 BOM 来源',
     )
     return
   }
@@ -1566,14 +1636,10 @@ function openWorkOrderModal() {
     return
   }
   if (activeWorkItem.value?.status === '设计中') {
-    message.warning('当前工作项处于「设计中」，请先完成设计任务审核')
-    return
-  }
-  if (activeWorkItem.value?.status === '待BOM') {
     message.warning(
       activeWorkItem.value?.fromShipAccessory
-        ? '当前随货配件工作项「待BOM」，请先完成补BOM设计任务'
-        : '当前工作项处于「待BOM」，请先维护产品 BOM 或改选 BOM 来源后补绑',
+        ? '当前随货配件工作项「设计中」，请先完成补BOM设计任务'
+        : '当前工作项处于「设计中」，请先完成设计任务审核或维护产品 BOM 来源',
     )
     return
   }
@@ -1597,10 +1663,6 @@ function openEbomPrint() {
     message.warning('当前工作项处于「设计中」，暂无 EBOM 可打印')
     return
   }
-  if (activeWorkItem.value.status === '待BOM') {
-    message.warning('当前工作项处于「待BOM」，暂无 EBOM 可打印')
-    return
-  }
   if (!printEbomFlatNodes.value.length || !printEbomLineItems.value.length) {
     message.info('当前工作项暂无 EBOM 清单可打印')
     return
@@ -1618,11 +1680,7 @@ function openOutsourceWorkOrderModal() {
     return
   }
   if (activeWorkItem.value.status === '设计中') {
-    message.warning('当前工作项处于「设计中」，请先完成设计任务审核')
-    return
-  }
-  if (activeWorkItem.value.status === '待BOM') {
-    message.warning('当前工作项处于「待BOM」，请先维护产品 BOM')
+    message.warning('当前工作项处于「设计中」，请先完成设计任务审核或维护产品 BOM')
     return
   }
   if (!outsourcedMaterials.value.length) {
@@ -1642,11 +1700,7 @@ function generatePurchaseReq() {
     return
   }
   if (activeWorkItem.value.status === '设计中') {
-    message.warning('当前工作项处于「设计中」，请先完成设计任务审核')
-    return
-  }
-  if (activeWorkItem.value.status === '待BOM') {
-    message.warning('当前工作项处于「待BOM」，请先维护产品 BOM')
+    message.warning('当前工作项处于「设计中」，请先完成设计任务审核或维护产品 BOM')
     return
   }
   const wi = activeWorkItem.value
@@ -1722,11 +1776,35 @@ function handleOutsourceWorkOrderSave(savedRows) {
   }
 }
 
-function tagColor(tag) {
-  if (tag.includes('逾期')) return 'error'
-  if (tag.includes('完成')) return 'success'
-  if (tag.includes('部分') || tag.includes('生产')) return 'warning'
-  return 'default'
+/** 视图模式持久化 key：与生产工单页 i_doms_wo_layout 同风格，独立存储 */
+const PLAN_LAYOUT_STORAGE_KEY = 'i_doms_plan_layout'
+/** 当前视图：初始化读取默认视图配置（主从视图 / 列表视图） */
+const layoutMode = ref(getDefaultLayoutMode(PLAN_LAYOUT_STORAGE_KEY))
+
+/** 切换当前视图（不改写默认视图，默认视图通过右侧设置图标维护） */
+function onLayoutModeChange(mode) {
+  layoutMode.value = mode === 'table' ? 'table' : 'split'
+}
+
+/**
+ * 是否为「生产计划详情」标签页（路由 planning-production-plan-detail）。
+ * 该模式下复用本页组件，但隐藏筛选、工具条和左侧列表，只渲染右侧详情。
+ * 注意：用 setup 时的快照而非 computed——keep-alive 下标签页切走后全局 route 会变，
+ * 而每个 path 对应独立实例，实例的模式应由它自己的路由决定。
+ */
+const isDetailPage = route.name === 'planning-production-plan-detail'
+
+/**
+ * 列表视图点「详情」：在新标签页打开 /planning/production-plan/:id/detail。
+ * 与设计任务页 openDetail 同一套写法：先 resolve 得到真实路径，再 openTab 占位，最后 push 跳转。
+ */
+function openPlanDetailTab(record) {
+  const resolved = router.resolve({
+    name: 'planning-production-plan-detail',
+    params: { id: record.id },
+  })
+  openTab(resolved.path, `生产计划·${record.salesOrderNo || record.orderNo || ''}`)
+  router.push(resolved)
 }
 
 function selectOrder(id) {
@@ -1749,6 +1827,13 @@ function onFullscreenKeydown(event) {
 
 onMounted(() => {
   window.addEventListener('keydown', onFullscreenKeydown)
+  // 详情标签页：路由参数 id 即目标计划，直接选中（不走筛选/查询参数逻辑）
+  // 找不到时 selectedId 置空，右侧显示「未找到」而不是错误地回落到第一条计划
+  if (isDetailPage) {
+    const routeId = String(route.params.id || '').trim()
+    selectedId.value = productionPlanState.plans.some((p) => p.id === routeId) ? routeId : null
+    return
+  }
   const qPlanId = String(route.query.planId || '').trim()
   if (qPlanId) {
     const byId = productionPlanState.plans.find((p) => p.id === qPlanId)
@@ -1781,6 +1866,8 @@ function handleSearch() {
 function handleReset() {
   filters.orderNo = ''
   filters.customerName = ''
+  filters.productName = ''
+  filters.productCode = ''
   filters.urgency = undefined
   filters.orderStatus = undefined
   filters.planSource = undefined
@@ -1791,15 +1878,26 @@ function handleReset() {
 }
 </script>
 
+<style lang="less">
+/* 仅本页：内容区改成纵向 flex，页面才能 flex:1 贴底 */
+.page-content:has(.production-plan) {
+  display: flex;
+  flex-direction: column;
+}
+</style>
+
 <style lang="less" scoped>
 .production-plan {
   display: flex;
   flex-direction: column;
+  /* 抵消 page-content 的 12px 内边距，灰底铺满内容区 */
   margin: -12px;
   padding: 12px;
   background: var(--page-bg, #f0f2f5);
-  height: calc(100vh - 56px - 40px - 24px);
-  min-height: calc(100vh - 56px - 40px - 24px);
+  /* 主内容区有 zoom，100vh 减固定值会矮一截，底部留白；改为撑满内容区 */
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
   box-sizing: border-box;
   overflow: hidden;
 }
@@ -1845,6 +1943,40 @@ function handleReset() {
   display: flex;
   gap: 8px;
   align-items: stretch;
+}
+
+/* 视图切换条：左侧数量提示、右侧视图切换，同一行展示 */
+.plan-toolbar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+/* 数量提示与视图按钮同高（32px，antd 默认按钮高度），文字垂直居中 */
+.plan-summary {
+  /* 占满视图按钮左侧的剩余宽度，与工单页摘要条一样整行展示 */
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  line-height: 20px;
+}
+
+/* 列表视图外层白卡：高度跟随内容（不撑满剩余高度，避免分页下方出现大片空白）；
+   内容超出可用高度时收缩并出现滚动条 */
+.plan-table-wrap {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: auto;
+  background: #fff;
+  border-radius: 6px;
+  padding: 8px 12px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 
 .order-list-panel {
@@ -1971,9 +2103,11 @@ function handleReset() {
 .detail-header {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
+  /* 标题、标签、操作按钮同一行，垂直居中 */
+  align-items: center;
   margin-bottom: 12px;
-  padding: 12px 16px;
+  /* 上下内边距压到 6px，让标题栏变矮 */
+  padding: 6px 16px;
   border: 1px solid #e8eef8;
   border-radius: 8px;
   background: linear-gradient(180deg, #f0f5ff 0%, #ffffff 100%);
@@ -1982,6 +2116,18 @@ function handleReset() {
   h3 {
     margin: 0 0 8px;
     font-size: 16px;
+  }
+
+  /* 标题行：h3 与标签同一行、垂直居中；去掉 h3 默认下边距，避免行高偏移 */
+  .detail-title-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+
+    h3 {
+      margin: 0;
+    }
   }
 }
 
@@ -2225,7 +2371,7 @@ function handleReset() {
 @media (max-width: 992px) {
   .production-plan {
     height: auto;
-    min-height: calc(100vh - 56px - 40px - 24px);
+    min-height: 0;
     overflow: visible;
   }
 

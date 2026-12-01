@@ -2,12 +2,22 @@
   <div class="bxz-root" :data-theme="theme">
     <!-- 可拖动悬浮小人 -->
     <div
-      v-show="!open"
+      v-show="!open && !minimized"
       class="bxz-fab"
       :class="{ 'is-dragging': dragging }"
       :style="fabStyle"
       @pointerdown="onFabPointerDown"
     >
+      <!-- 最小化按钮：悬停小人时显示；pointerdown.stop 避免触发拖动 -->
+      <button
+        type="button"
+        class="bxz-fab__min-btn"
+        title="最小化"
+        @pointerdown.stop
+        @click.stop="minimizeFab"
+      >
+        −
+      </button>
       <button
         v-if="notifyBubble"
         type="button"
@@ -28,6 +38,19 @@
       <button type="button" class="bxz-fab__hit" title="泵小智" @click="onFabClick">
         <img :src="avatarUrl" alt="泵小智" class="bxz-fab__avatar" draggable="false" />
       </button>
+    </div>
+
+    <!-- 最小化小图标：固定在页面左下角，不可拖动；右键恢复为原大小 -->
+    <div
+      v-show="minimized && !open"
+      class="bxz-mini"
+      title="泵小智（右键恢复）"
+      @contextmenu.prevent="restoreFab"
+    >
+      <img :src="avatarUrl" alt="泵小智" class="bxz-mini__avatar" draggable="false" />
+      <span v-if="unreadCount > 0" class="bxz-mini__badge">{{
+        unreadCount > 99 ? '99+' : unreadCount
+      }}</span>
     </div>
 
     <!-- 遮罩（大尺寸抽屉） -->
@@ -158,6 +181,7 @@ import avatarUrl from '@/assets/agent/beng-xiaozhi-mascot.png'
 
 const FAB_POS_KEY = 'i_doms_bxz_fab_pos'
 const SIZE_KEY = 'i_doms_bxz_size_mode'
+const MINIMIZED_KEY = 'i_doms_bxz_minimized'
 const DRAWER_W_KEY = 'i_doms_bxz_drawer_width'
 const DRAWER_MIN = 360
 const DRAWER_MAX = 880
@@ -173,6 +197,7 @@ const router = useRouter()
 const { openTab } = useTabs()
 const open = ref(false)
 const sizeMode = ref('small') // small | large
+const minimized = ref(false) // 小人是否已最小化为左下角小图标
 const input = ref('')
 const sending = ref(false)
 const conversationId = ref('')
@@ -229,6 +254,8 @@ function loadPrefs() {
   }
   const size = localStorage.getItem(SIZE_KEY)
   if (size === 'small' || size === 'large') sizeMode.value = size
+  // 记住最小化状态，刷新后保持
+  minimized.value = localStorage.getItem(MINIMIZED_KEY) === '1'
   const dw = Number(localStorage.getItem(DRAWER_W_KEY))
   if (Number.isFinite(dw) && dw > 0) drawerWidth.value = clampDrawer(dw)
 }
@@ -282,6 +309,18 @@ function onFabPointerUp() {
   dragging.value = false
   dragState = null
   saveFabPos()
+}
+
+/** 最小化：收起小人，仅在左下角保留小图标 */
+function minimizeFab() {
+  minimized.value = true
+  localStorage.setItem(MINIMIZED_KEY, '1')
+}
+
+/** 右键小图标恢复：回到原来的悬浮小人（位置沿用上次） */
+function restoreFab() {
+  minimized.value = false
+  localStorage.removeItem(MINIMIZED_KEY)
 }
 
 function onFabClick() {
@@ -562,6 +601,35 @@ onBeforeUnmount(() => {
     transform: translateX(-50%) translateY(0);
   }
 
+  /* 最小化按钮：位于小人右上角，悬停时才出现 */
+  &__min-btn {
+    position: absolute;
+    top: 0;
+    right: 4px;
+    z-index: 4;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.45);
+    color: #fff;
+    font-size: 14px;
+    line-height: 20px;
+    text-align: center;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.18s ease;
+
+    &:hover {
+      background: rgba(0, 0, 0, 0.7);
+    }
+  }
+
+  &:hover:not(.is-dragging) .bxz-fab__min-btn {
+    opacity: 1;
+  }
+
   &__hit {
     border: none;
     background: transparent;
@@ -575,6 +643,49 @@ onBeforeUnmount(() => {
     object-fit: contain;
     filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.18));
     pointer-events: none;
+  }
+}
+
+/* 最小化小图标：固定左下角，不可拖动 */
+.bxz-mini {
+  position: fixed;
+  left: 12px;
+  bottom: 12px;
+  z-index: 1050;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--bxz-bubble-bg);
+  border: 1px solid var(--bxz-border);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+  cursor: default;
+
+  &__avatar {
+    width: 32px;
+    height: 32px;
+    object-fit: contain;
+    pointer-events: none;
+  }
+
+  /* 未读提醒数角标 */
+  &__badge {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 8px;
+    background: #ff4d4f;
+    color: #fff;
+    font-size: 10px;
+    line-height: 16px;
+    text-align: center;
+    font-weight: 600;
   }
 }
 

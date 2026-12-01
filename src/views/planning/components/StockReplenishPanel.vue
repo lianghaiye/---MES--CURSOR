@@ -254,7 +254,7 @@ import TableColumnSettingButton from '@/components/TableColumnSettingButton.vue'
 import { useTableColumnSettings } from '@/composables/useTableColumnSettings'
 
 defineProps({
-  tableScrollY: { type: [Number, String], default: 'calc(100vh - 300px)' },
+  tableScrollY: { type: [Number, String], default: 'calc(var(--vh-z, 100vh) - 300px)' },
 })
 
 const emit = defineEmits(['created'])

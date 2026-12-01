@@ -19,6 +19,7 @@ import { ensureKitSupplyDemoEnrichment } from '@/mock/kitSupplyDemoEnrichSeed'
 import { PLAN_SOURCE } from '@/utils/planSource'
 import { MATERIAL_RELEASE_STATUS } from '@/constants/ecnPlanReschedule'
 import { flattenMaterials } from '@/utils/material'
+import { getUser } from '@/utils/auth'
 const STORAGE_KEY = 'i_doms_production_plans'
 /** 与 ecnSeed.ECN_WHOLE_PLAN_DEMO_SO 保持一致（避免循环依赖不从 seed 引用） */
 const ECN_WHOLE_PLAN_DEMO_SO = {
@@ -46,9 +47,32 @@ function pinEcnDemoPlansToFront(plans = []) {
   return [...pinned, ...list]
 }
 
+/** 当前时间文本：创建/更新时间统一格式 */
+function nowText() {
+  return dayjs().format('YYYY-MM-DD HH:mm')
+}
+
+/** 当前登录人展示名：用于「更新人」；取不到时回落 admin */
+function currentOperatorName() {
+  const u = getUser()
+  return String(u?.displayName || u?.username || 'admin')
+}
+
+/**
+ * 补齐生产计划的审计字段（创建时间 createdAt / 更新人 updatedBy / 更新时间 updatedAt）：
+ * - 历史数据没有这些字段，用订单日期、操作人推导，保证列表不出现空列且多次加载结果稳定
+ * - 新建或更新时由 addProductionPlan / updateProductionPlan 写入真实时间与操作人
+ */
+function backfillPlanAudit(plan) {
+  if (!plan.createdAt) plan.createdAt = `${plan.orderDate || dayjs().format('YYYY-MM-DD')} 09:00`
+  if (!plan.updatedBy) plan.updatedBy = plan.operator || plan.creator || plan.salesperson || 'admin'
+  if (!plan.updatedAt) plan.updatedAt = plan.createdAt
+}
+
 function normalizePlanStatuses(orders) {
   const normalized = (orders || []).map((o) => {
     const plan = { ...o }
+    backfillPlanAudit(plan)
     if (!plan.planSource) {
       plan.planSource = plan.salesOrderNo ? 'sales-order' : 'manual'
     }
@@ -230,7 +254,7 @@ function ensureEcnCoverPlanMaterials(plans) {
     )
   })
   // ECN-DEMO-COVER 走「物料处置」模式：计划已开工，不展示整单换 BOM
-  if (wi.status === '待下达' || wi.status === '设计中' || wi.status === '待BOM') {
+  if (wi.status === '待下达' || wi.status === '设计中') {
     wi.status = '进行中'
   }
   if (plan.orderStatus === '待下达') {
@@ -692,6 +716,11 @@ export function findPlanBySalesOrderNo(salesOrderNo) {
 }
 
 export function addProductionPlan(plan) {
+  // 新建计划：创建时间、更新时间取当前时刻，更新人取当前登录人（已显式传入则保留）
+  const now = nowText()
+  if (!plan.createdAt) plan.createdAt = now
+  if (!plan.updatedAt) plan.updatedAt = now
+  if (!plan.updatedBy) plan.updatedBy = currentOperatorName()
   productionPlanState.plans.unshift(plan)
   return plan
 }
@@ -699,7 +728,11 @@ export function addProductionPlan(plan) {
 export function updateProductionPlan(id, patch) {
   const idx = productionPlanState.plans.findIndex((p) => p.id === id)
   if (idx === -1) return null
-  Object.assign(productionPlanState.plans[idx], patch)
+  // 更新计划：同步刷新更新人与更新时间
+  Object.assign(productionPlanState.plans[idx], patch, {
+    updatedBy: currentOperatorName(),
+    updatedAt: nowText(),
+  })
   return productionPlanState.plans[idx]
 }
 
@@ -902,7 +935,7 @@ export function appendOrCreateProductionPlanForShipAccessories(salesOrder, acces
       bomName = bom.bomName || ''
       bomVersion = bom.version || ''
     } else {
-      status = '待BOM'
+      status = '设计中'
       // 运行时再取，避免 productionPlanStore ↔ designTaskStore 循环依赖
       // eslint-disable-next-line global-require
       const { createBomOnlyDesignTaskFromShipAccessory } = require('@/store/designTaskStore')
@@ -946,10 +979,10 @@ export function appendOrCreateProductionPlanForShipAccessories(salesOrder, acces
         materials: snapshot.materials || [],
         matchingRequirements: bom
           ? `随货配件缺口转生产（供应型态：${supplyForm}）`
-          : `随货配件待BOM，请完成补BOM设计任务（供应型态：${supplyForm}）`,
+          : `随货配件设计中，请完成补BOM设计任务（供应型态：${supplyForm}）`,
         remark: bom
           ? `随货配件缺口转生产（供应型态：${supplyForm}）`
-          : `随货配件待BOM（供应型态：${supplyForm}）`,
+          : `随货配件设计中（供应型态：${supplyForm}）`,
       },
       null,
       index,
@@ -978,8 +1011,8 @@ export function appendOrCreateProductionPlanForShipAccessories(salesOrder, acces
         : '含随货配件自制/组装'
     }
     if (!Array.isArray(existing.tags)) existing.tags = []
-    if (toAdd.some((w) => w.status === '待BOM') && !existing.tags.includes('待BOM')) {
-      existing.tags.push('待BOM')
+    if (toAdd.some((w) => w.status === '设计中') && !existing.tags.includes('设计中')) {
+      existing.tags.push('设计中')
     }
     if (toAdd.some((w) => w.status === '待下达') && !existing.tags.includes('待下达')) {
       existing.tags.push('待下达')
@@ -992,7 +1025,7 @@ export function appendOrCreateProductionPlanForShipAccessories(salesOrder, acces
 
   const totalQty = newWorkItems.reduce((s, w) => s + (Number(w.planQty) || 0), 0)
   const daysToDelivery = Math.max(0, dayjs(deliveryDate).diff(dayjs(), 'day'))
-  const hasPendingBom = newWorkItems.some((w) => w.status === '待BOM')
+  const hasPendingBom = newWorkItems.some((w) => w.status === '设计中')
   const plan = {
     id: `pp-${Date.now()}`,
     planSource: PLAN_SOURCE.SALES_ORDER,
@@ -1002,14 +1035,14 @@ export function appendOrCreateProductionPlanForShipAccessories(salesOrder, acces
     productQty: totalQty,
     salesperson: salesOrder.salesperson || '',
     urgency: mapUrgencyToPlan(salesOrder.urgency),
-    orderStatus: hasPendingBom ? '待BOM' : '待下达',
+    orderStatus: hasPendingBom ? '设计中' : '待下达',
     orderDate: salesOrder.documentDate || dayjs().format('YYYY-MM-DD'),
     deliveryDate,
     region: salesOrder.region || '',
     settlementType: salesOrder.settlementType || '',
     deliveryMethod: salesOrder.deliveryMethod || '',
     remark: `由销售订单 ${salesOrder.orderNo} 随货配件自制/组装缺口生成`,
-    tags: hasPendingBom ? ['待BOM'] : ['待下达'],
+    tags: hasPendingBom ? ['设计中'] : ['待下达'],
     daysToDelivery,
     planAssemblyDate: '',
     planCompleteDate: deliveryDate,
@@ -1165,9 +1198,27 @@ export function syncProductionPlanDeliveryMode(salesOrderNo, planOps) {
 
 export function filterProductionPlans(list, filters) {
   return list.filter((order) => {
-    if (filters.orderNo && !(order.orderNo || '').includes(filters.orderNo)) return false
+    // 计划单号：销售订单计划同时匹配销售订单号，补货计划匹配补货单号
+    if (
+      filters.orderNo &&
+      !(order.orderNo || '').includes(filters.orderNo) &&
+      !(order.salesOrderNo || '').includes(filters.orderNo)
+    )
+      return false
     if (filters.customerName && !(order.customerName || '').includes(filters.customerName))
       return false
+    // 产品名称 / 产品编号：计划下任一工作项命中即保留该计划（不区分大小写）
+    const items = order.workItems || []
+    if (filters.productName) {
+      const kw = String(filters.productName).trim().toLowerCase()
+      if (kw && !items.some((wi) => String(wi.productName || '').toLowerCase().includes(kw)))
+        return false
+    }
+    if (filters.productCode) {
+      const kw = String(filters.productCode).trim().toLowerCase()
+      if (kw && !items.some((wi) => String(wi.productCode || '').toLowerCase().includes(kw)))
+        return false
+    }
     if (filters.urgency && order.urgency !== filters.urgency) return false
     if (filters.orderStatus && order.orderStatus !== filters.orderStatus) return false
     if (filters.planSource) {

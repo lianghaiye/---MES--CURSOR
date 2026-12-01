@@ -5,15 +5,11 @@
         <slot name="toolbar" />
       </a-space>
       <a-space :size="8" class="toolbar-icons" align="center">
-        <a-radio-group
-          :value="layoutMode"
-          button-style="solid"
-          class="layout-mode-switch"
-          @change="onLayoutModeChange"
-        >
-          <a-radio-button value="split">主从视图</a-radio-button>
-          <a-radio-button value="table">列表视图</a-radio-button>
-        </a-radio-group>
+        <LayoutModeSwitch
+          :model-value="layoutMode"
+          :storage-key="layoutStorageKey"
+          @update:model-value="onLayoutModeChange"
+        />
         <a-tooltip title="刷新">
           <a-button type="text" size="small" @click="emit('refresh')">
             <ReloadOutlined />
@@ -150,6 +146,7 @@ import { computed } from 'vue'
 import { ReloadOutlined } from '@ant-design/icons-vue'
 import TableColumnSettingDrawer from '@/components/TableColumnSettingDrawer.vue'
 import TableColumnSettingButton from '@/components/TableColumnSettingButton.vue'
+import LayoutModeSwitch from '@/components/LayoutModeSwitch.vue'
 import { useTableColumnSettings } from '@/composables/useTableColumnSettings'
 import { useTableDensity } from '@/composables/useTableDensity'
 import {
@@ -174,6 +171,7 @@ const props = defineProps({
   selectedIds: { type: Array, default: () => [] },
   activeId: { type: String, default: null },
   layoutMode: { type: String, default: 'table' },
+  layoutStorageKey: { type: String, default: 'i_doms_wo_layout' },
   columnSettingsKey: { type: String, default: 'work-order-list-v3' },
 })
 
@@ -186,8 +184,8 @@ const emit = defineEmits([
   'update:selectedIds',
 ])
 
-function onLayoutModeChange(e) {
-  emit('update:layoutMode', e?.target?.value ?? e)
+function onLayoutModeChange(mode) {
+  emit('update:layoutMode', mode)
 }
 
 const baseColumns = [

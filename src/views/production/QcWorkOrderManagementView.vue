@@ -100,6 +100,12 @@
                 <a-button class="batch-dispatch-btn" size="small" @click="handleBatchDispatch">
                   批量下发
                 </a-button>
+                <LayoutModeSwitch
+                  v-if="layoutMode === 'split'"
+                  :model-value="layoutMode"
+                  :storage-key="LAYOUT_STORAGE_KEY"
+                  @update:model-value="setLayoutMode"
+                />
               </a-space>
             </div>
           </a-col>
@@ -121,11 +127,6 @@
           <span v-if="selectedIds.length" class="selected-count"
             >已选 {{ selectedIds.length }}</span
           >
-          <a-tooltip title="切换为列表视图">
-            <a-button type="text" size="small" class="layout-toggle-btn" @click="toggleLayout">
-              <TableOutlined />
-            </a-button>
-          </a-tooltip>
         </div>
         <div class="list-body">
           <div
@@ -217,8 +218,10 @@
         :pagination="pagination"
         :selected-ids="selectedIds"
         :active-id="selectedId"
+        :layout-mode="layoutMode"
+        :layout-storage-key="LAYOUT_STORAGE_KEY"
         @refresh="handleSearch"
-        @toggle-layout="toggleLayout"
+        @update:layout-mode="setLayoutMode"
         @select="onTableRowSelect"
         @action="handleTableAction"
         @update:pagination="onTablePaginationUpdate"
@@ -282,7 +285,6 @@ import {
   PlusOutlined,
   SearchOutlined,
   ReloadOutlined,
-  TableOutlined,
 } from '@ant-design/icons-vue'
 import {
   qcWorkOrderState,
@@ -301,6 +303,8 @@ import { bomOptions } from '@/mock/workOrderMaster'
 import CreateQcWorkOrderModal from './components/CreateQcWorkOrderModal.vue'
 import WorkOrderDetailPanel from './components/WorkOrderDetailPanel.vue'
 import WorkOrderTableLayout from './components/WorkOrderTableLayout.vue'
+import LayoutModeSwitch from '@/components/LayoutModeSwitch.vue'
+import { getDefaultLayoutMode } from '@/utils/layoutModePreference'
 import { useTabs } from '@/composables/useTabs'
 import { openCreateTab } from '@/utils/openCreateTab'
 import { findCreatePageByListPath } from '@/config/createPages'
@@ -333,7 +337,7 @@ const editRecord = ref(null)
 const urgencyModalOpen = ref(false)
 const urgencyDraft = ref('正常')
 const urgencyTargetId = ref(null)
-const layoutMode = ref(localStorage.getItem(LAYOUT_STORAGE_KEY) || 'split')
+const layoutMode = ref(getDefaultLayoutMode(LAYOUT_STORAGE_KEY))
 const detailDrawerOpen = ref(false)
 
 const pagination = reactive({ current: 1, pageSize: 12 })
@@ -429,10 +433,11 @@ function selectOrder(id) {
   selectedId.value = id
 }
 
-function toggleLayout() {
-  layoutMode.value = layoutMode.value === 'split' ? 'table' : 'split'
-  localStorage.setItem(LAYOUT_STORAGE_KEY, layoutMode.value)
-  if (layoutMode.value === 'split') {
+function setLayoutMode(mode) {
+  if (mode !== 'split' && mode !== 'table') return
+  if (layoutMode.value === mode) return
+  layoutMode.value = mode
+  if (mode === 'split') {
     detailDrawerOpen.value = false
   } else {
     pagination.current = 1
@@ -685,7 +690,7 @@ function onDetailAction({ key, workOrder: wo }) {
   margin: -12px;
   padding: 12px;
   background: var(--page-bg, #f0f2f5);
-  min-height: calc(100vh - 112px);
+  min-height: calc(var(--vh-z, 100vh) - 112px);
 }
 
 .filter-card,
@@ -800,7 +805,7 @@ function onDetailAction({ key, workOrder: wo }) {
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  max-height: calc(100vh - 220px);
+  max-height: calc(var(--vh-z, 100vh) - 220px);
 
   .list-title-row {
     display: flex;
@@ -942,7 +947,7 @@ function onDetailAction({ key, workOrder: wo }) {
   flex: 1;
   min-width: 0;
   padding: 8px 12px 10px;
-  max-height: calc(100vh - 220px);
+  max-height: calc(var(--vh-z, 100vh) - 220px);
   overflow-y: auto;
 }
 

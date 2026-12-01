@@ -21,7 +21,7 @@ export function materialReleaseStatusColor(status) {
 }
 
 /** 工作项可按新 BOM 自动重排的状态 */
-export const RESCHEDULABLE_WORK_ITEM_STATUSES = ['待下达', '设计中', '待BOM']
+export const RESCHEDULABLE_WORK_ITEM_STATUSES = ['待下达', '设计中']
 
 /** 工作项已开工（不可自动重排，需人工） */
 export const STARTED_WORK_ITEM_STATUSES = ['进行中', '执行中', '部分下达']

@@ -135,7 +135,7 @@
         :columns="displayColumns"
         :data-source="resultTree"
         :pagination="false"
-        :scroll="{ x: tableScrollX, y: 'calc(100vh - 360px)' }"
+        :scroll="{ x: tableScrollX, y: 'calc(var(--vh-z, 100vh) - 360px)' }"
         :expanded-row-keys="expandedKeys"
         :indent-size="18"
         children-column-name="children"

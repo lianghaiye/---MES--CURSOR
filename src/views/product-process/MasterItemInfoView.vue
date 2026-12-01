@@ -240,14 +240,13 @@
             </a-dropdown>
           </a-space>
           <a-space :size="8" class="toolbar-icons" align="center">
-            <a-radio-group
-              v-model:value="listViewMode"
-              button-style="solid"
+            <LayoutModeSwitch
+              v-model="listViewMode"
+              :storage-key="MASTER_VIEW_STORAGE_KEY"
+              :options="masterViewOptions"
+              default-fallback="sku"
               @change="pagination.current = 1"
-            >
-              <a-radio-button value="sku">SKU 视图</a-radio-button>
-              <a-radio-button value="template">模板视图</a-radio-button>
-            </a-radio-group>
+            />
             <a-tooltip title="刷新">
               <a-button type="text" @click="handleSearch">
                 <ReloadOutlined />
@@ -533,6 +532,8 @@ import MasterInfoRowActions from './components/MasterInfoRowActions.vue'
 import ProductLabelPrintModal from './components/ProductLabelPrintModal.vue'
 import TableColumnSettingDrawer from '@/components/TableColumnSettingDrawer.vue'
 import TableColumnSettingButton from '@/components/TableColumnSettingButton.vue'
+import LayoutModeSwitch from '@/components/LayoutModeSwitch.vue'
+import { getDefaultLayoutMode } from '@/utils/layoutModePreference'
 import { useTableColumnSettings } from '@/composables/useTableColumnSettings'
 import { useTabs } from '@/composables/useTabs'
 import { findCreatePageByListPath } from '@/config/createPages'
@@ -641,7 +642,14 @@ const viewOnly = ref(false)
 const modalSessionKey = ref(0)
 const labelPrintOpen = ref(false)
 const labelPrintItems = ref([])
-const listViewMode = ref('sku')
+const MASTER_VIEW_STORAGE_KEY = 'i_doms_master_item_view'
+const masterViewOptions = [
+  { value: 'sku', label: 'SKU 视图' },
+  { value: 'template', label: '模板视图' },
+]
+const listViewMode = ref(
+  getDefaultLayoutMode(MASTER_VIEW_STORAGE_KEY, ['sku', 'template'], 'sku'),
+)
 /** 启用 / 已归档（产品侧；纯物料始终出现在启用） */
 const listTab = ref('active')
 const matrixOpen = ref(false)
@@ -1472,8 +1480,8 @@ onBeforeUnmount(() => {
   margin: -12px;
   padding: 12px;
   background: var(--page-bg, #f0f2f5);
-  height: calc(100vh - 56px - 40px - 24px);
-  min-height: calc(100vh - 56px - 40px - 24px);
+  height: calc(var(--vh-z, 100vh) - 56px - 40px - 24px);
+  min-height: calc(var(--vh-z, 100vh) - 56px - 40px - 24px);
   box-sizing: border-box;
   overflow: hidden;
   display: flex;
@@ -1700,7 +1708,7 @@ onBeforeUnmount(() => {
 @media (max-width: 992px) {
   .product-info-page {
     height: auto;
-    min-height: calc(100vh - 56px - 40px - 24px);
+    min-height: calc(var(--vh-z, 100vh) - 56px - 40px - 24px);
     overflow: auto;
   }
 

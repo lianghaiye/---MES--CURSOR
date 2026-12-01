@@ -1027,8 +1027,8 @@ function goChangeDetail(row) {
 .contract-detail-page {
   margin: -12px;
   padding: 12px;
-  height: calc(100vh - 112px);
-  max-height: calc(100vh - 112px);
+  height: calc(var(--vh-z, 100vh) - 112px);
+  max-height: calc(var(--vh-z, 100vh) - 112px);
   min-height: 0;
   background: var(--page-bg, #f0f2f5);
   display: flex;

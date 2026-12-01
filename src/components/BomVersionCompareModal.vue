@@ -107,7 +107,7 @@ export default { name: 'BomVersionCompareModal' }
 }
 
 .bom-version-compare-modal-wrap .ant-modal-body {
-  max-height: calc(100vh - 120px);
+  max-height: calc(var(--vh-z, 100vh) - 120px);
   overflow: auto;
 }
 </style>

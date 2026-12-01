@@ -696,7 +696,7 @@ function onAddCategory() {
   margin: -12px;
   padding: 12px;
   background: var(--page-bg, #f0f2f5);
-  min-height: calc(100vh - 112px);
+  min-height: calc(var(--vh-z, 100vh) - 112px);
 }
 
 .page-layout {
@@ -711,7 +711,7 @@ function onAddCategory() {
   border-radius: 6px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
   padding: 8px;
-  max-height: calc(100vh - 140px);
+  max-height: calc(var(--vh-z, 100vh) - 140px);
   display: flex;
   flex-direction: column;
 

@@ -1135,7 +1135,7 @@ syncReceiveWarehouse()
 .mr-create-page {
   margin: -12px;
   padding: 12px;
-  height: calc(100vh - 56px - 40px - 24px);
+  height: calc(var(--vh-z, 100vh) - 56px - 40px - 24px);
   min-width: 0;
   background: var(--page-bg, #f0f2f5);
   display: flex;
