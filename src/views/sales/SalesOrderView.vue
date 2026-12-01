@@ -500,7 +500,8 @@ const baseColumns = [
   { title: '销售单号', key: 'orderNo', dataIndex: 'orderNo', width: 140, fixed: 'left' },
   { title: '客户名称', dataIndex: 'customerName', width: 140, ellipsis: true, fixed: 'left' },
   { title: '变更状态', key: 'changeStatus', width: 100 },
-  { title: '发货状态', key: 'deliveryStatus', dataIndex: 'deliveryStatus', width: 260 },
+  // 合并标签最多两个（如「部分发货」+「待出库」），约 150px 可放下；标签超宽时 a-space wrap 自动换行
+  { title: '发货状态', key: 'deliveryStatus', dataIndex: 'deliveryStatus', width: 150 },
   {
     title: '销售数量',
     key: 'totalQty',

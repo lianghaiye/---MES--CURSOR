@@ -727,7 +727,8 @@ const salesLinkedOrderColumns = [
   { title: '序号', key: 'index', width: 56, align: 'center', fixed: 'left' },
   { title: '状态', key: 'progressStatus', width: 90, fixed: 'left' },
   { title: '销售单号', key: 'orderNo', width: 140, fixed: 'left' },
-  { title: '发货状态', key: 'deliveryStatus', width: 260 },
+  // 与销售订单列表保持一致：合并标签约 150px，超宽时自动换行
+  { title: '发货状态', key: 'deliveryStatus', width: 150 },
   { title: '销售数量', key: 'totalQty', width: 90, align: 'right' },
   { title: '发货数量', key: 'totalIssuedQty', width: 90, align: 'right' },
   { title: '销售总额（含税）', key: 'lineAmountInTax', width: 130, align: 'right' },
