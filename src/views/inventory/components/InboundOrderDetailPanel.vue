@@ -129,6 +129,19 @@
         </div>
       </a-tab-pane>
 
+      <!-- 成品 / 半成品入库：关联单据 Tab 紧跟基本信息，展示关联工单 -->
+      <a-tab-pane
+        v-if="isFinishedType"
+        key="workOrders"
+        :tab="`关联单据 (${relatedWorkOrders.length})`"
+      >
+        <div class="tab-scroll-body">
+          <DetailSectionCard title="关联单据">
+            <InboundRelatedWorkOrderTable :rows="relatedWorkOrders" />
+          </DetailSectionCard>
+        </div>
+      </a-tab-pane>
+
       <a-tab-pane v-if="showRelatedTab" key="related" :tab="`关联单据 (${relatedTabCount})`">
         <div class="tab-scroll-body">
           <DetailSectionCard v-if="isMaterialReqType" title="关联单据">
@@ -683,6 +696,8 @@ import {
 } from '@/utils/inboundRelatedDocs'
 import InboundOrderBasicInfoSection from './InboundOrderBasicInfoSection.vue'
 import InboundOrderFormModal from './InboundOrderFormModal.vue'
+import InboundRelatedWorkOrderTable from './InboundRelatedWorkOrderTable.vue'
+import { listInboundRelatedWorkOrderRows } from '@/utils/inboundWorkOrders'
 
 const props = defineProps({
   orderId: { type: String, default: '' },
@@ -791,6 +806,11 @@ const showRelatedTab = computed(
     isOutsourcingType.value ||
     isCustomerSupplyType.value,
 )
+// 成品/半成品入库关联工单行（确认入库后批次号依赖 stockBatchState，需一并订阅）
+const relatedWorkOrders = computed(() =>
+  isFinishedType.value ? listInboundRelatedWorkOrderRows(record.value, stockBatchState.batches) : [],
+)
+
 const showQcTab = computed(() => isPurchaseType.value || isFinishedType.value)
 const showCutSettleTab = computed(() => isRemnantType.value)
 
