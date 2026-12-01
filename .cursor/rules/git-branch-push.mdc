@@ -1,0 +1,24 @@
+---
+description: Git 分支推送规则：允许直推 main，test / master 仍禁止直推
+alwaysApply: true
+---
+
+# Git 分支推送规则
+
+## 业务分支基线
+
+- 业务分支的基线仍是最新远端 `test`（远端无 `test` 时，以用户指定的分支为准，并先告知用户）。
+- 新建分支：先 `git fetch`，再从基线切出。禁止从 `master`、个人旧分支、过期本地 `test` 开。
+- 复用已有业务分支：先 `git fetch`，再继续在该分支上改。
+
+## 推送权限
+
+- **允许**：直接 `git push` 到 `main`（用户已明确授权）。推送前必须先向用户确认要推的提交内容。
+- **禁止**：直接 `git push` 到 `test`、`master`，包括 `origin test`、`origin master`、`HEAD:test`、`HEAD:master`，以及对这些分支的 force push。
+- 即使用户要求直推 `test` 或 `master`，也拒绝执行，并说明这两个分支必须走合并请求。
+- 其他业务分支（如 `feat/*`）可直接推送到对应远端分支。
+
+## 合并
+
+- 合入 `test` / `master` 走合并请求，不在本地直推。
+- 合入 `main`：可在确认后直接推送，或按用户指示走合并请求。
