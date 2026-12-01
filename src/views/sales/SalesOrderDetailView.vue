@@ -9,9 +9,7 @@
               <a-tag :color="salesOrderStatusColor(order.progressStatus)">{{
                 order.progressStatus
               }}</a-tag>
-              <a-tag :color="salesDeliveryStatusColor(order.deliveryStatus)">
-                {{ order.deliveryStatus || '未发货' }}
-              </a-tag>
+              <SalesOrderFulfillmentTags :order="order" />
             </div>
             <a-space :size="8">
               <template v-if="canEditSalesOrder(order)">
@@ -1298,11 +1296,11 @@ import {
 } from '@/utils/salesOrderRevokeApproval'
 import {
   salesOrderStatusColor,
-  salesDeliveryStatusColor,
   isSalesOrderApproved,
   normalizeSalesOrderProgressStatus,
   SALES_ORDER_STATUS,
 } from '@/utils/salesOrderStatus'
+import SalesOrderFulfillmentTags from './components/SalesOrderFulfillmentTags.vue'
 import { buildPriceChangeApprovalGroups } from '@/utils/salesPriceChange'
 import ChangeDeliveryModeModal from './components/ChangeDeliveryModeModal.vue'
 import SalesPriceChangeModal from './components/SalesPriceChangeModal.vue'

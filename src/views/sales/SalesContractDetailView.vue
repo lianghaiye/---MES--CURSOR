@@ -276,9 +276,7 @@
                     <a class="link-code" @click="goOrder(row)">{{ row.orderNo }}</a>
                   </template>
                   <template v-else-if="column.key === 'deliveryStatus'">
-                    <a-tag :color="salesDeliveryStatusColor(row.deliveryStatus)">{{
-                      row.deliveryStatus || '未发货'
-                    }}</a-tag>
+                    <SalesOrderFulfillmentTags :order="row" />
                   </template>
                   <template v-else-if="column.key === 'totalQty'">
                     {{ formatQty(row.totalQty ?? orderQtyNum(row)) }}
@@ -581,7 +579,8 @@ import {
   contractSignStatusColor,
   contractStatusColor,
 } from '@/constants/salesContract'
-import { salesDeliveryStatusColor, salesOrderStatusColor } from '@/utils/salesOrderStatus'
+import { salesOrderStatusColor } from '@/utils/salesOrderStatus'
+import SalesOrderFulfillmentTags from './components/SalesOrderFulfillmentTags.vue'
 import { calcOrderAmounts } from '@/utils/salesOrderPricing'
 import { formatQty } from '@/utils/numberFormat'
 import { useTabs } from '@/composables/useTabs'
@@ -728,7 +727,7 @@ const salesLinkedOrderColumns = [
   { title: '序号', key: 'index', width: 56, align: 'center', fixed: 'left' },
   { title: '状态', key: 'progressStatus', width: 90, fixed: 'left' },
   { title: '销售单号', key: 'orderNo', width: 140, fixed: 'left' },
-  { title: '发货状态', key: 'deliveryStatus', width: 90 },
+  { title: '发货状态', key: 'deliveryStatus', width: 260 },
   { title: '销售数量', key: 'totalQty', width: 90, align: 'right' },
   { title: '发货数量', key: 'totalIssuedQty', width: 90, align: 'right' },
   { title: '销售总额（含税）', key: 'lineAmountInTax', width: 130, align: 'right' },

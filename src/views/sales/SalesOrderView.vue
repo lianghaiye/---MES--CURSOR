@@ -208,9 +208,7 @@
             </a-tag>
           </template>
           <template v-else-if="column.key === 'deliveryStatus'">
-            <a-tag :color="salesDeliveryStatusColor(record.deliveryStatus)">{{
-              record.deliveryStatus || '未发货'
-            }}</a-tag>
+            <SalesOrderFulfillmentTags :order="record" />
           </template>
           <template v-else-if="column.key === 'totalQty'">
             {{ formatQty(record.totalQty) }}
@@ -444,10 +442,11 @@ import {
 import { salesOrderChangeStatusColor } from '@/utils/salesPriceChange'
 import {
   normalizeSalesOrderProgressStatus,
-  salesDeliveryStatusColor,
   salesOrderStatusColor,
   SALES_ORDER_STATUS,
 } from '@/utils/salesOrderStatus'
+import SalesOrderFulfillmentTags from './components/SalesOrderFulfillmentTags.vue'
+import { resolveSalesOrderFulfillmentParts } from '@/utils/salesOrderFulfillmentStatus'
 
 const route = useRoute()
 const router = useRouter()
@@ -501,7 +500,7 @@ const baseColumns = [
   { title: '销售单号', key: 'orderNo', dataIndex: 'orderNo', width: 140, fixed: 'left' },
   { title: '客户名称', dataIndex: 'customerName', width: 140, ellipsis: true, fixed: 'left' },
   { title: '变更状态', key: 'changeStatus', width: 100 },
-  { title: '发货状态', key: 'deliveryStatus', dataIndex: 'deliveryStatus', width: 90 },
+  { title: '发货状态', key: 'deliveryStatus', dataIndex: 'deliveryStatus', width: 260 },
   {
     title: '销售数量',
     key: 'totalQty',
@@ -622,7 +621,13 @@ const filteredOrders = computed(() => {
   } else {
     f.documentDateRange = null
   }
-  const list = filterSalesOrders(salesOrderState.orders, f)
+  const list = filterSalesOrders(salesOrderState.orders, { ...f, deliveryStatus: undefined }).filter(
+    (order) => {
+      // 筛选项仍是发货四档，按合并展示的第一段比对（有出库单的历史「未发货」会显示成部分发货）
+      if (!f.deliveryStatus) return true
+      return resolveSalesOrderFulfillmentParts(order)[0] === f.deliveryStatus
+    },
+  )
   return [...list].sort(compareSalesOrdersDefault)
 })
 
