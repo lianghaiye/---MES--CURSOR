@@ -208,7 +208,8 @@ export const MESSAGE_NOTIFY_CATALOG = [
     phase: 'P0',
     trigger: '入库确认且命中关键件标识',
     titleTemplate: '关键件到货 · {bizNo}',
-    bodyTemplate: '{itemName} 已入库 {qty}{unit}，单号 {bizNo}。',
+    // salesOrderHint 由发布方拼好（有销售订单号才非空），避免模板留下空洞
+    bodyTemplate: '{itemName} 已入库 {qty}{unit}，单号 {bizNo}。{salesOrderHint}',
     linkPath: '/production/arrival-tracking',
     defaults: def({ roles: ['planner', 'workshop_director'], deptIds: ['dept-plan', 'dept-prod'] }),
   },

@@ -67,12 +67,24 @@ export function buildListSearchLinkPath(typeCode, payload = {}) {
     case 'PAY_DUE_SOON':
     case 'PAY_OVERDUE':
       return withQuery('/settlement/payments', { contractNo: bizNo })
-    case 'KEY_PART_ARRIVED':
+    case 'KEY_PART_ARRIVED': {
+      // 有销售订单号时进「按销售订单」Tab，便于对照整单采购到货
+      const salesOrderNo = String(
+        payload.salesOrderNo || payload.vars?.salesOrderNo || '',
+      ).trim()
+      if (salesOrderNo) {
+        return withQuery('/production/arrival-tracking', {
+          tab: 'by-sales-order',
+          salesOrderNo,
+          itemInfo: itemCode,
+        })
+      }
       return withQuery('/production/arrival-tracking', {
         tab: 'arrived',
         keyword: bizNo,
         itemCode,
       })
+    }
     case 'WO_PENDING_DISPATCH':
       return withQuery('/production/work-orders', { code: bizNo })
     case 'STOCK_REPLENISH_WARN':
@@ -281,10 +293,11 @@ function seedInbox() {
       id: 'msg-seed-19',
       typeCode: 'KEY_PART_ARRIVED',
       title: '关键件到货 · CGRK-20261028012',
-      body: '轴承 6205（MAT-BEARING-6205）已入库 40件，单号 CGRK-20261028012。',
+      body: '轴承 6205 已入库 40件，单号 CGRK-20261028012。销售订单 SO-ARRIVAL-DEMO-001。',
       linkPath: buildListSearchLinkPath('KEY_PART_ARRIVED', {
         bizNo: 'CGRK-20261028012',
         itemCode: 'MAT-BEARING-6205',
+        vars: { salesOrderNo: 'SO-ARRIVAL-DEMO-001' },
       }),
       bizNo: 'CGRK-20261028012',
       createdAt: at(14, 'hour'),
@@ -468,6 +481,8 @@ export function publishMessage(typeCode, payload = {}) {
     qty: payload.vars?.qty || '',
     unit: payload.vars?.unit || '',
     itemCode: payload.itemCode || payload.vars?.itemCode || '',
+    salesOrderNo: payload.salesOrderNo || payload.vars?.salesOrderNo || '',
+    salesOrderHint: payload.vars?.salesOrderHint || '',
     ...(payload.vars || {}),
   }
   const title = payload.title || fillTemplate(type.titleTemplate, vars)

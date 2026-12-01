@@ -2,11 +2,19 @@
   <a-layout-header class="app-header">
     <div class="header-left">
       <div class="logo">I-DOMS</div>
+      <!--
+        横向 Menu 原生溢出：放不下的一级模块自动收进「…」。
+        看板/设备/报表接在末尾，窄屏时优先进「…」，宽屏可直接露在顶栏。
+      -->
       <a-menu
         v-model:selectedKeys="selectedTopKeys"
         mode="horizontal"
         class="top-menu"
         :items="topMenuItems"
+        :overflowed-indicator="overflowIndicator"
+        trigger-sub-menu-action="click"
+        :get-popup-container="menuPopupContainer"
+        popup-class-name="header-top-menu-popup"
         @click="onTopMenuClick"
       />
     </div>
@@ -91,13 +99,21 @@ import {
 } from '@/store/messageNotifyStore'
 import AppearanceSettingsDropdown from './AppearanceSettingsDropdown.vue'
 
-/** 顶栏「更多」子菜单（看板/设备/报表），并入 horizontal menu，避免与溢出省略号重复 */
-const MORE_MENU_KEY = '__more__'
-
 const route = useRoute()
 const router = useRouter()
 const { openTab, setActive } = useTabs()
 const bellOpen = ref(false)
+
+/** 溢出「…」图标 */
+const overflowIndicator = h(EllipsisOutlined)
+
+/**
+ * 「…」溢出层挂到 body：挂在 header-left（overflow:hidden）里会裁切/错位，
+ * 看起来像菜单飘在页面中间。顶栏本身未 zoom，挂 body 定位正常。
+ */
+function menuPopupContainer() {
+  return document.body
+}
 
 const user = computed(() => getUser())
 const displayName = computed(() => user.value?.displayName || 'admin--admin')
@@ -141,20 +157,15 @@ const selectedTopKeys = computed({
   set: () => {},
 })
 
-const topMenuItems = computed(() => [
-  ...topModules.map((m) => ({
+/** 常规模块 + 扩展模块（末尾），统一参与宽度测量与自动溢出 */
+const allTopModules = computed(() => [...topModules, ...moreModules])
+
+const topMenuItems = computed(() =>
+  allTopModules.value.map((m) => ({
     key: m.key,
     label: m.label,
   })),
-  {
-    key: MORE_MENU_KEY,
-    label: h(EllipsisOutlined),
-    children: moreModules.map((m) => ({
-      key: m.key,
-      label: m.label,
-    })),
-  },
-])
+)
 
 function navigateToModule(mod) {
   const path = resolveModuleDefaultPath(mod)
@@ -174,8 +185,7 @@ function navigateToModule(mod) {
 }
 
 function onTopMenuClick({ key }) {
-  if (key === MORE_MENU_KEY) return
-  const mod = topModules.find((m) => m.key === key) || moreModules.find((m) => m.key === key)
+  const mod = allTopModules.value.find((m) => m.key === key)
   if (mod) navigateToModule(mod)
 }
 
@@ -223,9 +233,8 @@ async function handleLogout() {
   min-width: 0;
   border-bottom: none;
   line-height: 54px;
-  overflow: hidden;
 
-  /* 「更多」子菜单图标与溢出省略号视觉统一 */
+  :deep(.ant-menu-overflowed-indicator),
   :deep(.ant-menu-submenu-title) {
     .anticon {
       font-size: 16px;
@@ -236,7 +245,7 @@ async function handleLogout() {
 .header-right {
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: 16px;
   flex-shrink: 0;
 }
 
@@ -272,6 +281,15 @@ async function handleLogout() {
 </style>
 
 <style lang="less">
+/* 顶栏溢出「…」下拉：贴合触发点下方，避免飘层 */
+.header-top-menu-popup {
+  z-index: 1050;
+
+  .ant-menu-item {
+    min-width: 120px;
+  }
+}
+
 .header-msg-popover {
   .msg-pop {
     width: 360px;

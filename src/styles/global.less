@@ -19,6 +19,20 @@ body,
   background: #f0f2f5;
 }
 
+/*
+ * 紧凑缩放挂在主内容区，不要挂 html。
+ * html { zoom } 会导致顶栏 Menu「…」/ Dropdown 定位错位，表现为点了没反应。
+ */
+.main-layout .main-body {
+  zoom: 0.8;
+}
+
+@media print {
+  .main-layout .main-body {
+    zoom: 1;
+  }
+}
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;

@@ -20,9 +20,12 @@ export const topModules = [
   { key: 'system', label: '系统管理', path: '/system' },
 ]
 
-/** 顶栏「更多」下拉模块（WMS/QMS 等扩展入口） */
+/**
+ * 顶栏扩展模块（接在 topModules 末尾，与常规模块一起参与横向 Menu 自动溢出）
+ * 窄屏时优先被收进「…」；宽屏可直接露在顶栏
+ */
 export const moreModules = [
-  { key: 'board', label: '看板管理', path: '/board' },
+  { key: 'board', label: '看板管理', path: '/board/catalog' },
   { key: 'equipment', label: '设备管理', path: '/equipment' },
   { key: 'report', label: '报表中心', path: '/report' },
 ]
@@ -286,6 +289,13 @@ export const sideMenus = {
       path: '/board/kit-supply',
       openInBrowserTab: true,
       browserTabPath: '/board/kit-supply/screen',
+    },
+    {
+      key: 'purchase-trace',
+      label: '采购追溯看板',
+      path: '/board/purchase-trace',
+      openInBrowserTab: true,
+      browserTabPath: '/board/purchase-trace/screen',
     },
   ],
   wms: [{ key: 'warehouse', label: '仓库作业', path: '/wms/warehouse' }],
@@ -635,6 +645,8 @@ export const routeTitles = {
   '/board/carousel/new': '新建轮播方案',
   '/board/work-order-monitor': '工单监管看板',
   '/board/work-order-monitor/screen': '工单监管看板',
+  '/board/purchase-trace': '采购追溯看板',
+  '/board/purchase-trace/screen': '采购追溯看板',
   '/board/carousel/play': '看板轮播播放',
   '/basic-config/company-profile': '企业信息',
   '/basic-config/employee-groups': '员工组别',

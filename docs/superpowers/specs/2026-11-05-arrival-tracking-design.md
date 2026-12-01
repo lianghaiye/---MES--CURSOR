@@ -26,7 +26,7 @@
 | 菜单位置       | 生产管理 → 到货跟踪                                            |
 | 路径           | `/production/arrival-tracking`                                 |
 | 物料范围       | **仅**主数据标记关键件（`isKeyPart` / `production.isKeyPart`） |
-| 页结构         | 概览 KPI + 双 Tab（已到货 / 预计到货）                         |
+| 页结构         | 概览 KPI + 三 Tab（已到货 / 预计到货 / 按销售订单）            |
 | 已到货数据源   | `keyPartArrivalStore`（入库确认写入）                          |
 | 预计到货数据源 | 未关闭采购单 + 关键件 + 待入数量 > 0                           |
 | 工作台卡片点击 | `?tab=arrived`，**不弹抽屉**                                   |
@@ -43,7 +43,8 @@
 └── 到货跟踪          /production/arrival-tracking
         ├── 概览 KPI（可折叠，本地记忆）
         ├── Tab：已到货
-        └── Tab：预计到货
+        ├── Tab：预计到货
+        └── Tab：按销售订单（全部关联采购物料，不限关键件）
 
 工作台
 └── 关键件到货卡片 → 跳转本页 ?tab=arrived

@@ -393,8 +393,13 @@
                 </template>
               </a-table>
             </DetailSectionCard>
-          </template>
 
+            <!-- 成品 / 半成品入库：关联工单 -->
+            <DetailSectionCard v-else-if="isFinishedType" title="关联单据">
+              <InboundRelatedWorkOrderTable :rows="relatedWorkOrders" />
+            </DetailSectionCard>
+
+          <!-- 外协入库 / 客供料入库：须与上面的分支同属「关联单据」v-else-if 链，否则关联单据 Tab 下不渲染 -->
           <template v-else-if="isOutsourcingType">
             <DetailSectionCard title="关联单据">
               <a-table
@@ -467,6 +472,7 @@
                 </template>
               </a-table>
             </DetailSectionCard>
+          </template>
           </template>
 
           <template v-else-if="activeTab === 'qc' && showQcTab">
@@ -764,7 +770,8 @@ import InboundOrderBasicInfoSection from './components/InboundOrderBasicInfoSect
 import InboundWorkOrderList from './components/InboundWorkOrderList.vue'
 import InboundRefuseModal from './components/InboundRefuseModal.vue'
 import InboundOrderPrintModal from './components/InboundOrderPrintModal.vue'
-import { resolveInboundWorkOrders } from '@/utils/inboundWorkOrders'
+import { resolveInboundWorkOrders, listInboundRelatedWorkOrderRows } from '@/utils/inboundWorkOrders'
+import InboundRelatedWorkOrderTable from './components/InboundRelatedWorkOrderTable.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -827,6 +834,11 @@ const relatedOutsourcingOrders = computed(() =>
 const relatedSalesOrders = computed(() => listRelatedSalesOrdersForInbound(record.value))
 const cutSettleLines = computed(() => listRelatedCutSettleLinesForInbound(record.value))
 
+// 成品/半成品入库：关联工单（依赖 stockBatchState 以便确认入库后批次号自动刷新）
+const relatedWorkOrders = computed(() =>
+  listInboundRelatedWorkOrderRows(record.value, stockBatchState.batches),
+)
+
 const purchaseQcLines = computed(() => listPurchaseQcLinesForInbound(record.value))
 const finishedQcLines = computed(() => listFinishedQcLinesForInbound(record.value))
 const qcLines = computed(() =>
@@ -840,7 +852,8 @@ const showRelatedTab = computed(
     isStocktakeType.value ||
     isTransferType.value ||
     isOutsourcingType.value ||
-    isCustomerSupplyType.value,
+    isCustomerSupplyType.value ||
+    isFinishedType.value,
 )
 const showQcTab = computed(() => isPurchaseType.value || isFinishedType.value)
 const showCutSettleTab = computed(() => isRemnantType.value)
@@ -853,6 +866,7 @@ const relatedTabCount = computed(() => {
   if (isTransferType.value) return relatedTransfers.value.length
   if (isOutsourcingType.value) return relatedOutsourcingOrders.value.length
   if (isCustomerSupplyType.value) return relatedSalesOrders.value.length
+  if (isFinishedType.value) return relatedWorkOrders.value.length
   return 0
 })
 

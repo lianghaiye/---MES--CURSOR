@@ -115,13 +115,24 @@ function handleSave() {
 }
 </script>
 
+<style>
+/* 仅本页：让内容区成为纵向 flex，子页才能 flex:1 贴底，不改其它页面 */
+.page-content:has(.function-param-page) {
+  display: flex;
+  flex-direction: column;
+}
+</style>
+
 <style scoped>
 .function-param-page {
   padding: 0;
-  height: calc(100vh - 120px);
-  min-height: 480px;
+  /* 撑满 page-content 剩余高度。主内容区有 zoom 时，100vh 减固定值会矮一截，底部留白 */
+  flex: 1 1 auto;
+  height: 100%;
+  min-height: 0;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
 .section-head {

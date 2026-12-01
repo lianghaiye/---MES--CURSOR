@@ -356,6 +356,10 @@ import {
   createMaterialReqSpuLine,
   resolveBatchWorkOrderMaterialLines,
 } from '@/utils/materialReqEbom'
+import {
+  loadArrivalRequisitionPrefill,
+  resolveArrivalRequisitionShipQty,
+} from '@/utils/arrivalRequisitionPrefill'
 import SelectBomMaterialModal from '@/views/product-process/components/SelectBomMaterialModal.vue'
 import WorkOrderSearchSelect from '@/views/procurement/components/WorkOrderSearchSelect.vue'
 import SalesOrderSearchSelect from '@/views/procurement/components/SalesOrderSearchSelect.vue'
@@ -371,15 +375,36 @@ import {
 const route = useRoute()
 const router = useRouter()
 
-/** 从到货跟踪带入的关键件（跨模式保留） */
+/** 从到货跟踪带入的关键件（跨模式保留；可多物料，按采购单一次带入） */
 const arrivalKeyParts = ref([])
 
+/**
+ * 解析预填：优先 sessionStorage 多物料；兼容旧版单物料 query
+ */
 function parseArrivalKeyPartsFromQuery() {
+  const fromStore = loadArrivalRequisitionPrefill()
+  if (fromStore.length) {
+    return fromStore
+      .map((p) => ({
+        itemCode: String(p.itemCode || '').trim(),
+        itemName: String(p.itemName || '').trim(),
+        specModel: String(p.specModel || '').trim(),
+        unit: String(p.unit || '').trim() || '件',
+        qty: Number(p.qty) > 0 ? Number(p.qty) : 0,
+        stockQty: Number(p.stockQty) || 0,
+        unitUsage: Number(p.unitUsage) > 0 ? Number(p.unitUsage) : null,
+        warehouse: String(p.warehouse || '').trim() || '原料仓',
+        purchaseOrderNo: String(p.purchaseOrderNo || '').trim(),
+      }))
+      .filter((p) => p.itemCode)
+  }
   const q = route.query || {}
+  if (String(q.fromArrival || '') !== '1' && !String(q.itemCode || '').trim()) return []
   const itemCode = String(q.itemCode || '').trim()
   if (!itemCode) return []
   const qty = Number(q.qty)
   const unitUsage = Number(q.unitUsage)
+  const stockQty = Number(q.stockQty)
   return [
     {
       itemCode,
@@ -387,14 +412,18 @@ function parseArrivalKeyPartsFromQuery() {
       specModel: String(q.specModel || '').trim(),
       unit: String(q.unit || '').trim() || '件',
       qty: qty > 0 ? qty : 1,
+      stockQty: stockQty > 0 ? stockQty : 0,
       unitUsage: unitUsage > 0 ? unitUsage : null,
       warehouse: String(q.warehouse || '').trim() || '原料仓',
+      purchaseOrderNo: String(q.purchaseOrderNo || '').trim(),
     },
   ]
 }
 
 function buildArrivalKeyPartLines() {
   return arrivalKeyParts.value.map((part) => {
+    const arrivalQty = Number(part.qty) || 0
+    const stockQty = Number(part.stockQty) || 0
     const line = createManualMaterialLine(
       {
         code: part.itemCode,
@@ -407,10 +436,14 @@ function buildArrivalKeyPartLines() {
         unitUsage: part.unitUsage != null ? part.unitUsage : 1,
         lineSource: '关键件到货',
       },
-      part.qty,
+      arrivalQty,
       part.warehouse,
     )
     line.fromArrivalKeyPart = true
+    line.arrivalQty = arrivalQty
+    line.arrivalStockQty = stockQty
+    // 尚无工单建议用量时先按到货数量；有建议后再按规则压 shipQty
+    line.shipQty = resolveArrivalRequisitionShipQty(arrivalQty, stockQty, line.suggestedQty)
     return line
   })
 }
@@ -443,12 +476,18 @@ function mergeEbomLinesWithArrivalKeyParts(ebomLines = []) {
       oldUnitUsage > 0 ? (Number(line.suggestedQty) || Number(line.shipQty) || 0) / oldUnitUsage : 1
     const unitUsage =
       pref.unitUsage != null && Number(pref.unitUsage) > 0 ? Number(pref.unitUsage) : oldUnitUsage
+    // demand = 建议用量（BOM 单位用量 × 工单数量）
     const demand = unitUsage * (Number.isFinite(scheduleQty) && scheduleQty > 0 ? scheduleQty : 1)
+    const arrivalQty = Number(pref.qty) || 0
+    const stockQty = Number(pref.stockQty) || 0
     return {
       ...line,
       unitUsage,
       suggestedQty: demand,
-      shipQty: demand,
+      // 到货&库存都够建议 → 建议；否则 → 到货数量
+      shipQty: resolveArrivalRequisitionShipQty(arrivalQty, stockQty, demand),
+      arrivalQty,
+      arrivalStockQty: stockQty,
       fromArrivalKeyPart: true,
       lineSource: line.lineSource ? `${line.lineSource}·关键件` : 'EBOM·关键件',
     }
@@ -457,6 +496,8 @@ function mergeEbomLinesWithArrivalKeyParts(ebomLines = []) {
   prefills.forEach((pref) => {
     const code = String(pref.itemCode || '').trim()
     if (!code || hitCodes.has(code)) return
+    const arrivalQty = Number(pref.qty) || 0
+    const stockQty = Number(pref.stockQty) || 0
     const extra = createManualMaterialLine(
       {
         code: pref.itemCode,
@@ -469,10 +510,13 @@ function mergeEbomLinesWithArrivalKeyParts(ebomLines = []) {
         unitUsage: pref.unitUsage != null ? pref.unitUsage : 1,
         lineSource: '关键件到货',
       },
-      pref.qty,
+      arrivalQty,
       pref.warehouse,
     )
     extra.fromArrivalKeyPart = true
+    extra.arrivalQty = arrivalQty
+    extra.arrivalStockQty = stockQty
+    extra.shipQty = resolveArrivalRequisitionShipQty(arrivalQty, stockQty, extra.suggestedQty)
     merged.push(extra)
   })
 
