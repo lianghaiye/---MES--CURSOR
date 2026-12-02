@@ -2,85 +2,143 @@
   <div class="outsourcing-receipt-page">
     <div class="filter-card">
       <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
-        <a-row :gutter="[12, 8]" style="width: 100%">
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="收货单号">
-              <a-input
-                v-model:value="filters.receiptNo"
-                allow-clear
-                size="small"
-                placeholder="请输入"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="外协单号">
-              <a-input
-                v-model:value="filters.outsourcingOrderNo"
-                allow-clear
-                size="small"
-                placeholder="请输入"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="供应商">
-              <a-select
-                v-model:value="filters.supplier"
-                allow-clear
-                size="small"
-                placeholder="请选择"
-                show-search
-                :options="supplierOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="质检状态">
-              <a-select
-                v-model:value="filters.qcStatus"
-                allow-clear
-                size="small"
-                placeholder="请选择"
-                :options="qcStatusOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="入库状态">
-              <a-select
-                v-model:value="filters.inboundStatus"
-                allow-clear
-                size="small"
-                placeholder="请选择"
-                :options="inboundStatusOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="单据状态">
-              <a-select
-                v-model:value="filters.receiptStatus"
-                allow-clear
-                size="small"
-                placeholder="请选择"
-                :options="docStatusOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="8">
-            <a-form-item class="filter-actions-item">
-              <a-space>
-                <a-button type="primary" size="small" @click="handleSearch">
-                  <SearchOutlined />
-                  搜索
-                </a-button>
-                <a-button size="small" @click="handleReset">清空</a-button>
-              </a-space>
-            </a-form-item>
-          </a-col>
-        </a-row>
+        <ListFilterBar
+          :field-count="visibleFilterCount"
+          show-filter-setting
+          search-text="搜索"
+          reset-text="清空"
+          @search="handleSearch"
+          @reset="handleReset"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="visibleFilterKeys">
+            <template #receiptNo>
+              <a-form-item label="收货单号">
+                <a-input
+                  v-model:value="filters.receiptNo"
+                  allow-clear
+                  size="small"
+                  placeholder="请输入"
+                />
+              </a-form-item>
+            </template>
+            <template #outsourcingOrderNo>
+              <a-form-item label="外协单号">
+                <a-input
+                  v-model:value="filters.outsourcingOrderNo"
+                  allow-clear
+                  size="small"
+                  placeholder="请输入"
+                />
+              </a-form-item>
+            </template>
+            <template #supplier>
+              <a-form-item label="供应商">
+                <a-select
+                  v-model:value="filters.supplier"
+                  allow-clear
+                  size="small"
+                  placeholder="请选择"
+                  show-search
+                  :options="supplierOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #qcStatus>
+              <a-form-item label="质检状态">
+                <a-select
+                  v-model:value="filters.qcStatus"
+                  allow-clear
+                  size="small"
+                  placeholder="请选择"
+                  :options="qcStatusOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #inboundStatus>
+              <a-form-item label="入库状态">
+                <a-select
+                  v-model:value="filters.inboundStatus"
+                  allow-clear
+                  size="small"
+                  placeholder="请选择"
+                  :options="inboundStatusOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #receiptStatus>
+              <a-form-item label="单据状态">
+                <a-select
+                  v-model:value="filters.receiptStatus"
+                  allow-clear
+                  size="small"
+                  placeholder="请选择"
+                  :options="docStatusOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #productName>
+              <a-form-item label="产品名称">
+                <a-input
+                  v-model:value="filters.productName"
+                  allow-clear
+                  size="small"
+                  placeholder="请输入"
+                />
+              </a-form-item>
+            </template>
+            <template #productCode>
+              <a-form-item label="产品编码">
+                <a-input
+                  v-model:value="filters.productCode"
+                  allow-clear
+                  size="small"
+                  placeholder="请输入"
+                />
+              </a-form-item>
+            </template>
+            <template #specModel>
+              <a-form-item label="规格型号">
+                <a-input
+                  v-model:value="filters.specModel"
+                  allow-clear
+                  size="small"
+                  placeholder="请输入"
+                />
+              </a-form-item>
+            </template>
+            <template #material>
+              <a-form-item label="材质">
+                <a-input
+                  v-model:value="filters.material"
+                  allow-clear
+                  size="small"
+                  placeholder="请输入"
+                />
+              </a-form-item>
+            </template>
+            <template #receivingWarehouse>
+              <a-form-item label="入库仓库">
+                <a-select
+                  v-model:value="filters.receivingWarehouse"
+                  allow-clear
+                  size="small"
+                  placeholder="请选择"
+                  show-search
+                  :options="warehouseOpts"
+                />
+              </a-form-item>
+            </template>
+          </ListFilterFields>
+        </ListFilterBar>
       </a-form>
+      <!-- 单据/明细双视图共用搜索条件显隐 -->
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <div class="toolbar-row">
@@ -103,6 +161,13 @@
         </a-dropdown>
       </a-space>
       <a-space :size="4" class="toolbar-icons">
+        <LayoutModeSwitch
+          :model-value="layoutMode"
+          :storage-key="LAYOUT_STORAGE_KEY"
+          :options="LAYOUT_OPTIONS"
+          default-fallback="table"
+          @update:model-value="setLayoutMode"
+        />
         <a-tooltip title="刷新">
           <a-button type="text" size="small" @click="handleSearch">
             <ReloadOutlined />
@@ -115,15 +180,121 @@
     <a-alert type="info" show-icon class="summary-bar" :banner="false">
       <template #message>
         <span>
-          当前表格已选择 <strong>{{ selectedRowKeys.length }}</strong> 项
-          <a-button type="link" size="small" @click="selectedRowKeys = []">清空</a-button>
-          共计 {{ filteredList.length }} 条数据。
+          当前表格已选择
+          <strong>{{ isDetailView ? selectedDetailKeys.length : selectedRowKeys.length }}</strong>
+          项
+          <a-button type="link" size="small" @click="clearSelection">清空</a-button>
+          <template v-if="isDetailView">共计 {{ detailRows.length }} 条明细</template>
+          <template v-else>共计 {{ filteredList.length }} 条数据。</template>
         </span>
       </template>
     </a-alert>
 
     <div class="table-card">
+      <!-- 明细视图：一行一物料，收货单级字段合并（对齐采购收货） -->
       <a-table
+        v-if="isDetailView"
+        :columns="mergedDetailColumns"
+        :data-source="pagedDetailRows"
+        row-key="rowKey"
+        size="small"
+        bordered
+        :pagination="false"
+        :scroll="{ x: detailTableScrollX }"
+        :row-selection="detailRowSelection"
+      >
+        <template #bodyCell="{ column, record, index }">
+          <template v-if="column.key === 'index'">{{ rowIndex(index) }}</template>
+          <template v-else-if="column.key === 'receiptNo'">
+            <a class="link-code" @click.prevent="openDetail(record.receipt)">
+              {{ record.receiptNo }}
+            </a>
+          </template>
+          <template v-else-if="column.key === 'outsourcingOrderNo'">
+            <a
+              v-if="record.outsourcingOrderId"
+              class="link-code"
+              @click.prevent="openOutsourcingOrder(record.receipt)"
+            >
+              {{ record.outsourcingOrderNo || '—' }}
+            </a>
+            <span v-else>{{ record.outsourcingOrderNo || '—' }}</span>
+          </template>
+          <template v-else-if="column.key === 'qcStatus'">
+            <a-tag :color="qcStatusColor(record.qcStatus)">{{ record.qcStatus || '—' }}</a-tag>
+          </template>
+          <template v-else-if="column.key === 'lineInboundStatus'">
+            <a-tag :color="inboundStatusColor(record.lineInboundStatus)">
+              {{ record.lineInboundStatus || '—' }}
+            </a-tag>
+          </template>
+          <template v-else-if="column.key === 'receiptStatus'">
+            <a-tag :color="docStatusColor(record.receiptStatus)">
+              {{ record.receiptStatus || '—' }}
+            </a-tag>
+          </template>
+          <template v-else-if="column.key === 'receivingWarehouse'">
+            {{ record.receivingWarehouse || '—' }}
+          </template>
+          <template v-else-if="column.key === 'lineReceiptQty'">
+            {{ formatQtyWithUnit(record.lineReceiptQty, record.unit) }}
+          </template>
+          <template v-else-if="column.key === 'inboundAt'">
+            {{ formatDateTimeMinute(record.inboundAt) || '—' }}
+          </template>
+          <template v-else-if="column.key === 'inspectedAt'">
+            {{ formatDateTimeMinute(record.inspectedAt) || '—' }}
+          </template>
+          <template v-else-if="column.key === 'createdAt'">
+            {{ formatDateTimeMinute(record.createdAt) }}
+          </template>
+          <template v-else-if="column.key === 'updatedAt'">
+            {{ formatDateTimeMinute(record.updatedAt) }}
+          </template>
+          <template v-else-if="column.key === 'action'">
+            <a-space :size="0">
+              <a-button
+                v-if="canShowReceiptQcAction(record.receipt)"
+                type="link"
+                size="small"
+                @click="handleQc(record.receipt)"
+              >
+                质检
+              </a-button>
+              <a-button
+                v-if="canShowReceiptInboundAction(record.receipt)"
+                type="link"
+                size="small"
+                @click="openInboundForRow(record.receipt)"
+              >
+                入库
+              </a-button>
+              <a-button
+                v-if="canEditOutsourcingReceipt(record.receipt)"
+                type="link"
+                size="small"
+                @click="handleEdit(record.receipt)"
+              >
+                编辑
+              </a-button>
+              <a-button
+                v-if="canVoidOutsourcingReceipt(record.receipt)"
+                type="link"
+                size="small"
+                danger
+                @click="handleVoid(record.receipt)"
+              >
+                作废
+              </a-button>
+              <span v-if="!hasRowActions(record.receipt)" class="action-disabled">-</span>
+            </a-space>
+          </template>
+        </template>
+      </a-table>
+
+      <!-- 单据视图 -->
+      <a-table
+        v-else
         :columns="displayColumns"
         :data-source="pagedList"
         row-key="id"
@@ -165,6 +336,12 @@
           </template>
           <template v-else-if="column.key === 'qtySummary'">
             {{ formatReceiptQtySummary(record) }}
+          </template>
+          <template v-else-if="column.key === 'inboundAt'">
+            {{ formatDateTimeMinute(record.inboundAt) || '—' }}
+          </template>
+          <template v-else-if="column.key === 'inspectedAt'">
+            {{ formatDateTimeMinute(record.inspectedAt) || '—' }}
           </template>
           <template v-else-if="column.key === 'createdAt'">
             {{ formatDateTimeMinute(record.createdAt) }}
@@ -217,7 +394,7 @@
         <a-pagination
           v-model:current="pagination.current"
           v-model:page-size="pagination.pageSize"
-          :total="filteredList.length"
+          :total="isDetailView ? detailRows.length : filteredList.length"
           size="small"
           show-size-changer
           :page-size-options="['10', '20', '50', '100']"
@@ -247,8 +424,8 @@
 
     <TableColumnSettingDrawer
       v-model:open="columnDrawerOpen"
-      v-model:settings="columnSettings"
-      :default-settings="defaultColumnSettings"
+      v-model:settings="activeColumnSettings"
+      :default-settings="activeDefaultColumnSettings"
     />
   </div>
 </template>
@@ -268,6 +445,7 @@ import {
   receiptQcStatusOptions,
   receiptInboundStatusOptions,
   receiptDocStatusOptions,
+  resolveOutsourcingReceiptLineInboundStatus,
 } from '@/mock/outsourcingReceipts'
 import {
   outsourcingReceiptState,
@@ -285,20 +463,42 @@ import {
   getOutsourcingOrderById,
   canGenerateOutsourcingInbound,
 } from '@/store/outsourcingOrderStore'
-import { supplierOptions } from '@/mock/purchaseOrderOptions'
+import { supplierOptions, warehouseOptions } from '@/mock/purchaseOrderOptions'
 import OutsourcingReceiptPrintModal from './components/OutsourcingReceiptPrintModal.vue'
 import OutsourcingGenerateInboundModal from './components/OutsourcingGenerateInboundModal.vue'
 import GenerateIncomingQcModal from './components/GenerateIncomingQcModal.vue'
 import TableColumnSettingDrawer from '@/components/TableColumnSettingDrawer.vue'
 import TableColumnSettingButton from '@/components/TableColumnSettingButton.vue'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
+import LayoutModeSwitch from '@/components/LayoutModeSwitch.vue'
 import { useTableColumnSettings } from '@/composables/useTableColumnSettings'
+import { getDefaultLayoutMode } from '@/utils/layoutModePreference'
 import { useTabs } from '@/composables/useTabs'
 import { formatDateTimeMinute } from '@/utils/dateTimeDisplay'
+import { formatQtyWithUnit } from '@/utils/numberFormat'
 import { evaluateReceiptInboundByQc, canStartReceiptQc } from '@/utils/qcInboundFromReceipt'
 import { attachQcTaskInboundOrder } from '@/store/qcTaskStore'
 
 const router = useRouter()
 const { openTab } = useTabs()
+
+// 单据视图 / 明细视图（对齐采购收货）
+const LAYOUT_STORAGE_KEY = 'i_doms_outsourcing_receipt_layout'
+const LAYOUT_OPTIONS = [
+  { value: 'table', label: '单据视图' },
+  { value: 'detail', label: '明细视图' },
+]
+const layoutMode = ref(
+  getDefaultLayoutMode(
+    LAYOUT_STORAGE_KEY,
+    LAYOUT_OPTIONS.map((o) => o.value),
+    'table',
+  ),
+)
+const isDetailView = computed(() => layoutMode.value === 'detail')
 
 const filters = reactive({
   receiptNo: '',
@@ -307,9 +507,42 @@ const filters = reactive({
   qcStatus: undefined,
   inboundStatus: undefined,
   receiptStatus: undefined,
+  productName: '',
+  productCode: '',
+  specModel: '',
+  material: '',
+  receivingWarehouse: undefined,
 })
+
+/** 搜索条件元数据：对齐采购收货字段与 clearTo 约定 */
+const filterFieldDefs = [
+  { key: 'receiptNo', label: '收货单号', defaultVisible: true, clearTo: '' },
+  { key: 'outsourcingOrderNo', label: '外协单号', defaultVisible: true, clearTo: '' },
+  { key: 'supplier', label: '供应商', defaultVisible: true, clearTo: undefined },
+  { key: 'qcStatus', label: '质检状态', defaultVisible: true, clearTo: undefined },
+  { key: 'inboundStatus', label: '入库状态', defaultVisible: true, clearTo: undefined },
+  { key: 'receiptStatus', label: '单据状态', defaultVisible: true, clearTo: undefined },
+  { key: 'productName', label: '产品名称', defaultVisible: true, clearTo: '' },
+  { key: 'productCode', label: '产品编码', defaultVisible: true, clearTo: '' },
+  { key: 'specModel', label: '规格型号', defaultVisible: true, clearTo: '' },
+  { key: 'material', label: '材质', defaultVisible: true, clearTo: '' },
+  { key: 'receivingWarehouse', label: '入库仓库', defaultVisible: true, clearTo: undefined },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('outsourcing-receipt-filter-v1', filterFieldDefs, { filters })
+
 const appliedFilters = ref({ ...filters })
 const selectedRowKeys = ref([])
+/** 明细视图勾选的明细行 key */
+const selectedDetailKeys = ref([])
 const printModalOpen = ref(false)
 const printReceipts = ref([])
 const inboundModalOpen = ref(false)
@@ -323,6 +556,7 @@ const qcReceipt = ref(null)
 const pagination = reactive({ current: 1, pageSize: 10 })
 
 const supplierOpts = supplierOptions
+const warehouseOpts = warehouseOptions
 const qcStatusOpts = receiptQcStatusOptions.map((v) => ({ label: v, value: v }))
 const inboundStatusOpts = receiptInboundStatusOptions.map((v) => ({ label: v, value: v }))
 const docStatusOpts = receiptDocStatusOptions.map((v) => ({ label: v, value: v }))
@@ -336,6 +570,8 @@ const baseColumns = [
   { title: '质检状态', key: 'qcStatus', width: 100 },
   { title: '入库状态', key: 'inboundStatus', width: 100 },
   { title: '数量', key: 'qtySummary', width: 120 },
+  { title: '入库时间', key: 'inboundAt', dataIndex: 'inboundAt', width: 150 },
+  { title: '质检完成时间', key: 'inspectedAt', dataIndex: 'inspectedAt', width: 150 },
   { title: '创建人', dataIndex: 'creator', width: 90 },
   { title: '创建时间', key: 'createdAt', dataIndex: 'createdAt', width: 150 },
   { title: '更新人', dataIndex: 'updater', width: 90 },
@@ -343,16 +579,137 @@ const baseColumns = [
   { title: '操作', key: 'action', width: 180, fixed: 'right' },
 ]
 
-const { columnSettings, columnDrawerOpen, displayColumns, tableScrollX, defaultColumnSettings } =
-  useTableColumnSettings('outsourcing-receipt-list-v5', baseColumns)
+/**
+ * 明细视图列：单据级合并 + 行级拆分（入库仓库/入库状态按行）；数量与单位合并。
+ */
+const detailBaseColumns = [
+  { title: '序号', key: 'index', width: 56, align: 'center', fixed: 'left' },
+  { title: '单据状态', key: 'receiptStatus', width: 90, fixed: 'left' },
+  { title: '收货单号', key: 'receiptNo', width: 150, fixed: 'left' },
+  { title: '外协单号', key: 'outsourcingOrderNo', width: 140 },
+  { title: '供应商', key: 'supplier', dataIndex: 'supplier', width: 160, ellipsis: true },
+  { title: '质检状态', key: 'qcStatus', width: 100 },
+  { title: '入库状态', key: 'lineInboundStatus', width: 100 },
+  { title: '产品名称', key: 'itemName', dataIndex: 'itemName', width: 150, ellipsis: true },
+  { title: '产品编号', key: 'itemCode', dataIndex: 'itemCode', width: 130, ellipsis: true },
+  { title: '规格型号', key: 'specModel', dataIndex: 'specModel', width: 120, ellipsis: true },
+  { title: '材质', key: 'material', dataIndex: 'material', width: 90, ellipsis: true },
+  { title: '收货数量', key: 'lineReceiptQty', width: 120, align: 'right' },
+  {
+    title: '入库仓库',
+    key: 'receivingWarehouse',
+    dataIndex: 'receivingWarehouse',
+    width: 120,
+    ellipsis: true,
+  },
+  { title: '入库时间', key: 'inboundAt', dataIndex: 'inboundAt', width: 150 },
+  { title: '质检完成时间', key: 'inspectedAt', dataIndex: 'inspectedAt', width: 150 },
+  { title: '创建人', key: 'creator', dataIndex: 'creator', width: 90 },
+  { title: '创建时间', key: 'createdAt', dataIndex: 'createdAt', width: 150 },
+  { title: '更新人', key: 'updater', dataIndex: 'updater', width: 90 },
+  { title: '更新时间', key: 'updatedAt', dataIndex: 'updatedAt', width: 150 },
+  { title: '操作', key: 'action', width: 180, fixed: 'right' },
+]
+
+const { columnSettings, displayColumns, tableScrollX, defaultColumnSettings } =
+  useTableColumnSettings('outsourcing-receipt-list-v6', baseColumns)
+
+const {
+  columnSettings: detailColumnSettings,
+  displayColumns: detailDisplayColumns,
+  tableScrollX: detailTableScrollX,
+  defaultColumnSettings: detailDefaultColumnSettings,
+} = useTableColumnSettings('outsourcing-receipt-detail-v1', detailBaseColumns)
+
+const columnDrawerOpen = ref(false)
+const activeColumnSettings = computed({
+  get: () => (isDetailView.value ? detailColumnSettings.value : columnSettings.value),
+  set: (value) => {
+    if (isDetailView.value) detailColumnSettings.value = value
+    else columnSettings.value = value
+  },
+})
+const activeDefaultColumnSettings = computed(() =>
+  isDetailView.value ? detailDefaultColumnSettings : defaultColumnSettings,
+)
 
 const filteredList = computed(() =>
   filterOutsourcingReceipts(outsourcingReceiptState.receipts, appliedFilters.value),
 )
 
+/** 明细视图：按 lineItems 拆行；无明细仍占一行 */
+const detailRows = computed(() => {
+  const rows = []
+  filteredList.value.forEach((r) => {
+    const lines = Array.isArray(r.lineItems) ? r.lineItems : []
+    const base = {
+      receipt: r,
+      receiptId: r.id,
+      receiptNo: r.receiptNo,
+      receiptStatus: r.receiptStatus,
+      outsourcingOrderNo: r.outsourcingOrderNo || '—',
+      outsourcingOrderId: r.outsourcingOrderId || '',
+      supplier: r.supplier || '—',
+      qcStatus: r.qcStatus || '—',
+      inboundAt: r.inboundAt || '',
+      inspectedAt: r.inspectedAt || '',
+      creator: r.creator || '—',
+      createdAt: r.createdAt || '',
+      updater: r.updater || '—',
+      updatedAt: r.updatedAt || '',
+    }
+    if (!lines.length) {
+      rows.push({
+        ...base,
+        rowKey: `${r.id}-0`,
+        itemName: '—',
+        itemCode: '—',
+        specModel: '—',
+        material: '—',
+        lineReceiptQty: null,
+        unit: '—',
+        receivingWarehouse: '—',
+        lineInboundStatus: r.inboundStatus || '待入库',
+      })
+      return
+    }
+    lines.forEach((line, idx) => {
+      rows.push({
+        ...base,
+        rowKey: `${r.id}-${line.id || idx}`,
+        itemName: line.itemName || line.productName || '—',
+        itemCode: line.itemCode || line.productCode || '—',
+        specModel: line.specModel || '—',
+        material: line.material || '—',
+        lineReceiptQty: line.receiptQty,
+        unit: line.unit || '—',
+        receivingWarehouse: line.receivingWarehouse || '—',
+        lineInboundStatus: resolveOutsourcingReceiptLineInboundStatus(r, line),
+      })
+    })
+  })
+  return rows
+})
+
 const pagedList = computed(() => {
   const start = (pagination.current - 1) * pagination.pageSize
   return filteredList.value.slice(start, start + pagination.pageSize)
+})
+
+const pagedDetailRows = computed(() => {
+  const start = (pagination.current - 1) * pagination.pageSize
+  return detailRows.value.slice(start, start + pagination.pageSize)
+})
+
+/** 批量操作取收货单 id：明细视图由勾选明细反推去重 */
+const selectedReceiptIds = computed(() => {
+  if (!isDetailView.value) return selectedRowKeys.value
+  const keySet = new Set(selectedDetailKeys.value)
+  return [
+    ...new Set(
+      detailRows.value.filter((row) => keySet.has(row.rowKey)).map((row) => row.receiptId),
+    ),
+  ]
 })
 
 const rowSelection = computed(() => ({
@@ -362,6 +719,68 @@ const rowSelection = computed(() => ({
     selectedRowKeys.value = keys
   },
 }))
+
+const detailRowSelection = computed(() => ({
+  fixed: true,
+  selectedRowKeys: selectedDetailKeys.value,
+  onChange: (keys) => {
+    selectedDetailKeys.value = keys
+  },
+}))
+
+/** 当前页同收货单连续行合并（入库仓库、入库状态按行不合并） */
+const DETAIL_MERGE_KEYS = new Set([
+  'receiptStatus',
+  'receiptNo',
+  'outsourcingOrderNo',
+  'supplier',
+  'qcStatus',
+  'inboundAt',
+  'inspectedAt',
+  'creator',
+  'createdAt',
+  'updater',
+  'updatedAt',
+  'action',
+])
+
+const detailRowSpans = computed(() => {
+  const list = pagedDetailRows.value
+  const spans = new Array(list.length).fill(1)
+  let i = 0
+  while (i < list.length) {
+    let j = i + 1
+    while (j < list.length && list[j].receiptId === list[i].receiptId) j += 1
+    spans[i] = j - i
+    for (let k = i + 1; k < j; k += 1) spans[k] = 0
+    i = j
+  }
+  return spans
+})
+
+const mergedDetailColumns = computed(() =>
+  detailDisplayColumns.value.map((col) => {
+    if (!DETAIL_MERGE_KEYS.has(col.key)) return col
+    return {
+      ...col,
+      customCell: (_record, index) => ({
+        rowSpan: detailRowSpans.value[index] ?? 1,
+        style: { verticalAlign: 'middle' },
+      }),
+    }
+  }),
+)
+
+function clearSelection() {
+  selectedRowKeys.value = []
+  selectedDetailKeys.value = []
+}
+
+function setLayoutMode(mode) {
+  layoutMode.value = mode
+  pagination.current = 1
+  clearSelection()
+}
 
 function rowIndex(index) {
   return (pagination.current - 1) * pagination.pageSize + index + 1
@@ -412,8 +831,14 @@ function handleReset() {
   filters.qcStatus = undefined
   filters.inboundStatus = undefined
   filters.receiptStatus = undefined
+  filters.productName = ''
+  filters.productCode = ''
+  filters.specModel = ''
+  filters.material = ''
+  filters.receivingWarehouse = undefined
   appliedFilters.value = { ...filters }
   pagination.current = 1
+  clearSelection()
 }
 
 function openDetail(record) {
@@ -493,17 +918,17 @@ function openQcForReceipt(receipt) {
 }
 
 function openGenerateQcModal() {
-  if (selectedRowKeys.value.length !== 1) {
+  if (selectedReceiptIds.value.length !== 1) {
     message.warning('请勾选一条收货单后再生成质检单')
     return
   }
-  const receipt = outsourcingReceiptState.receipts.find((r) => r.id === selectedRowKeys.value[0])
+  const receipt = outsourcingReceiptState.receipts.find((r) => r.id === selectedReceiptIds.value[0])
   openQcForReceipt(receipt)
 }
 
 function onQcSaved() {
   qcReceipt.value = null
-  selectedRowKeys.value = []
+  clearSelection()
 }
 
 function openInboundForRow(receipt) {
@@ -545,11 +970,11 @@ function openInboundForRow(receipt) {
 }
 
 function openInboundModal() {
-  if (selectedRowKeys.value.length !== 1) {
+  if (selectedReceiptIds.value.length !== 1) {
     message.warning('请勾选一条收货单后再生成入库单')
     return
   }
-  const receipt = outsourcingReceiptState.receipts.find((r) => r.id === selectedRowKeys.value[0])
+  const receipt = outsourcingReceiptState.receipts.find((r) => r.id === selectedReceiptIds.value[0])
   openInboundForRow(receipt)
 }
 
@@ -565,7 +990,7 @@ function onInboundSaved() {
   inboundQcQtyHints.value = null
   inboundQcEnforceCap.value = false
   inboundFromQcId.value = ''
-  selectedRowKeys.value = []
+  clearSelection()
 }
 
 function handleEdit(record) {
@@ -593,11 +1018,11 @@ function handleVoid(record) {
 }
 
 function handleBatchVoid() {
-  if (!selectedRowKeys.value.length) {
+  if (!selectedReceiptIds.value.length) {
     message.warning('请先选择要作废的收货单')
     return
   }
-  const targets = selectedRowKeys.value
+  const targets = selectedReceiptIds.value
     .map((id) => outsourcingReceiptState.receipts.find((r) => r.id === id))
     .filter(Boolean)
   const voidable = targets.filter(canVoidOutsourcingReceipt)
@@ -616,17 +1041,17 @@ function handleBatchVoid() {
         if (result.ok) okCount += 1
       })
       message.success(`已作废 ${okCount} 条收货单`)
-      selectedRowKeys.value = []
+      clearSelection()
     },
   })
 }
 
 function handleComplete() {
-  if (!selectedRowKeys.value.length) {
+  if (!selectedReceiptIds.value.length) {
     message.warning('请先选择收货单')
     return
   }
-  const targets = selectedRowKeys.value
+  const targets = selectedReceiptIds.value
     .map((id) => outsourcingReceiptState.receipts.find((r) => r.id === id))
     .filter(Boolean)
   const completable = targets.filter(canCompleteOutsourcingReceipt)
@@ -644,17 +1069,17 @@ function handleComplete() {
         if (result.ok) okCount += 1
       })
       message.success(`已完成 ${okCount} 条收货单`)
-      selectedRowKeys.value = []
+      clearSelection()
     },
   })
 }
 
 function handleTerminate() {
-  if (!selectedRowKeys.value.length) {
+  if (!selectedReceiptIds.value.length) {
     message.warning('请先选择收货单')
     return
   }
-  const targets = selectedRowKeys.value
+  const targets = selectedReceiptIds.value
     .map((id) => outsourcingReceiptState.receipts.find((r) => r.id === id))
     .filter(Boolean)
   const terminable = targets.filter(canTerminateOutsourcingReceipt)
@@ -672,7 +1097,7 @@ function handleTerminate() {
         if (result.ok) okCount += 1
       })
       message.success(`已终结 ${okCount} 条收货单`)
-      selectedRowKeys.value = []
+      clearSelection()
     },
   })
 }
@@ -684,11 +1109,11 @@ function onPrintMenuClick({ key }) {
 }
 
 function openBatchPrint() {
-  if (!selectedRowKeys.value.length) {
+  if (!selectedReceiptIds.value.length) {
     message.warning('请先勾选要打印的收货单')
     return
   }
-  printReceipts.value = selectedRowKeys.value
+  printReceipts.value = selectedReceiptIds.value
     .map((id) => outsourcingReceiptState.receipts.find((r) => r.id === id))
     .filter(Boolean)
   if (!printReceipts.value.length) {

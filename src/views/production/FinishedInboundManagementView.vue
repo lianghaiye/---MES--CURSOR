@@ -2,80 +2,88 @@
   <div class="finished-inbound-page list-page">
     <div class="filter-card">
       <a-form layout="inline" class="filter-form horizontal-form" :model="filters">
-        <a-row :gutter="[12, 8]" style="width: 100%">
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="申请单号">
-              <a-input
-                v-model:value="filters.reqNo"
-                allow-clear
-                placeholder="搜索申请单号"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="申请状态">
-              <a-select
-                v-model:value="filters.auditStatus"
-                allow-clear
-                placeholder="全部"
-                size="small"
-                :options="auditStatusOptions"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="入库方式">
-              <a-select
-                v-model:value="filters.mode"
-                allow-clear
-                placeholder="全部"
-                size="small"
-                :options="modeOptions"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="入库状态">
-              <a-select
-                v-model:value="filters.inboundStatus"
-                allow-clear
-                placeholder="全部"
-                size="small"
-                :options="statusOptions"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="工单号">
-              <a-input
-                v-model:value="filters.workOrderNo"
-                allow-clear
-                placeholder="关联工单"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="申请人">
-              <a-input
-                v-model:value="filters.applicant"
-                allow-clear
-                placeholder="申请人"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="8">
-            <a-form-item class="filter-actions-item">
-              <a-space>
-                <a-button type="primary" size="small" @click="handleSearch">搜索</a-button>
-                <a-button size="small" @click="handleReset">清空</a-button>
-              </a-space>
-            </a-form-item>
-          </a-col>
-        </a-row>
+        <ListFilterBar
+          :field-count="visibleFilterCount"
+          show-filter-setting
+          search-text="搜索"
+          reset-text="清空"
+          @search="handleSearch"
+          @reset="handleReset"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="visibleFilterKeys">
+            <template #reqNo>
+              <a-form-item label="申请单号">
+                <a-input
+                  v-model:value="filters.reqNo"
+                  allow-clear
+                  placeholder="搜索申请单号"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #auditStatus>
+              <a-form-item label="申请状态">
+                <a-select
+                  v-model:value="filters.auditStatus"
+                  allow-clear
+                  placeholder="全部"
+                  size="small"
+                  :options="auditStatusOptions"
+                />
+              </a-form-item>
+            </template>
+            <template #mode>
+              <a-form-item label="入库方式">
+                <a-select
+                  v-model:value="filters.mode"
+                  allow-clear
+                  placeholder="全部"
+                  size="small"
+                  :options="modeOptions"
+                />
+              </a-form-item>
+            </template>
+            <template #inboundStatus>
+              <a-form-item label="入库状态">
+                <a-select
+                  v-model:value="filters.inboundStatus"
+                  allow-clear
+                  placeholder="全部"
+                  size="small"
+                  :options="statusOptions"
+                />
+              </a-form-item>
+            </template>
+            <template #workOrderNo>
+              <a-form-item label="工单号">
+                <a-input
+                  v-model:value="filters.workOrderNo"
+                  allow-clear
+                  placeholder="关联工单"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #applicant>
+              <a-form-item label="申请人">
+                <a-input
+                  v-model:value="filters.applicant"
+                  allow-clear
+                  placeholder="申请人"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+          </ListFilterFields>
+        </ListFilterBar>
       </a-form>
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <div class="toolbar-row">
@@ -189,6 +197,10 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'
 import { ReloadOutlined } from '@ant-design/icons-vue'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 import {
   listMobileFinishedInbounds,
   refreshMobileFinishedInbounds,
@@ -211,6 +223,26 @@ const filters = reactive({
   workOrderNo: '',
   applicant: '',
 })
+
+/** 成品入库列表：搜索条件显隐/排序 */
+const filterFieldDefs = [
+  { key: 'reqNo', label: '申请单号', clearTo: '' },
+  { key: 'auditStatus', label: '申请状态', clearTo: undefined },
+  { key: 'mode', label: '入库方式', clearTo: undefined },
+  { key: 'inboundStatus', label: '入库状态', clearTo: undefined },
+  { key: 'workOrderNo', label: '工单号', clearTo: '' },
+  { key: 'applicant', label: '申请人', clearTo: '' },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('finished-inbound-filter-v1', filterFieldDefs, { filters })
 
 const applied = reactive({ ...filters })
 

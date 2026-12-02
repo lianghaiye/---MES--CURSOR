@@ -109,7 +109,7 @@
                     {{ formatQty(line.purchaseQty) }}
                   </template>
                   <template v-else-if="column.key === 'receiptQty'">
-                    {{ formatQty(line.receiptQty) }}
+                    {{ formatQtyWithUnit(line.receiptQty, line.unit || line.purchaseUnit) }}
                   </template>
                   <template v-else>
                     {{ line[column.dataIndex] || '—' }}
@@ -237,7 +237,7 @@ import DetailSectionCard from '@/components/DetailSectionCard.vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Modal, message } from 'ant-design-vue'
-import { formatQty } from '@/utils/numberFormat'
+import { formatQty, formatQtyWithUnit } from '@/utils/numberFormat'
 import { calcReceiptQtySummary } from '@/mock/purchaseReceipts'
 import {
   getPurchaseReceiptById,
@@ -295,8 +295,8 @@ const lineColumns = [
   { title: '变体属性', dataIndex: 'variantSummary', width: 140, ellipsis: true },
   { title: '图号', dataIndex: 'drawingNo', width: 100, ellipsis: true },
   { title: '采购数量', key: 'purchaseQty', width: 100, align: 'right' },
-  { title: '收货数量', key: 'receiptQty', width: 100, align: 'right' },
-  { title: '单位', dataIndex: 'unit', width: 70 },
+  // 收货数量与单位合并展示，如「50 件」
+  { title: '收货数量', key: 'receiptQty', width: 120, align: 'right' },
   { title: '收货仓库', dataIndex: 'receivingWarehouse', width: 110, ellipsis: true },
   { title: '收货模式', dataIndex: 'receivingMode', width: 100 },
   { title: '备注', dataIndex: 'remark', width: 120, ellipsis: true },

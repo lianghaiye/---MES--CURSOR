@@ -2,113 +2,118 @@
   <div class="outbound-page list-page">
     <div class="filter-card">
       <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
-        <a-row :gutter="[12, 8]" style="width: 100%">
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="状态">
-              <a-select
-                v-model:value="filters.status"
-                allow-clear
-                placeholder="请选择 状态"
-                size="small"
-                :options="statusOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="出库单号">
-              <a-input
-                v-model:value="filters.docNo"
-                allow-clear
-                placeholder="请输入 出库单号"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="出库类型">
-              <a-select
-                v-model:value="filters.outboundType"
-                allow-clear
-                placeholder="请选择 出库类型"
-                size="small"
-                :options="outboundTypeOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="出库仓库">
-              <a-select
-                v-model:value="filters.warehouse"
-                allow-clear
-                placeholder="请选择 出库仓库"
-                size="small"
-                :options="warehouseOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="出库时间">
-              <a-input-group compact class="outbound-time-filter">
+        <ListFilterBar
+          :field-count="visibleFilterCount"
+          show-filter-setting
+          search-text="搜索"
+          reset-text="清空"
+          @search="handleSearch"
+          @reset="handleReset"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="visibleFilterKeys">
+            <template #status>
+              <a-form-item label="状态">
                 <a-select
-                  v-model:value="filters.outboundTimeUnit"
+                  v-model:value="filters.status"
+                  allow-clear
+                  placeholder="请选择 状态"
                   size="small"
-                  :options="outboundTimeUnitOpts"
-                  style="width: 64px"
+                  :options="statusOpts"
                 />
-                <a-range-picker
-                  v-model:value="filters.outboundTimeRange"
+              </a-form-item>
+            </template>
+            <template #docNo>
+              <a-form-item label="出库单号">
+                <a-input
+                  v-model:value="filters.docNo"
+                  allow-clear
+                  placeholder="请输入 出库单号"
                   size="small"
-                  style="flex: 1; min-width: 0"
-                  :picker="outboundTimePicker"
-                  :placeholder="['开始日期', '结束日期']"
                 />
-              </a-input-group>
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="申请部门">
-              <a-select
-                v-model:value="filters.requisitionDept"
-                allow-clear
-                placeholder="请选择 申请部门"
-                size="small"
-                :options="requisitionDeptOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="源单编号">
-              <a-input
-                v-model:value="filters.sourceOrderNo"
-                allow-clear
-                placeholder="请输入 源单编号"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="销售单号">
-              <a-input
-                v-model:value="filters.salesOrderNo"
-                allow-clear
-                placeholder="请输入 销售单号"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="8">
-            <a-form-item class="filter-actions-item">
-              <a-space>
-                <a-button type="primary" size="small" @click="handleSearch">
-                  <SearchOutlined />
-                  搜索
-                </a-button>
-                <a-button size="small" @click="handleReset">清空</a-button>
-              </a-space>
-            </a-form-item>
-          </a-col>
-        </a-row>
+              </a-form-item>
+            </template>
+            <template #outboundType>
+              <a-form-item label="出库类型">
+                <a-select
+                  v-model:value="filters.outboundType"
+                  allow-clear
+                  placeholder="请选择 出库类型"
+                  size="small"
+                  :options="outboundTypeOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #warehouse>
+              <a-form-item label="出库仓库">
+                <a-select
+                  v-model:value="filters.warehouse"
+                  allow-clear
+                  placeholder="请选择 出库仓库"
+                  size="small"
+                  :options="warehouseOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #outboundTime>
+              <a-form-item label="出库时间">
+                <a-input-group compact class="outbound-time-filter">
+                  <a-select
+                    v-model:value="filters.outboundTimeUnit"
+                    size="small"
+                    :options="outboundTimeUnitOpts"
+                    style="width: 64px"
+                  />
+                  <a-range-picker
+                    v-model:value="filters.outboundTimeRange"
+                    size="small"
+                    style="flex: 1; min-width: 0"
+                    :picker="outboundTimePicker"
+                    :placeholder="['开始日期', '结束日期']"
+                  />
+                </a-input-group>
+              </a-form-item>
+            </template>
+            <template #requisitionDept>
+              <a-form-item label="申请部门">
+                <a-select
+                  v-model:value="filters.requisitionDept"
+                  allow-clear
+                  placeholder="请选择 申请部门"
+                  size="small"
+                  :options="requisitionDeptOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #sourceOrderNo>
+              <a-form-item label="源单编号">
+                <a-input
+                  v-model:value="filters.sourceOrderNo"
+                  allow-clear
+                  placeholder="请输入 源单编号"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #salesOrderNo>
+              <a-form-item label="销售单号">
+                <a-input
+                  v-model:value="filters.salesOrderNo"
+                  allow-clear
+                  placeholder="请输入 销售单号"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+          </ListFilterFields>
+        </ListFilterBar>
       </a-form>
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <!-- 卡片视图：搜索下方独立操作条 -->
@@ -521,6 +526,10 @@ import { findSalesOrderByOrderNo } from '@/store/salesOrderStore'
 import OutboundOrderDetailPanel from './components/OutboundOrderDetailPanel.vue'
 import OutboundRefuseModal from './components/OutboundRefuseModal.vue'
 import OutboundOrderPrintModal from './components/OutboundOrderPrintModal.vue'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 
 const LAYOUT_STORAGE_KEY = 'i_doms_outbound_layout'
 
@@ -547,6 +556,39 @@ const filters = reactive({
   outboundTimeUnit: 'day',
   outboundTimeRange: null,
 })
+
+/** outboundTime 为组合控件虚拟 key，隐藏时须同时清空粒度与区间 */
+const filterFieldDefs = [
+  { key: 'status', label: '状态', clearTo: undefined },
+  { key: 'docNo', label: '出库单号', clearTo: '' },
+  { key: 'outboundType', label: '出库类型', clearTo: undefined },
+  { key: 'warehouse', label: '出库仓库', clearTo: undefined },
+  // 虚拟 key：skipClear 避免写出 filters.outboundTime；真实字段在 apply 时清
+  { key: 'outboundTime', label: '出库时间', skipClear: true },
+  { key: 'requisitionDept', label: '申请部门', clearTo: undefined },
+  { key: 'sourceOrderNo', label: '源单编号', clearTo: '' },
+  { key: 'salesOrderNo', label: '销售单号', clearTo: '' },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings: applyFilterSettingsInner,
+  openFilterSetting,
+} = useListFilterSettings('outbound-mgmt-filter-v1', filterFieldDefs, { filters })
+
+function applyFilterSettings(next) {
+  applyFilterSettingsInner(next)
+  const outboundTimeHidden = filterSettings.value.some((s) => s.key === 'outboundTime' && s.hidden)
+  if (outboundTimeHidden) {
+    filters.outboundTimeUnit = 'day'
+    filters.outboundTimeRange = null
+  }
+}
+
 const appliedFilters = ref({ ...filters })
 const selectedRowKeys = ref([])
 const pagination = reactive({ current: 1, pageSize: 10 })

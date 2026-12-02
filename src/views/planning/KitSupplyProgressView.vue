@@ -43,9 +43,17 @@
 
       <div v-show="searchVisible" class="filter-card">
         <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
-          <a-row :gutter="[12, 8]" style="width: 100%">
-            <template v-if="activeTab === 'kitting'">
-              <a-col :xs="24" :sm="12" :md="6">
+          <ListFilterBar
+            :field-count="tabVisibleFilterCount"
+            show-filter-setting
+            search-text="查询"
+            reset-text="重置"
+            @search="refresh"
+            @reset="resetFilters"
+            @open-filter-setting="openFilterSetting"
+          >
+            <ListFilterFields :keys="tabVisibleFilterKeys">
+              <template #docNo>
                 <a-form-item label="单号">
                   <a-input
                     v-model:value="filters.docNo"
@@ -54,8 +62,8 @@
                     size="small"
                   />
                 </a-form-item>
-              </a-col>
-              <a-col :xs="24" :sm="12" :md="6">
+              </template>
+              <template #customerName>
                 <a-form-item label="客户">
                   <a-input
                     v-model:value="filters.customerName"
@@ -64,8 +72,8 @@
                     size="small"
                   />
                 </a-form-item>
-              </a-col>
-              <a-col :xs="24" :sm="12" :md="6">
+              </template>
+              <template #productCode>
                 <a-form-item label="产品编码">
                   <a-input
                     v-model:value="filters.productCode"
@@ -74,8 +82,8 @@
                     size="small"
                   />
                 </a-form-item>
-              </a-col>
-              <a-col :xs="24" :sm="12" :md="6">
+              </template>
+              <template #productName>
                 <a-form-item label="产品名称">
                   <a-input
                     v-model:value="filters.productName"
@@ -84,8 +92,8 @@
                     size="small"
                   />
                 </a-form-item>
-              </a-col>
-              <a-col :xs="24" :sm="12" :md="6">
+              </template>
+              <template #specModel>
                 <a-form-item label="规格型号">
                   <a-input
                     v-model:value="filters.specModel"
@@ -94,8 +102,8 @@
                     size="small"
                   />
                 </a-form-item>
-              </a-col>
-              <a-col :xs="24" :sm="12" :md="6">
+              </template>
+              <template #material>
                 <a-form-item label="材质">
                   <a-input
                     v-model:value="filters.material"
@@ -104,8 +112,8 @@
                     size="small"
                   />
                 </a-form-item>
-              </a-col>
-              <a-col :xs="24" :sm="12" :md="6">
+              </template>
+              <template #drawingNo>
                 <a-form-item label="图号">
                   <a-input
                     v-model:value="filters.drawingNo"
@@ -114,8 +122,8 @@
                     size="small"
                   />
                 </a-form-item>
-              </a-col>
-              <a-col :xs="24" :sm="12" :md="6">
+              </template>
+              <template #externalWorkNo>
                 <a-form-item label="外部工号">
                   <a-input
                     v-model:value="filters.externalWorkNo"
@@ -124,10 +132,8 @@
                     size="small"
                   />
                 </a-form-item>
-              </a-col>
-            </template>
-            <template v-else-if="activeTab === 'part-process'">
-              <a-col :xs="24" :sm="12" :md="6">
+              </template>
+              <template #itemCode>
                 <a-form-item label="物料编码">
                   <a-input
                     v-model:value="filters.itemCode"
@@ -136,8 +142,8 @@
                     size="small"
                   />
                 </a-form-item>
-              </a-col>
-              <a-col :xs="24" :sm="12" :md="6">
+              </template>
+              <template #itemName>
                 <a-form-item label="物料名称">
                   <a-input
                     v-model:value="filters.itemName"
@@ -146,8 +152,8 @@
                     size="small"
                   />
                 </a-form-item>
-              </a-col>
-              <a-col :xs="24" :sm="12" :md="6">
+              </template>
+              <template #workOrderNo>
                 <a-form-item label="工单号">
                   <a-input
                     v-model:value="filters.workOrderNo"
@@ -156,8 +162,8 @@
                     size="small"
                   />
                 </a-form-item>
-              </a-col>
-              <a-col :xs="24" :sm="12" :md="6">
+              </template>
+              <template #currentProcess>
                 <a-form-item label="当前工序">
                   <a-input
                     v-model:value="filters.currentProcess"
@@ -166,10 +172,8 @@
                     size="small"
                   />
                 </a-form-item>
-              </a-col>
-            </template>
-            <template v-else-if="activeTab === 'outsourcing'">
-              <a-col :xs="24" :sm="12" :md="6">
+              </template>
+              <template #vendor>
                 <a-form-item label="外协厂商">
                   <a-input
                     v-model:value="filters.vendor"
@@ -178,8 +182,8 @@
                     size="small"
                   />
                 </a-form-item>
-              </a-col>
-              <a-col :xs="24" :sm="12" :md="6">
+              </template>
+              <template #collabType>
                 <a-form-item label="协作类型">
                   <a-input
                     v-model:value="filters.collabType"
@@ -188,30 +192,8 @@
                     size="small"
                   />
                 </a-form-item>
-              </a-col>
-            </template>
-            <template v-else-if="activeTab === 'long-lead'">
-              <a-col :xs="24" :sm="12" :md="6">
-                <a-form-item label="物料编码">
-                  <a-input
-                    v-model:value="filters.itemCode"
-                    allow-clear
-                    placeholder="请输入"
-                    size="small"
-                  />
-                </a-form-item>
-              </a-col>
-              <a-col :xs="24" :sm="12" :md="6">
-                <a-form-item label="物料名称">
-                  <a-input
-                    v-model:value="filters.itemName"
-                    allow-clear
-                    placeholder="请输入"
-                    size="small"
-                  />
-                </a-form-item>
-              </a-col>
-              <a-col :xs="24" :sm="12" :md="6">
+              </template>
+              <template #supplyType>
                 <a-form-item label="供应型态">
                   <a-input
                     v-model:value="filters.supplyType"
@@ -220,30 +202,16 @@
                     size="small"
                   />
                 </a-form-item>
-              </a-col>
-            </template>
-            <template v-else>
-              <a-col :xs="24" :sm="12" :md="6">
-                <a-form-item label="工单号">
-                  <a-input
-                    v-model:value="filters.workOrderNo"
-                    allow-clear
-                    placeholder="请输入"
-                    size="small"
-                  />
-                </a-form-item>
-              </a-col>
-            </template>
-            <a-col :xs="24" :sm="12" :md="6">
-              <a-form-item class="filter-actions-item">
-                <a-space>
-                  <a-button type="primary" size="small" @click="refresh">查询</a-button>
-                  <a-button size="small" @click="resetFilters">重置</a-button>
-                </a-space>
-              </a-form-item>
-            </a-col>
-          </a-row>
+              </template>
+            </ListFilterFields>
+          </ListFilterBar>
         </a-form>
+        <ListFilterSettingModal
+          v-model:open="filterSettingOpen"
+          :settings="filterSettings"
+          :default-settings="defaultFilterSettings"
+          @apply="applyFilterSettings"
+        />
       </div>
 
       <!-- 齐套进度 -->
@@ -705,6 +673,10 @@ import { useRouter, useRoute } from 'vue-router'
 import dayjs from 'dayjs'
 import { message } from 'ant-design-vue'
 import { useTabs } from '@/composables/useTabs'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 import { openCreateTab } from '@/utils/openCreateTab'
 import { formatQty } from '@/utils/numberFormat'
 import {
@@ -732,7 +704,58 @@ const drillKeyword = ref('')
 const drillFilters = ref(createEmptyDrillFilters())
 const activeTab = ref('kitting')
 const kitView = ref(KIT_VIEW_MODE.PRODUCTION_WORK_ORDER)
-const filters = ref(createEmptyFilters())
+const filters = reactive(createEmptyFilters())
+
+/** 五 Tab 共用一套筛选配置；渲染时按 Tab 过滤可用 key */
+const filterFieldDefs = [
+  { key: 'docNo', label: '单号', clearTo: '' },
+  { key: 'customerName', label: '客户', clearTo: '' },
+  { key: 'productCode', label: '产品编码', clearTo: '' },
+  { key: 'productName', label: '产品名称', clearTo: '' },
+  { key: 'specModel', label: '规格型号', clearTo: '' },
+  { key: 'material', label: '材质', clearTo: '' },
+  { key: 'drawingNo', label: '图号', clearTo: '' },
+  { key: 'externalWorkNo', label: '外部工号', clearTo: '' },
+  { key: 'itemCode', label: '物料编码', clearTo: '' },
+  { key: 'itemName', label: '物料名称', clearTo: '' },
+  { key: 'workOrderNo', label: '工单号', clearTo: '' },
+  { key: 'currentProcess', label: '当前工序', clearTo: '' },
+  { key: 'vendor', label: '外协厂商', clearTo: '' },
+  { key: 'collabType', label: '协作类型', clearTo: '' },
+  { key: 'supplyType', label: '供应型态', clearTo: '' },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('kit-supply-progress-filter-v1', filterFieldDefs, { filters })
+
+const TAB_FILTER_KEYS = {
+  kitting: new Set([
+    'docNo',
+    'customerName',
+    'productCode',
+    'productName',
+    'specModel',
+    'material',
+    'drawingNo',
+    'externalWorkNo',
+  ]),
+  'part-process': new Set(['itemCode', 'itemName', 'workOrderNo', 'currentProcess']),
+  outsourcing: new Set(['vendor', 'collabType']),
+  'long-lead': new Set(['itemCode', 'itemName', 'supplyType']),
+  'material-util': new Set(['workOrderNo']),
+}
+
+const tabVisibleFilterKeys = computed(() => {
+  const allowed = TAB_FILTER_KEYS[activeTab.value] || TAB_FILTER_KEYS.kitting
+  return visibleFilterKeys.value.filter((key) => allowed.has(key))
+})
+const tabVisibleFilterCount = computed(() => tabVisibleFilterKeys.value.length)
 const dashboard = ref(buildKitSupplyDashboard({ kitView: kitView.value }))
 const isFullscreen = ref(false)
 /** 看板默认收起搜索；计划侧工作台默认展开 */
@@ -1107,14 +1130,14 @@ function formatQtyUnit(qty, unit) {
 
 function refresh() {
   dashboard.value = buildKitSupplyDashboard({
-    ...filters.value,
+    ...filters,
     kitView: kitView.value,
   })
   kittingPager.current = 1
 }
 
 function resetFilters() {
-  filters.value = createEmptyFilters()
+  Object.assign(filters, createEmptyFilters())
   refresh()
 }
 
@@ -1122,7 +1145,7 @@ watch(kitView, () => refresh())
 watch(activeTab, () => {
   drillStack.value = []
   drillKeyword.value = ''
-  filters.value = createEmptyFilters()
+  Object.assign(filters, createEmptyFilters())
   refresh()
 })
 watch([carouselEnabled, carouselSeconds, isScreen], () => {

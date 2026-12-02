@@ -1,55 +1,58 @@
 <template>
   <div class="eq-page">
     <div class="filter-card">
-      <a-form layout="inline" class="filter-form horizontal-form">
-        <a-row :gutter="[12, 8]" style="width: 100%">
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="设备编码">
-              <a-input v-model:value="filters.code" allow-clear size="small" placeholder="请输入" />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="设备名称">
-              <a-input v-model:value="filters.name" allow-clear size="small" placeholder="请输入" />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="设备类别">
-              <a-select
-                v-model:value="filters.category"
-                allow-clear
-                size="small"
-                placeholder="全部"
-                :options="categoryOptions"
-                style="width: 100%"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="状态">
-              <a-select
-                v-model:value="filters.status"
-                allow-clear
-                size="small"
-                placeholder="全部"
-                :options="EQUIPMENT_STATUS_OPTIONS"
-                style="width: 100%"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :span="24">
-            <a-form-item>
-              <a-space>
-                <a-button type="primary" size="small" @click="handleSearch">
-                  <SearchOutlined />
-                  查询
-                </a-button>
-                <a-button size="small" @click="handleReset">清空</a-button>
-              </a-space>
-            </a-form-item>
-          </a-col>
-        </a-row>
+      <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
+        <ListFilterBar
+          :field-count="visibleFilterCount"
+          show-filter-setting
+          @search="handleSearch"
+          @reset="handleReset"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="visibleFilterKeys">
+            <template #code>
+              <a-form-item label="设备编码">
+                <a-input v-model:value="filters.code" allow-clear size="small" placeholder="请输入" />
+              </a-form-item>
+            </template>
+            <template #name>
+              <a-form-item label="设备名称">
+                <a-input v-model:value="filters.name" allow-clear size="small" placeholder="请输入" />
+              </a-form-item>
+            </template>
+            <template #category>
+              <a-form-item label="设备类别">
+                <a-select
+                  v-model:value="filters.category"
+                  allow-clear
+                  size="small"
+                  placeholder="全部"
+                  :options="categoryOptions"
+                  style="width: 100%"
+                />
+              </a-form-item>
+            </template>
+            <template #status>
+              <a-form-item label="状态">
+                <a-select
+                  v-model:value="filters.status"
+                  allow-clear
+                  size="small"
+                  placeholder="全部"
+                  :options="EQUIPMENT_STATUS_OPTIONS"
+                  style="width: 100%"
+                />
+              </a-form-item>
+            </template>
+          </ListFilterFields>
+        </ListFilterBar>
       </a-form>
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <div class="toolbar-row">
@@ -124,7 +127,11 @@
 <script setup>
 import { computed, reactive, ref } from 'vue'
 import { Modal, message } from 'ant-design-vue'
-import { PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons-vue'
+import { PlusOutlined, ReloadOutlined } from '@ant-design/icons-vue'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 import { EQUIPMENT_STATUS, EQUIPMENT_STATUS_OPTIONS } from '@/mock/equipmentSeed'
 import {
   deleteDevice,
@@ -139,6 +146,25 @@ import DeviceQrModal from './components/DeviceQrModal.vue'
 import EquipmentImportModal from './components/EquipmentImportModal.vue'
 
 const filters = reactive({ code: '', name: '', category: undefined, status: undefined })
+
+/** 设备台账列表搜索条件元数据 */
+const filterFieldDefs = [
+  { key: 'code', label: '设备编码', defaultVisible: true, clearTo: '' },
+  { key: 'name', label: '设备名称', defaultVisible: true, clearTo: '' },
+  { key: 'category', label: '设备类别', defaultVisible: true, clearTo: undefined },
+  { key: 'status', label: '状态', defaultVisible: true, clearTo: undefined },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('equipment-device-list-filter-v1', filterFieldDefs, { filters })
+
 const applied = ref({ ...filters })
 const pagination = reactive({ current: 1, pageSize: 10 })
 const tick = ref(0)

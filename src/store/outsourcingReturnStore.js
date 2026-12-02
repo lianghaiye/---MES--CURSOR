@@ -12,7 +12,8 @@ import {
 
 const STORAGE_KEY = 'i_doms_outsourcing_returns'
 const SEED_VERSION_KEY = 'i_doms_outsourcing_returns_seed_v'
-const CURRENT_SEED_VERSION = '3'
+/** 变更 Mock 种子时递增，本地会重新灌入 mockOutsourcingReturns */
+const CURRENT_SEED_VERSION = '4'
 
 function loadFromStorage() {
   try {

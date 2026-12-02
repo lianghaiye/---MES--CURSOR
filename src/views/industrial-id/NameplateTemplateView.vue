@@ -6,68 +6,96 @@
         <div class="page-card">
           <div class="filter-card">
             <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
-              <ListFilterBar :field-count="7" @search="handleSearch" @reset="handleReset">
-                <a-form-item label="状态">
-                  <a-select
-                    v-model:value="filters.status"
-                    allow-clear
-                    size="small"
-                    placeholder="请选择"
-                    :options="statusOpts"
-                  />
-                </a-form-item>
-                <a-form-item label="类型">
-                  <a-select
-                    v-model:value="filters.type"
-                    allow-clear
-                    size="small"
-                    placeholder="请选择"
-                    :options="typeOpts"
-                  />
-                </a-form-item>
-                <a-form-item label="编码">
-                  <a-input
-                    v-model:value="filters.code"
-                    allow-clear
-                    size="small"
-                    placeholder="请输入"
-                  />
-                </a-form-item>
-                <a-form-item label="名称">
-                  <a-input
-                    v-model:value="filters.name"
-                    allow-clear
-                    size="small"
-                    placeholder="请输入"
-                  />
-                </a-form-item>
-                <a-form-item label="适用范围">
-                  <a-select
-                    v-model:value="filters.scope"
-                    allow-clear
-                    size="small"
-                    placeholder="请选择"
-                    :options="scopeFilterOpts"
-                  />
-                </a-form-item>
-                <a-form-item label="创建人">
-                  <a-input
-                    v-model:value="filters.creator"
-                    allow-clear
-                    size="small"
-                    placeholder="请输入"
-                  />
-                </a-form-item>
-                <a-form-item label="创建时间">
-                  <a-range-picker
-                    v-model:value="filters.dateRange"
-                    size="small"
-                    style="width: 100%"
-                    value-format="YYYY-MM-DD"
-                  />
-                </a-form-item>
+              <ListFilterBar
+                :field-count="visibleFilterCount"
+                show-filter-setting
+                @search="handleSearch"
+                @reset="handleReset"
+                @open-filter-setting="openFilterSetting"
+              >
+                <ListFilterFields :keys="visibleFilterKeys">
+                  <template #status>
+                    <a-form-item label="状态">
+                      <a-select
+                        v-model:value="filters.status"
+                        allow-clear
+                        size="small"
+                        placeholder="请选择"
+                        :options="statusOpts"
+                      />
+                    </a-form-item>
+                  </template>
+                  <template #type>
+                    <a-form-item label="类型">
+                      <a-select
+                        v-model:value="filters.type"
+                        allow-clear
+                        size="small"
+                        placeholder="请选择"
+                        :options="typeOpts"
+                      />
+                    </a-form-item>
+                  </template>
+                  <template #code>
+                    <a-form-item label="编码">
+                      <a-input
+                        v-model:value="filters.code"
+                        allow-clear
+                        size="small"
+                        placeholder="请输入"
+                      />
+                    </a-form-item>
+                  </template>
+                  <template #name>
+                    <a-form-item label="名称">
+                      <a-input
+                        v-model:value="filters.name"
+                        allow-clear
+                        size="small"
+                        placeholder="请输入"
+                      />
+                    </a-form-item>
+                  </template>
+                  <template #scope>
+                    <a-form-item label="适用范围">
+                      <a-select
+                        v-model:value="filters.scope"
+                        allow-clear
+                        size="small"
+                        placeholder="请选择"
+                        :options="scopeFilterOpts"
+                      />
+                    </a-form-item>
+                  </template>
+                  <template #creator>
+                    <a-form-item label="创建人">
+                      <a-input
+                        v-model:value="filters.creator"
+                        allow-clear
+                        size="small"
+                        placeholder="请输入"
+                      />
+                    </a-form-item>
+                  </template>
+                  <template #dateRange>
+                    <a-form-item label="创建时间">
+                      <a-range-picker
+                        v-model:value="filters.dateRange"
+                        size="small"
+                        style="width: 100%"
+                        value-format="YYYY-MM-DD"
+                      />
+                    </a-form-item>
+                  </template>
+                </ListFilterFields>
               </ListFilterBar>
             </a-form>
+            <ListFilterSettingModal
+              v-model:open="filterSettingOpen"
+              :settings="filterSettings"
+              :default-settings="defaultFilterSettings"
+              @apply="applyFilterSettings"
+            />
           </div>
 
           <div class="toolbar">
@@ -659,7 +687,11 @@
 </template>
 
 <script>
+import { reactive } from 'vue'
 import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 
 function emptyFilters() {
   return {
@@ -674,11 +706,27 @@ function emptyFilters() {
 }
 
 export default {
-  components: { ListFilterBar },
+  components: { ListFilterBar, ListFilterFields, ListFilterSettingModal },
+  setup() {
+    // 与 Options API 共用同一 reactive filters，供显隐设置清空隐藏项
+    const filters = reactive(emptyFilters())
+    const filterFieldDefs = [
+      { key: 'status', label: '状态', defaultVisible: true, clearTo: undefined },
+      { key: 'type', label: '类型', defaultVisible: true, clearTo: undefined },
+      { key: 'code', label: '编码', defaultVisible: true, clearTo: '' },
+      { key: 'name', label: '名称', defaultVisible: true, clearTo: '' },
+      { key: 'scope', label: '适用范围', defaultVisible: true, clearTo: undefined },
+      { key: 'creator', label: '创建人', defaultVisible: true, clearTo: '' },
+      { key: 'dateRange', label: '创建时间', defaultVisible: true, clearTo: undefined },
+    ]
+    const filterApi = useListFilterSettings('nameplate-template-list-filter-v1', filterFieldDefs, {
+      filters,
+    })
+    return { filters, ...filterApi }
+  },
   data() {
     return {
       currentView: 'list',
-      filters: emptyFilters(),
       appliedFilters: emptyFilters(),
       // 预设模板列表
       templates: [
@@ -975,8 +1023,9 @@ export default {
       }
     },
     handleReset() {
-      this.filters = emptyFilters()
-      this.appliedFilters = emptyFilters()
+      const blank = emptyFilters()
+      Object.assign(this.filters, blank)
+      this.appliedFilters = blank
     },
     // 单行启用/停用
     toggleStatus(tpl) {

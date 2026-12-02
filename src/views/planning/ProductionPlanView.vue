@@ -3,111 +3,119 @@
     <!-- 详情标签页（仅详情模式）不显示筛选区，避免与列表视图的筛选混淆 -->
     <div v-if="!isDetailPage" class="filter-card">
       <a-form :model="filters" class="filter-form horizontal-form" layout="inline">
-        <a-row :gutter="[12, 8]" style="width: 100%">
-          <a-col :span="24">
-            <a-form-item label="计划状态">
-              <a-select
-                v-model:value="filters.orderStatus"
-                allow-clear
-                placeholder="全部"
-                size="small"
-                style="width: 100%"
-                :options="planStatusOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :span="24">
-            <a-form-item label="计划单号">
-              <a-input
-                v-model:value="filters.orderNo"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :span="24">
-            <a-form-item label="客户名称">
-              <a-input
-                v-model:value="filters.customerName"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :span="24">
-            <a-form-item label="产品名称">
-              <a-input
-                v-model:value="filters.productName"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :span="24">
-            <a-form-item label="产品编号">
-              <a-input
-                v-model:value="filters.productCode"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :span="24">
-            <a-form-item label="紧急度">
-              <a-select
-                v-model:value="filters.urgency"
-                allow-clear
-                placeholder="全部"
-                size="small"
-                style="width: 100%"
-                :options="planUrgencyOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :span="24">
-            <a-form-item label="计划来源">
-              <a-select
-                v-model:value="filters.planSource"
-                allow-clear
-                placeholder="全部"
-                size="small"
-                style="width: 100%"
-                :options="planSourceFilterOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :span="24">
-            <a-form-item label="订单日期">
-              <a-range-picker
-                v-model:value="filters.orderDateRange"
-                size="small"
-                style="width: 100%"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :span="24">
-            <a-form-item label="交付日期">
-              <a-range-picker
-                v-model:value="filters.deliveryDateRange"
-                size="small"
-                style="width: 100%"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :span="24">
-            <a-form-item class="filter-actions-item">
-              <a-space>
-                <a-button type="primary" size="small" @click="handleSearch">查询</a-button>
-                <a-button size="small" @click="handleReset">重置</a-button>
-              </a-space>
-            </a-form-item>
-          </a-col>
-        </a-row>
+        <ListFilterBar
+          :field-count="visibleFilterCount"
+          show-filter-setting
+          search-text="查询"
+          reset-text="重置"
+          @search="handleSearch"
+          @reset="handleReset"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="visibleFilterKeys">
+            <template #orderStatus>
+              <a-form-item label="计划状态">
+                <a-select
+                  v-model:value="filters.orderStatus"
+                  allow-clear
+                  placeholder="全部"
+                  size="small"
+                  style="width: 100%"
+                  :options="planStatusOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #orderNo>
+              <a-form-item label="计划单号">
+                <a-input
+                  v-model:value="filters.orderNo"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #customerName>
+              <a-form-item label="客户名称">
+                <a-input
+                  v-model:value="filters.customerName"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #productName>
+              <a-form-item label="产品名称">
+                <a-input
+                  v-model:value="filters.productName"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #productCode>
+              <a-form-item label="产品编号">
+                <a-input
+                  v-model:value="filters.productCode"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #urgency>
+              <a-form-item label="紧急度">
+                <a-select
+                  v-model:value="filters.urgency"
+                  allow-clear
+                  placeholder="全部"
+                  size="small"
+                  style="width: 100%"
+                  :options="planUrgencyOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #planSource>
+              <a-form-item label="计划来源">
+                <a-select
+                  v-model:value="filters.planSource"
+                  allow-clear
+                  placeholder="全部"
+                  size="small"
+                  style="width: 100%"
+                  :options="planSourceFilterOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #orderDateRange>
+              <a-form-item label="订单日期">
+                <a-range-picker
+                  v-model:value="filters.orderDateRange"
+                  size="small"
+                  style="width: 100%"
+                />
+              </a-form-item>
+            </template>
+            <template #deliveryDateRange>
+              <a-form-item label="交付日期">
+                <a-range-picker
+                  v-model:value="filters.deliveryDateRange"
+                  size="small"
+                  style="width: 100%"
+                />
+              </a-form-item>
+            </template>
+          </ListFilterFields>
+        </ListFilterBar>
       </a-form>
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <!-- 视图切换工具条：主从视图 / 列表视图，选择写入 localStorage 记住 -->
@@ -828,6 +836,10 @@ import { voidIncompleteDesignTasksForPlan } from '@/store/designTaskStore'
 import { getOwnActiveBomForItem } from '@/store/productBomStore'
 import { ecnState } from '@/store/ecnStore'
 import { useTabs } from '@/composables/useTabs'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 import GenerateWorkOrderModal from './components/GenerateWorkOrderModal.vue'
 import GenerateAssemblyWorkOrderModal from './components/GenerateAssemblyWorkOrderModal.vue'
 import GenerateOutsourceWorkOrderModal from './components/GenerateOutsourceWorkOrderModal.vue'
@@ -916,6 +928,29 @@ const filters = reactive({
   orderDateRange: null,
   deliveryDateRange: null,
 })
+
+/** 生产计划列表：搜索条件显隐 */
+const filterFieldDefs = [
+  { key: 'orderStatus', label: '计划状态', clearTo: undefined },
+  { key: 'orderNo', label: '计划单号', clearTo: '' },
+  { key: 'customerName', label: '客户名称', clearTo: '' },
+  { key: 'productName', label: '产品名称', clearTo: '' },
+  { key: 'productCode', label: '产品编号', clearTo: '' },
+  { key: 'urgency', label: '紧急度', clearTo: undefined },
+  { key: 'planSource', label: '计划来源', clearTo: undefined },
+  { key: 'orderDateRange', label: '订单日期', clearTo: null },
+  { key: 'deliveryDateRange', label: '交付日期', clearTo: null },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('production-plan-filter-v1', filterFieldDefs, { filters })
 
 const planSourceFilterOpts = PLAN_SOURCE_OPTIONS.filter((o) => o.value)
 

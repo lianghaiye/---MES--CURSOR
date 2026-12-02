@@ -2,123 +2,129 @@
   <div class="purchase-req-page">
     <div class="filter-card">
       <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
-        <a-row :gutter="[12, 8]" style="width: 100%">
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="申请单号">
-              <a-input
-                v-model:value="filters.reqNo"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="销售单号">
-              <a-input
-                v-model:value="filters.salesOrderNo"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="来源">
-              <a-select
-                v-model:value="filters.source"
-                allow-clear
-                placeholder="请选择"
-                size="small"
-                :options="sourceOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="来源单号">
-              <a-input
-                v-model:value="filters.sourceOrderNo"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="紧急度">
-              <a-select
-                v-model:value="filters.urgency"
-                allow-clear
-                placeholder="请选择"
-                size="small"
-                :options="urgencyOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="单据状态">
-              <a-select
-                v-model:value="filters.docStatus"
-                allow-clear
-                placeholder="请选择"
-                size="small"
-                :options="docStatusOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="订单日期">
-              <a-range-picker
-                v-model:value="filters.orderDateRange"
-                size="small"
-                style="width: 100%"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="交货日期">
-              <a-range-picker
-                v-model:value="filters.deliveryDateRange"
-                size="small"
-                style="width: 100%"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="逾期状态">
-              <a-select
-                v-model:value="filters.overdueStatus"
-                allow-clear
-                placeholder="请选择"
-                size="small"
-                :options="overdueOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="更新人">
-              <a-select
-                v-model:value="filters.operator"
-                allow-clear
-                placeholder="请选择"
-                size="small"
-                :options="operatorOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="8">
-            <a-form-item class="filter-actions-item">
-              <a-space>
-                <a-button type="primary" size="small" @click="handleSearch">
-                  <SearchOutlined />
-                  搜索
-                </a-button>
-                <a-button size="small" @click="handleReset">清空</a-button>
-              </a-space>
-            </a-form-item>
-          </a-col>
-        </a-row>
+        <ListFilterBar
+          :field-count="visibleFilterCount"
+          show-filter-setting
+          search-text="搜索"
+          reset-text="清空"
+          @search="handleSearch"
+          @reset="handleReset"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="visibleFilterKeys">
+            <template #reqNo>
+              <a-form-item label="申请单号">
+                <a-input
+                  v-model:value="filters.reqNo"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #salesOrderNo>
+              <a-form-item label="销售单号">
+                <a-input
+                  v-model:value="filters.salesOrderNo"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #source>
+              <a-form-item label="来源">
+                <a-select
+                  v-model:value="filters.source"
+                  allow-clear
+                  placeholder="请选择"
+                  size="small"
+                  :options="sourceOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #sourceOrderNo>
+              <a-form-item label="来源单号">
+                <a-input
+                  v-model:value="filters.sourceOrderNo"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #urgency>
+              <a-form-item label="紧急度">
+                <a-select
+                  v-model:value="filters.urgency"
+                  allow-clear
+                  placeholder="请选择"
+                  size="small"
+                  :options="urgencyOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #docStatus>
+              <a-form-item label="单据状态">
+                <a-select
+                  v-model:value="filters.docStatus"
+                  allow-clear
+                  placeholder="请选择"
+                  size="small"
+                  :options="docStatusOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #orderDateRange>
+              <a-form-item label="订单日期">
+                <a-range-picker
+                  v-model:value="filters.orderDateRange"
+                  size="small"
+                  style="width: 100%"
+                />
+              </a-form-item>
+            </template>
+            <template #deliveryDateRange>
+              <a-form-item label="交货日期">
+                <a-range-picker
+                  v-model:value="filters.deliveryDateRange"
+                  size="small"
+                  style="width: 100%"
+                />
+              </a-form-item>
+            </template>
+            <template #overdueStatus>
+              <a-form-item label="逾期状态">
+                <a-select
+                  v-model:value="filters.overdueStatus"
+                  allow-clear
+                  placeholder="请选择"
+                  size="small"
+                  :options="overdueOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #operator>
+              <a-form-item label="更新人">
+                <a-select
+                  v-model:value="filters.operator"
+                  allow-clear
+                  placeholder="请选择"
+                  size="small"
+                  :options="operatorOpts"
+                />
+              </a-form-item>
+            </template>
+          </ListFilterFields>
+        </ListFilterBar>
       </a-form>
+      <!-- 单据/明细双视图共用同一套搜索条件显隐配置 -->
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <div class="toolbar-row">
@@ -463,7 +469,6 @@ import { Modal, message } from 'ant-design-vue'
 import dayjs from 'dayjs'
 import {
   PlusOutlined,
-  SearchOutlined,
   ReloadOutlined,
   StopOutlined,
   CheckCircleOutlined,
@@ -502,6 +507,10 @@ import {
 import TableColumnSettingDrawer from '@/components/TableColumnSettingDrawer.vue'
 import TableColumnSettingButton from '@/components/TableColumnSettingButton.vue'
 import LayoutModeSwitch from '@/components/LayoutModeSwitch.vue'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 import PurchaseRequisitionPrintModal from './components/PurchaseRequisitionPrintModal.vue'
 import { useTableColumnSettings } from '@/composables/useTableColumnSettings'
 import { useTabs } from '@/composables/useTabs'
@@ -550,6 +559,31 @@ const filters = reactive({
   overdueStatus: undefined,
   operator: undefined,
 })
+
+/** 搜索条件元数据：供条件设置弹窗显隐/排序，隐藏字段按 clearTo 清空 */
+const filterFieldDefs = [
+  { key: 'reqNo', label: '申请单号', defaultVisible: true, clearTo: '' },
+  { key: 'salesOrderNo', label: '销售单号', defaultVisible: true, clearTo: '' },
+  { key: 'source', label: '来源', defaultVisible: true, clearTo: undefined },
+  { key: 'sourceOrderNo', label: '来源单号', defaultVisible: true, clearTo: '' },
+  { key: 'urgency', label: '紧急度', defaultVisible: true, clearTo: undefined },
+  { key: 'docStatus', label: '单据状态', defaultVisible: true, clearTo: undefined },
+  { key: 'orderDateRange', label: '订单日期', defaultVisible: true, clearTo: null },
+  { key: 'deliveryDateRange', label: '交货日期', defaultVisible: true, clearTo: null },
+  { key: 'overdueStatus', label: '逾期状态', defaultVisible: true, clearTo: undefined },
+  { key: 'operator', label: '更新人', defaultVisible: true, clearTo: undefined },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('purchase-req-filter-v1', filterFieldDefs, { filters })
+
 const appliedFilters = ref({ ...filters })
 const selectedRowKeys = ref([])
 /** 明细视图勾选的明细行 key */

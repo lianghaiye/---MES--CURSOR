@@ -1,72 +1,72 @@
 <template>
   <div class="salary-detail-page">
     <div class="filter-card">
-      <a-form layout="inline" class="filter-form horizontal-form">
-        <a-row :gutter="[12, 8]" style="width: 100%">
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="开始日期">
-              <a-date-picker
-                v-model:value="startDateValue"
-                size="small"
-                style="width: 100%"
-                placeholder="请选择 开始日期"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="结束日期">
-              <a-date-picker
-                v-model:value="endDateValue"
-                size="small"
-                style="width: 100%"
-                placeholder="请选择 结束日期"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="员工姓名">
-              <a-select
-                v-model:value="filters.employeeName"
-                allow-clear
-                show-search
-                size="small"
-                placeholder="请选择 员工姓名"
-                :options="employeeOptions"
-                :filter-option="filterEmployee"
-                style="width: 100%"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="工序名称">
-              <a-select
-                v-model:value="filters.processName"
-                allow-clear
-                show-search
-                size="small"
-                placeholder="请选择工序"
-                :options="processOptions"
-                :filter-option="filterProcess"
-                style="width: 100%"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item class="filter-actions-item">
-              <a-space>
-                <a-button type="primary" size="small" @click="handleSearch">
-                  <SearchOutlined />
-                  搜索
-                </a-button>
-                <a-button size="small" @click="handleReset">
-                  <ClearOutlined />
-                  清空
-                </a-button>
-              </a-space>
-            </a-form-item>
-          </a-col>
-        </a-row>
+      <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
+        <ListFilterBar
+          :field-count="visibleFilterCount"
+          show-filter-setting
+          @search="handleSearch"
+          @reset="handleReset"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="visibleFilterKeys">
+            <template #startDate>
+              <a-form-item label="开始日期">
+                <a-date-picker
+                  v-model:value="startDateValue"
+                  size="small"
+                  style="width: 100%"
+                  placeholder="请选择 开始日期"
+                />
+              </a-form-item>
+            </template>
+            <template #endDate>
+              <a-form-item label="结束日期">
+                <a-date-picker
+                  v-model:value="endDateValue"
+                  size="small"
+                  style="width: 100%"
+                  placeholder="请选择 结束日期"
+                />
+              </a-form-item>
+            </template>
+            <template #employeeName>
+              <a-form-item label="员工姓名">
+                <a-select
+                  v-model:value="filters.employeeName"
+                  allow-clear
+                  show-search
+                  size="small"
+                  placeholder="请选择 员工姓名"
+                  :options="employeeOptions"
+                  :filter-option="filterEmployee"
+                  style="width: 100%"
+                />
+              </a-form-item>
+            </template>
+            <template #processName>
+              <a-form-item label="工序名称">
+                <a-select
+                  v-model:value="filters.processName"
+                  allow-clear
+                  show-search
+                  size="small"
+                  placeholder="请选择工序"
+                  :options="processOptions"
+                  :filter-option="filterProcess"
+                  style="width: 100%"
+                />
+              </a-form-item>
+            </template>
+          </ListFilterFields>
+        </ListFilterBar>
       </a-form>
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <div class="toolbar-row">
@@ -164,7 +164,11 @@ export default { name: 'SalaryDetailView' }
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import dayjs from 'dayjs'
-import { ClearOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons-vue'
+import { ReloadOutlined } from '@ant-design/icons-vue'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 import TableColumnSettingDrawer from '@/components/TableColumnSettingDrawer.vue'
 import TableColumnSettingButton from '@/components/TableColumnSettingButton.vue'
 import { useTableColumnSettings } from '@/composables/useTableColumnSettings'
@@ -186,6 +190,24 @@ const filters = reactive({
   employeeName: undefined,
   processName: undefined,
 })
+
+/** 工资明细列表搜索条件元数据 */
+const filterFieldDefs = [
+  { key: 'startDate', label: '开始日期', defaultVisible: true, clearTo: '' },
+  { key: 'endDate', label: '结束日期', defaultVisible: true, clearTo: '' },
+  { key: 'employeeName', label: '员工姓名', defaultVisible: true, clearTo: undefined },
+  { key: 'processName', label: '工序名称', defaultVisible: true, clearTo: undefined },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('salary-detail-filter-v1', filterFieldDefs, { filters })
 
 const appliedFilters = ref({
   startDate: '',

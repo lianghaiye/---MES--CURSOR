@@ -9,45 +9,57 @@
 
     <div class="filter-card">
       <a-form layout="inline" class="filter-form horizontal-form" :model="filters">
-        <a-row :gutter="[12, 8]" style="width: 100%">
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="供应商">
-              <a-input
-                v-model:value="filters.supplier"
-                allow-clear
-                size="small"
-                placeholder="请输入"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="状态">
-              <a-select
-                v-model:value="filters.status"
-                allow-clear
-                size="small"
-                placeholder="全部"
-                style="width: 100%"
-                :options="statusOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="挂账单号">
-              <a-input v-model:value="filters.accrualNo" allow-clear size="small" />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="来源对账单">
-              <a-input v-model:value="filters.settleNo" allow-clear size="small" />
-            </a-form-item>
-          </a-col>
-        </a-row>
-        <a-space style="margin-top: 8px">
-          <a-button type="primary" size="small" @click="applyFilters">查询</a-button>
-          <a-button size="small" @click="resetFilters">重置</a-button>
-        </a-space>
+        <ListFilterBar
+          :field-count="visibleFilterCount"
+          show-filter-setting
+          search-text="查询"
+          reset-text="重置"
+          @search="applyFilters"
+          @reset="resetFilters"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="visibleFilterKeys">
+            <template #supplier>
+              <a-form-item label="供应商">
+                <a-input
+                  v-model:value="filters.supplier"
+                  allow-clear
+                  size="small"
+                  placeholder="请输入"
+                />
+              </a-form-item>
+            </template>
+            <template #status>
+              <a-form-item label="状态">
+                <a-select
+                  v-model:value="filters.status"
+                  allow-clear
+                  size="small"
+                  placeholder="全部"
+                  style="width: 100%"
+                  :options="statusOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #accrualNo>
+              <a-form-item label="挂账单号">
+                <a-input v-model:value="filters.accrualNo" allow-clear size="small" />
+              </a-form-item>
+            </template>
+            <template #settleNo>
+              <a-form-item label="来源对账单">
+                <a-input v-model:value="filters.settleNo" allow-clear size="small" />
+              </a-form-item>
+            </template>
+          </ListFilterFields>
+        </ListFilterBar>
       </a-form>
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <div class="table-card">
@@ -148,6 +160,10 @@ import {
 } from '@/store/purchaseDisputeAccrualStore'
 import { formatNumber } from '@/utils/numberFormat'
 import { useTabs } from '@/composables/useTabs'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 
 const router = useRouter()
 const { openTab } = useTabs()
@@ -158,6 +174,24 @@ const filters = reactive({
   accrualNo: '',
   settleNo: '',
 })
+
+const filterFieldDefs = [
+  { key: 'supplier', label: '供应商', clearTo: '' },
+  { key: 'status', label: '状态', clearTo: undefined },
+  { key: 'accrualNo', label: '挂账单号', clearTo: '' },
+  { key: 'settleNo', label: '来源对账单', clearTo: '' },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('dispute-accrual-filter-v1', filterFieldDefs, { filters })
+
 const applied = reactive({ ...filters })
 
 const statusOpts = Object.values(DISPUTE_ACCRUAL_STATUS).map((v) => ({ label: v, value: v }))

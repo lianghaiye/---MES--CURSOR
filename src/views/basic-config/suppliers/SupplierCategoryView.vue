@@ -2,22 +2,28 @@
   <div class="supplier-category-page">
     <div class="filter-card">
       <a-form layout="inline" :model="filters" class="filter-form horizontal-form">
-        <a-row :gutter="[12, 8]" style="width: 100%">
-          <a-col :xs="24" :sm="12" :md="8" :lg="6">
-            <a-form-item label="分类名称">
-              <a-input v-model:value="filters.name" allow-clear size="small" placeholder="请输入" />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="8" :lg="6">
-            <a-form-item class="filter-actions-item">
-              <a-space>
-                <a-button type="primary" size="small" @click="handleSearch">查询</a-button>
-                <a-button size="small" @click="handleReset">清空</a-button>
-              </a-space>
-            </a-form-item>
-          </a-col>
-        </a-row>
+        <ListFilterBar
+          :field-count="visibleFilterCount"
+          show-filter-setting
+          @search="handleSearch"
+          @reset="handleReset"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="visibleFilterKeys">
+            <template #name>
+              <a-form-item label="分类名称">
+                <a-input v-model:value="filters.name" allow-clear size="small" placeholder="请输入" />
+              </a-form-item>
+            </template>
+          </ListFilterFields>
+        </ListFilterBar>
       </a-form>
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <div class="toolbar-row">
@@ -55,10 +61,30 @@
 <script setup>
 import { computed, reactive, ref } from 'vue'
 import { PlusOutlined } from '@ant-design/icons-vue'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 import { supplierCategoryState } from '@/store/supplierCategoryStore'
 import SupplierCategoryFormModal from './components/SupplierCategoryFormModal.vue'
 
 const filters = reactive({ name: '' })
+
+/** 供应商分类列表搜索条件元数据 */
+const filterFieldDefs = [
+  { key: 'name', label: '分类名称', defaultVisible: true, clearTo: '' },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('supplier-category-list-filter-v1', filterFieldDefs, { filters })
+
 const applied = reactive({ name: '' })
 const modalOpen = ref(false)
 const editRecord = ref(null)

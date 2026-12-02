@@ -2,109 +2,116 @@
   <div class="material-req-page list-page">
     <div class="filter-card">
       <a-form layout="inline" class="filter-form horizontal-form" :model="filters">
-        <a-row :gutter="[12, 8]" style="width: 100%">
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="状态">
-              <a-select
-                v-model:value="filters.auditStatus"
-                allow-clear
-                placeholder="全部"
-                size="small"
-                :options="auditStatusOptions"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="出库状态">
-              <a-select
-                v-model:value="filters.outboundStatus"
-                allow-clear
-                placeholder="全部"
-                size="small"
-                :options="statusOptions"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="申请单号">
-              <a-input
-                v-model:value="filters.reqNo"
-                allow-clear
-                placeholder="搜索申请单号"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="产品名称">
-              <a-input
-                v-model:value="filters.productName"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="产品编号">
-              <a-input
-                v-model:value="filters.productCode"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="规格型号">
-              <a-input
-                v-model:value="filters.specModel"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="出库单号">
-              <a-input
-                v-model:value="filters.outboundDocNo"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="申请人">
-              <a-input
-                v-model:value="filters.applicant"
-                allow-clear
-                placeholder="申请人"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="申请时间">
-              <a-range-picker
-                v-model:value="filters.createdRange"
-                size="small"
-                style="width: 100%"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item class="filter-actions-item">
-              <a-space>
-                <a-button type="primary" size="small" @click="handleSearch">搜索</a-button>
-                <a-button size="small" @click="handleReset">清空</a-button>
-              </a-space>
-            </a-form-item>
-          </a-col>
-        </a-row>
+        <ListFilterBar
+          :field-count="visibleFilterCount"
+          show-filter-setting
+          search-text="搜索"
+          reset-text="清空"
+          @search="handleSearch"
+          @reset="handleReset"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="visibleFilterKeys">
+            <template #auditStatus>
+              <a-form-item label="状态">
+                <a-select
+                  v-model:value="filters.auditStatus"
+                  allow-clear
+                  placeholder="全部"
+                  size="small"
+                  :options="auditStatusOptions"
+                />
+              </a-form-item>
+            </template>
+            <template #outboundStatus>
+              <a-form-item label="出库状态">
+                <a-select
+                  v-model:value="filters.outboundStatus"
+                  allow-clear
+                  placeholder="全部"
+                  size="small"
+                  :options="statusOptions"
+                />
+              </a-form-item>
+            </template>
+            <template #reqNo>
+              <a-form-item label="申请单号">
+                <a-input
+                  v-model:value="filters.reqNo"
+                  allow-clear
+                  placeholder="搜索申请单号"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #productName>
+              <a-form-item label="产品名称">
+                <a-input
+                  v-model:value="filters.productName"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #productCode>
+              <a-form-item label="产品编号">
+                <a-input
+                  v-model:value="filters.productCode"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #specModel>
+              <a-form-item label="规格型号">
+                <a-input
+                  v-model:value="filters.specModel"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #outboundDocNo>
+              <a-form-item label="出库单号">
+                <a-input
+                  v-model:value="filters.outboundDocNo"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #applicant>
+              <a-form-item label="申请人">
+                <a-input
+                  v-model:value="filters.applicant"
+                  allow-clear
+                  placeholder="申请人"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #createdRange>
+              <a-form-item label="申请时间">
+                <a-range-picker
+                  v-model:value="filters.createdRange"
+                  size="small"
+                  style="width: 100%"
+                />
+              </a-form-item>
+            </template>
+          </ListFilterFields>
+        </ListFilterBar>
       </a-form>
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <div class="toolbar-row">
@@ -358,6 +365,10 @@ import {
 import dayjs from 'dayjs'
 import ExportExcelModal from '@/components/ExportExcelModal.vue'
 import LayoutModeSwitch from '@/components/LayoutModeSwitch.vue'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 import { getDefaultLayoutMode } from '@/utils/layoutModePreference'
 
 import MaterialRequisitionPrintModal from '@/views/production/components/MaterialRequisitionPrintModal.vue'
@@ -397,6 +408,28 @@ const filters = reactive({
   createdRange: null, // 申请时间范围 [dayjs, dayjs]
 })
 
+/** 领料列表搜索条件：单据/明细视图共用 material-req-filter-v1 */
+const filterFieldDefs = [
+  { key: 'auditStatus', label: '状态', defaultVisible: true, clearTo: undefined },
+  { key: 'outboundStatus', label: '出库状态', defaultVisible: true, clearTo: undefined },
+  { key: 'reqNo', label: '申请单号', defaultVisible: true, clearTo: '' },
+  { key: 'productName', label: '产品名称', defaultVisible: true, clearTo: '' },
+  { key: 'productCode', label: '产品编号', defaultVisible: true, clearTo: '' },
+  { key: 'specModel', label: '规格型号', defaultVisible: true, clearTo: '' },
+  { key: 'outboundDocNo', label: '出库单号', defaultVisible: true, clearTo: '' },
+  { key: 'applicant', label: '申请人', defaultVisible: true, clearTo: '' },
+  { key: 'createdRange', label: '申请时间', defaultVisible: true, clearTo: null },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('material-req-filter-v1', filterFieldDefs, { filters })
 
 const applied = reactive({ ...filters })
 

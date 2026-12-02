@@ -2,54 +2,59 @@
   <div class="business-dict-page">
     <div class="filter-card">
       <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
-        <a-row :gutter="[12, 8]" style="width: 100%">
-          <a-col :xs="24" :sm="12" :md="8" :lg="6">
-            <a-form-item label="关键字">
-              <a-input
-                v-model:value="filters.keyword"
-                allow-clear
-                size="small"
-                placeholder="系统字典编号 / 名称"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="8" :lg="6">
-            <a-form-item label="所属模块">
-              <a-select
-                v-model:value="filters.module"
-                allow-clear
-                size="small"
-                placeholder="请选择模块"
-                :options="moduleOpts"
-                show-search
-                option-filter-prop="label"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="8" :lg="6">
-            <a-form-item label="业务状态">
-              <a-select
-                v-model:value="filters.bizStatus"
-                allow-clear
-                size="small"
-                placeholder="全部"
-                :options="bizStatusFilterOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="8" :lg="6">
-            <a-form-item class="filter-actions-item">
-              <a-space>
-                <a-button type="primary" size="small" @click="handleSearch">
-                  <SearchOutlined />
-                  搜索
-                </a-button>
-                <a-button size="small" @click="handleReset">清空</a-button>
-              </a-space>
-            </a-form-item>
-          </a-col>
-        </a-row>
+        <ListFilterBar
+          :field-count="visibleFilterCount"
+          show-filter-setting
+          search-text="搜索"
+          reset-text="清空"
+          @search="handleSearch"
+          @reset="handleReset"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="visibleFilterKeys">
+            <template #keyword>
+              <a-form-item label="关键字">
+                <a-input
+                  v-model:value="filters.keyword"
+                  allow-clear
+                  size="small"
+                  placeholder="系统字典编号 / 名称"
+                />
+              </a-form-item>
+            </template>
+            <template #module>
+              <a-form-item label="所属模块">
+                <a-select
+                  v-model:value="filters.module"
+                  allow-clear
+                  size="small"
+                  placeholder="请选择模块"
+                  :options="moduleOpts"
+                  show-search
+                  option-filter-prop="label"
+                />
+              </a-form-item>
+            </template>
+            <template #bizStatus>
+              <a-form-item label="业务状态">
+                <a-select
+                  v-model:value="filters.bizStatus"
+                  allow-clear
+                  size="small"
+                  placeholder="全部"
+                  :options="bizStatusFilterOpts"
+                />
+              </a-form-item>
+            </template>
+          </ListFilterFields>
+        </ListFilterBar>
       </a-form>
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <div class="toolbar-row">
@@ -217,7 +222,11 @@ export default { name: 'BusinessDictView' }
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
 import { message, Modal } from 'ant-design-vue'
-import { ReloadOutlined, SearchOutlined } from '@ant-design/icons-vue'
+import { ReloadOutlined } from '@ant-design/icons-vue'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 import {
   DICT_STATUS,
   DICT_MODULE_OPTIONS,
@@ -236,6 +245,24 @@ import {
 import DictItemsConfigDrawer from '@/views/system/components/DictItemsConfigDrawer.vue'
 
 const filters = reactive({ keyword: '', module: undefined, bizStatus: undefined })
+
+/** 业务字典列表搜索条件元数据 */
+const filterFieldDefs = [
+  { key: 'keyword', label: '关键字', defaultVisible: true, clearTo: '' },
+  { key: 'module', label: '所属模块', defaultVisible: true, clearTo: undefined },
+  { key: 'bizStatus', label: '业务状态', defaultVisible: true, clearTo: undefined },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('business-dict-list-filter-v1', filterFieldDefs, { filters })
+
 const applied = ref({ keyword: '', module: undefined, bizStatus: undefined })
 const pagination = reactive({ current: 1, pageSize: 10 })
 const configOpen = ref(false)

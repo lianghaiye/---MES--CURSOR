@@ -2,117 +2,125 @@
   <div class="cut-settle-page list-page">
     <div class="filter-card">
       <a-form layout="inline" class="filter-form horizontal-form" :model="filters">
-        <a-row :gutter="[12, 8]" style="width: 100%">
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="结算单号">
-              <a-input
-                v-model:value="filters.docNo"
-                allow-clear
-                size="small"
-                placeholder="结算单号"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="工单编号">
-              <a-input
-                v-model:value="filters.workOrderNo"
-                allow-clear
-                size="small"
-                placeholder="工单编号"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="出库单号">
-              <a-input
-                v-model:value="filters.outboundDocNo"
-                allow-clear
-                size="small"
-                placeholder="出库单号"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="物料名称">
-              <a-input
-                v-model:value="filters.itemName"
-                allow-clear
-                size="small"
-                placeholder="物料名称"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="编码">
-              <a-input
-                v-model:value="filters.itemCode"
-                allow-clear
-                size="small"
-                placeholder="物料编码"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="型号规格">
-              <a-input
-                v-model:value="filters.specModel"
-                allow-clear
-                size="small"
-                placeholder="型号规格"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="图号">
-              <a-input
-                v-model:value="filters.drawingNo"
-                allow-clear
-                size="small"
-                placeholder="图号"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="材质">
-              <a-input
-                v-model:value="filters.material"
-                allow-clear
-                size="small"
-                placeholder="材质"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="下料尺寸">
-              <a-input
-                v-model:value="filters.blankSizeText"
-                allow-clear
-                size="small"
-                placeholder="下料尺寸"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="8">
-            <a-form-item label="出库时间">
-              <a-range-picker
-                v-model:value="filters.outboundTimeRange"
-                size="small"
-                value-format="YYYY-MM-DD"
-                style="width: 100%"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="8">
-            <a-form-item class="filter-actions-item">
-              <a-space>
-                <a-button type="primary" size="small" @click="applyFilters">查询</a-button>
-                <a-button size="small" @click="resetFilters">重置</a-button>
-              </a-space>
-            </a-form-item>
-          </a-col>
-        </a-row>
+        <ListFilterBar
+          :field-count="visibleFilterCount"
+          show-filter-setting
+          search-text="查询"
+          reset-text="重置"
+          @search="applyFilters"
+          @reset="resetFilters"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="visibleFilterKeys">
+            <template #docNo>
+              <a-form-item label="结算单号">
+                <a-input
+                  v-model:value="filters.docNo"
+                  allow-clear
+                  size="small"
+                  placeholder="结算单号"
+                />
+              </a-form-item>
+            </template>
+            <template #workOrderNo>
+              <a-form-item label="工单编号">
+                <a-input
+                  v-model:value="filters.workOrderNo"
+                  allow-clear
+                  size="small"
+                  placeholder="工单编号"
+                />
+              </a-form-item>
+            </template>
+            <template #outboundDocNo>
+              <a-form-item label="出库单号">
+                <a-input
+                  v-model:value="filters.outboundDocNo"
+                  allow-clear
+                  size="small"
+                  placeholder="出库单号"
+                />
+              </a-form-item>
+            </template>
+            <template #itemName>
+              <a-form-item label="物料名称">
+                <a-input
+                  v-model:value="filters.itemName"
+                  allow-clear
+                  size="small"
+                  placeholder="物料名称"
+                />
+              </a-form-item>
+            </template>
+            <template #itemCode>
+              <a-form-item label="编码">
+                <a-input
+                  v-model:value="filters.itemCode"
+                  allow-clear
+                  size="small"
+                  placeholder="物料编码"
+                />
+              </a-form-item>
+            </template>
+            <template #specModel>
+              <a-form-item label="型号规格">
+                <a-input
+                  v-model:value="filters.specModel"
+                  allow-clear
+                  size="small"
+                  placeholder="型号规格"
+                />
+              </a-form-item>
+            </template>
+            <template #drawingNo>
+              <a-form-item label="图号">
+                <a-input
+                  v-model:value="filters.drawingNo"
+                  allow-clear
+                  size="small"
+                  placeholder="图号"
+                />
+              </a-form-item>
+            </template>
+            <template #material>
+              <a-form-item label="材质">
+                <a-input
+                  v-model:value="filters.material"
+                  allow-clear
+                  size="small"
+                  placeholder="材质"
+                />
+              </a-form-item>
+            </template>
+            <template #blankSizeText>
+              <a-form-item label="下料尺寸">
+                <a-input
+                  v-model:value="filters.blankSizeText"
+                  allow-clear
+                  size="small"
+                  placeholder="下料尺寸"
+                />
+              </a-form-item>
+            </template>
+            <template #outboundTimeRange>
+              <a-form-item label="出库时间">
+                <a-range-picker
+                  v-model:value="filters.outboundTimeRange"
+                  size="small"
+                  value-format="YYYY-MM-DD"
+                  style="width: 100%"
+                />
+              </a-form-item>
+            </template>
+          </ListFilterFields>
+        </ListFilterBar>
       </a-form>
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <div class="toolbar-row">
@@ -215,6 +223,10 @@ import { flattenCutSettleLines, filterCutSettleLineRows } from '@/utils/cutSettl
 import { isOutboundEligibleForCutSettle } from '@/utils/workOrderBlanking'
 import { formatQtyWithUnit } from '@/utils/numberFormat'
 import { useTabs } from '@/composables/useTabs'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 
 const router = useRouter()
 const { openTab } = useTabs()
@@ -235,8 +247,33 @@ const filters = reactive({
   drawingNo: '',
   material: '',
   blankSizeText: '',
-  outboundTimeRange: undefined,
+  outboundTimeRange: null,
 })
+
+/** 搜索条件元数据：供自定义显隐与隐藏时清空 */
+const filterFieldDefs = [
+  { key: 'docNo', label: '结算单号', clearTo: '' },
+  { key: 'workOrderNo', label: '工单编号', clearTo: '' },
+  { key: 'outboundDocNo', label: '出库单号', clearTo: '' },
+  { key: 'itemName', label: '物料名称', clearTo: '' },
+  { key: 'itemCode', label: '编码', clearTo: '' },
+  { key: 'specModel', label: '型号规格', clearTo: '' },
+  { key: 'drawingNo', label: '图号', clearTo: '' },
+  { key: 'material', label: '材质', clearTo: '' },
+  { key: 'blankSizeText', label: '下料尺寸', clearTo: '' },
+  { key: 'outboundTimeRange', label: '出库时间', clearTo: null },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('cut-settle-record-filter-v1', filterFieldDefs, { filters })
+
 const applied = reactive({ ...filters })
 
 const allRows = computed(() => {
@@ -311,7 +348,7 @@ function resetFilters() {
     drawingNo: '',
     material: '',
     blankSizeText: '',
-    outboundTimeRange: undefined,
+    outboundTimeRange: null,
   })
   applyFilters()
 }

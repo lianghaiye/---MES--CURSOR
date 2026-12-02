@@ -2,16 +2,35 @@
   <div class="customer-page">
     <div class="filter-card">
       <a-form layout="inline" :model="filters" class="filter-form horizontal-form">
-        <a-form-item label="客户名称">
-          <a-input v-model:value="filters.name" allow-clear size="small" placeholder="请输入" />
-        </a-form-item>
-        <a-form-item>
-          <a-space>
-            <a-button type="primary" size="small" @click="handleSearch">查询</a-button>
-            <a-button size="small" @click="handleReset">清空</a-button>
-          </a-space>
-        </a-form-item>
+        <ListFilterBar
+          :field-count="visibleFilterCount"
+          show-filter-setting
+          search-text="查询"
+          reset-text="清空"
+          @search="handleSearch"
+          @reset="handleReset"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="visibleFilterKeys">
+            <template #name>
+              <a-form-item label="客户名称">
+                <a-input
+                  v-model:value="filters.name"
+                  allow-clear
+                  size="small"
+                  placeholder="请输入"
+                />
+              </a-form-item>
+            </template>
+          </ListFilterFields>
+        </ListFilterBar>
       </a-form>
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <div class="toolbar-row">
@@ -59,8 +78,25 @@ import { PlusOutlined } from '@ant-design/icons-vue'
 import { customerState, deleteCustomer } from '@/store/customerStore'
 import { formatDiscountRatePercent } from '@/utils/salesOrderPricing'
 import CustomerFormModal from './components/CustomerFormModal.vue'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 
 const filters = reactive({ name: '' })
+
+const filterFieldDefs = [{ key: 'name', label: '客户名称', clearTo: '' }]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('customer-filter-v1', filterFieldDefs, { filters })
+
 const applied = reactive({ name: '' })
 const modalOpen = ref(false)
 const editRecord = ref(null)

@@ -42,19 +42,34 @@
 
       <div class="main-panel">
         <div class="filter-card">
-          <a-form layout="inline">
-            <a-form-item label="族名称">
-              <a-input
-                v-model:value="filters.keyword"
-                allow-clear
-                size="small"
-                placeholder="搜索"
-              />
-            </a-form-item>
-            <a-form-item>
-              <a-button type="primary" size="small" @click="reload">查询</a-button>
-            </a-form-item>
+          <a-form layout="inline" class="horizontal-form" :model="filters">
+            <ListFilterBar
+              :field-count="visibleFilterCount"
+              show-filter-setting
+              @search="reload"
+              @reset="handleFilterReset"
+              @open-filter-setting="openFilterSetting"
+            >
+              <ListFilterFields :keys="visibleFilterKeys">
+                <template #keyword>
+                  <a-form-item label="族名称">
+                    <a-input
+                      v-model:value="filters.keyword"
+                      allow-clear
+                      size="small"
+                      placeholder="搜索"
+                    />
+                  </a-form-item>
+                </template>
+              </ListFilterFields>
+            </ListFilterBar>
           </a-form>
+          <ListFilterSettingModal
+            v-model:open="filterSettingOpen"
+            :settings="filterSettings"
+            :default-settings="defaultFilterSettings"
+            @apply="applyFilterSettings"
+          />
         </div>
 
         <div class="table-card">
@@ -112,12 +127,35 @@ import { materialInfoState } from '@/store/materialInfoStore'
 import { SPU_BOM_STRATEGY_LABELS } from '@/constants/spu'
 import SpuFormModal from './components/SpuFormModal.vue'
 import SpuVariantMatrixModal from './components/SpuVariantMatrixModal.vue'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 
 const router = useRouter()
 const categoryTreeMode = ref('material')
 const categoryKeyword = ref('')
 const selectedCategoryKeys = ref([])
 const filters = reactive({ keyword: '' })
+
+const filterFieldDefs = [{ key: 'keyword', label: '族名称', clearTo: '' }]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('spu-manage-filter-v1', filterFieldDefs, { filters })
+
+/** 清空族名称筛选并刷新列表 */
+function handleFilterReset() {
+  filters.keyword = ''
+  reload()
+}
+
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 })
 const formOpen = ref(false)
 const editRecord = ref(null)

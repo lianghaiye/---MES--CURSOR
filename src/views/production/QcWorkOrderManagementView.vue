@@ -3,114 +3,118 @@
     <!-- 筛选区 -->
     <div class="filter-card">
       <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
-        <a-row :gutter="[8, 6]" style="width: 100%">
-          <a-col :xs="24" :sm="12" :md="8" :xl="4">
-            <a-form-item label="工单编号">
-              <a-input v-model:value="filters.code" allow-clear placeholder="请输入" size="small" />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="8" :xl="4">
-            <a-form-item label="工单名称">
-              <a-input v-model:value="filters.name" allow-clear placeholder="请输入" size="small" />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="8" :xl="4">
-            <a-form-item label="销售订单号">
-              <a-input
-                v-model:value="filters.salesOrderNo"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="8" :xl="4">
-            <a-form-item label="状态">
-              <a-select
-                v-model:value="filters.status"
-                allow-clear
-                placeholder="全部"
-                size="small"
-                :options="statusOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="8" :xl="4">
-            <a-form-item label="执行状态">
-              <a-select
-                v-model:value="filters.execStatus"
-                allow-clear
-                placeholder="全部"
-                size="small"
-                :options="execStatusOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="8" :xl="4">
-            <a-form-item label="工单类别">
-              <a-select
-                v-model:value="filters.orderCategory"
-                allow-clear
-                placeholder="全部"
-                size="small"
-                :options="categoryOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="8" :xl="4">
-            <a-form-item label="工作中心">
-              <a-select
-                v-model:value="filters.workCenter"
-                allow-clear
-                placeholder="全部"
-                size="small"
-                :options="workCenterOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :span="24">
-            <div class="filter-footer">
-              <a-space :size="8">
-                <a-button type="primary" size="small" @click="handleSearch">
-                  <SearchOutlined />
-                  查询
-                </a-button>
-                <a-button size="small" @click="handleReset">
-                  <ReloadOutlined />
-                  重置
-                </a-button>
-              </a-space>
-              <a-space :size="8">
-                <a-button type="primary" size="small" @click="openCreate">
-                  <PlusOutlined />
-                  新增工单
-                </a-button>
-                <a-dropdown>
-                  <a-button size="small">
-                    批量操作
-                    <DownOutlined />
-                  </a-button>
-                  <template #overlay>
-                    <a-menu @click="onBatchMenu">
-                      <a-menu-item key="import">批量导入</a-menu-item>
-                      <a-menu-item key="export">批量导出</a-menu-item>
-                    </a-menu>
-                  </template>
-                </a-dropdown>
-                <a-button class="batch-dispatch-btn" size="small" @click="handleBatchDispatch">
-                  批量下发
-                </a-button>
-                <LayoutModeSwitch
-                  v-if="layoutMode === 'split'"
-                  :model-value="layoutMode"
-                  :storage-key="LAYOUT_STORAGE_KEY"
-                  @update:model-value="setLayoutMode"
+        <ListFilterBar
+          :field-count="visibleFilterCount"
+          show-filter-setting
+          search-text="查询"
+          reset-text="重置"
+          @search="handleSearch"
+          @reset="handleReset"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="visibleFilterKeys">
+            <template #code>
+              <a-form-item label="工单编号">
+                <a-input v-model:value="filters.code" allow-clear placeholder="请输入" size="small" />
+              </a-form-item>
+            </template>
+            <template #name>
+              <a-form-item label="工单名称">
+                <a-input v-model:value="filters.name" allow-clear placeholder="请输入" size="small" />
+              </a-form-item>
+            </template>
+            <template #salesOrderNo>
+              <a-form-item label="销售订单号">
+                <a-input
+                  v-model:value="filters.salesOrderNo"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
                 />
-              </a-space>
-            </div>
-          </a-col>
-        </a-row>
+              </a-form-item>
+            </template>
+            <template #status>
+              <a-form-item label="状态">
+                <a-select
+                  v-model:value="filters.status"
+                  allow-clear
+                  placeholder="全部"
+                  size="small"
+                  :options="statusOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #execStatus>
+              <a-form-item label="执行状态">
+                <a-select
+                  v-model:value="filters.execStatus"
+                  allow-clear
+                  placeholder="全部"
+                  size="small"
+                  :options="execStatusOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #orderCategory>
+              <a-form-item label="工单类别">
+                <a-select
+                  v-model:value="filters.orderCategory"
+                  allow-clear
+                  placeholder="全部"
+                  size="small"
+                  :options="categoryOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #workCenter>
+              <a-form-item label="工作中心">
+                <a-select
+                  v-model:value="filters.workCenter"
+                  allow-clear
+                  placeholder="全部"
+                  size="small"
+                  :options="workCenterOpts"
+                />
+              </a-form-item>
+            </template>
+          </ListFilterFields>
+          <template #toolbar>
+            <a-space wrap :size="8">
+              <a-button type="primary" size="small" @click="openCreate">
+                <PlusOutlined />
+                新增工单
+              </a-button>
+              <a-dropdown>
+                <a-button size="small">
+                  批量操作
+                  <DownOutlined />
+                </a-button>
+                <template #overlay>
+                  <a-menu @click="onBatchMenu">
+                    <a-menu-item key="import">批量导入</a-menu-item>
+                    <a-menu-item key="export">批量导出</a-menu-item>
+                  </a-menu>
+                </template>
+              </a-dropdown>
+              <a-button class="batch-dispatch-btn" size="small" @click="handleBatchDispatch">
+                批量下发
+              </a-button>
+              <LayoutModeSwitch
+                v-if="layoutMode === 'split'"
+                :model-value="layoutMode"
+                :storage-key="LAYOUT_STORAGE_KEY"
+                @update:model-value="setLayoutMode"
+              />
+            </a-space>
+          </template>
+        </ListFilterBar>
       </a-form>
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <!-- 主从布局 / 列表布局 -->
@@ -308,6 +312,10 @@ import { getDefaultLayoutMode } from '@/utils/layoutModePreference'
 import { useTabs } from '@/composables/useTabs'
 import { openCreateTab } from '@/utils/openCreateTab'
 import { findCreatePageByListPath } from '@/config/createPages'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 
 const router = useRouter()
 const { openTab } = useTabs()
@@ -327,6 +335,27 @@ const filters = reactive({
   orderCategory: undefined,
   workCenter: undefined,
 })
+
+const filterFieldDefs = [
+  { key: 'code', label: '工单编号', clearTo: '' },
+  { key: 'name', label: '工单名称', clearTo: '' },
+  { key: 'salesOrderNo', label: '销售订单号', clearTo: '' },
+  { key: 'status', label: '状态', clearTo: undefined },
+  { key: 'execStatus', label: '执行状态', clearTo: undefined },
+  { key: 'orderCategory', label: '工单类别', clearTo: undefined },
+  { key: 'workCenter', label: '工作中心', clearTo: undefined },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('qc-work-order-filter-v1', filterFieldDefs, { filters })
+
 const appliedFilters = ref({ ...filters })
 const selectedId = ref(qcWorkOrderState.orders[0]?.id || null)
 const selectedIds = ref([])

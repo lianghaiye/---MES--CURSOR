@@ -2,39 +2,45 @@
   <div class="supplier-profile-page">
     <div class="filter-card">
       <a-form layout="inline" :model="filters" class="filter-form horizontal-form">
-        <a-row :gutter="[12, 8]" style="width: 100%">
-          <a-col :xs="24" :sm="12" :md="8" :lg="6">
-            <a-form-item label="供应商编码">
-              <a-input v-model:value="filters.code" allow-clear size="small" placeholder="请输入" />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="8" :lg="6">
-            <a-form-item label="供应商名称">
-              <a-input v-model:value="filters.name" allow-clear size="small" placeholder="请输入" />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="8" :lg="6">
-            <a-form-item label="供应商分类">
-              <a-select
-                v-model:value="filters.supplierCategoryId"
-                allow-clear
-                size="small"
-                placeholder="全部"
-                :options="supplierCategoryOpts"
-                style="width: 100%"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="8" :lg="6">
-            <a-form-item class="filter-actions-item">
-              <a-space>
-                <a-button type="primary" size="small" @click="handleSearch">查询</a-button>
-                <a-button size="small" @click="handleReset">清空</a-button>
-              </a-space>
-            </a-form-item>
-          </a-col>
-        </a-row>
+        <ListFilterBar
+          :field-count="visibleFilterCount"
+          show-filter-setting
+          @search="handleSearch"
+          @reset="handleReset"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="visibleFilterKeys">
+            <template #code>
+              <a-form-item label="供应商编码">
+                <a-input v-model:value="filters.code" allow-clear size="small" placeholder="请输入" />
+              </a-form-item>
+            </template>
+            <template #name>
+              <a-form-item label="供应商名称">
+                <a-input v-model:value="filters.name" allow-clear size="small" placeholder="请输入" />
+              </a-form-item>
+            </template>
+            <template #supplierCategoryId>
+              <a-form-item label="供应商分类">
+                <a-select
+                  v-model:value="filters.supplierCategoryId"
+                  allow-clear
+                  size="small"
+                  placeholder="全部"
+                  :options="supplierCategoryOpts"
+                  style="width: 100%"
+                />
+              </a-form-item>
+            </template>
+          </ListFilterFields>
+        </ListFilterBar>
       </a-form>
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <div class="toolbar-row">
@@ -139,6 +145,10 @@ import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Modal, message } from 'ant-design-vue'
 import { DownOutlined, PlusOutlined } from '@ant-design/icons-vue'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 import { supplierState, deleteSupplier, setSuppliersStatus } from '@/store/supplierStore'
 import { getSupplierCategoryById, getSupplierCategoryOptions } from '@/store/supplierCategoryStore'
 import { supplierStatusColor } from '@/constants/supplierMaster'
@@ -148,6 +158,24 @@ const router = useRouter()
 const { openTab } = useTabs()
 
 const filters = reactive({ code: '', name: '', supplierCategoryId: undefined })
+
+/** 供应商档案列表搜索条件元数据 */
+const filterFieldDefs = [
+  { key: 'code', label: '供应商编码', defaultVisible: true, clearTo: '' },
+  { key: 'name', label: '供应商名称', defaultVisible: true, clearTo: '' },
+  { key: 'supplierCategoryId', label: '供应商分类', defaultVisible: true, clearTo: undefined },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('supplier-profile-list-filter-v1', filterFieldDefs, { filters })
+
 const applied = reactive({ code: '', name: '', supplierCategoryId: undefined })
 const selectedRowKeys = ref([])
 

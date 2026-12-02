@@ -2,94 +2,101 @@
   <div class="work-order-page">
     <div class="filter-card">
       <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
-        <a-row :gutter="[8, 6]" style="width: 100%">
-          <a-col :xs="24" :sm="12" :md="8" :xl="4">
-            <a-form-item label="单据编号">
-              <a-input
-                v-model:value="filters.code"
-                allow-clear
-                placeholder="请输入编号"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="8" :xl="4">
-            <a-form-item label="工单状态">
-              <a-select
-                v-model:value="filters.status"
-                allow-clear
-                placeholder="请选择"
-                size="small"
-                :options="statusOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="8" :xl="4">
-            <a-form-item label="物品名称">
-              <a-input
-                v-model:value="filters.itemName"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="8" :xl="4">
-            <a-form-item label="紧急度">
-              <a-select v-model:value="filters.urgency" size="small" :options="urgencyFilterOpts" />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="8" :xl="4">
-            <a-form-item label="工作中心">
-              <a-select
-                v-model:value="filters.workCenter"
-                allow-clear
-                placeholder="请选择"
-                size="small"
-                :options="workCenterOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="8" :xl="6">
-            <a-form-item label="工单日期">
-              <a-range-picker
-                v-model:value="filters.documentDateRange"
-                size="small"
-                style="width: 100%"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :span="24">
-            <div class="filter-footer">
-              <a-space :size="8">
-                <a-button type="primary" size="small" @click="handleSearch">
-                  <SearchOutlined />
-                  查询
-                </a-button>
-                <a-button size="small" @click="handleReset">
-                  <ReloadOutlined />
-                  重置
-                </a-button>
-              </a-space>
-              <a-space :size="8">
-                <a-button type="primary" size="small" @click="openCreate">
-                  <PlusOutlined />
-                  新增
-                </a-button>
-                <a-button class="batch-dispatch-btn" size="small" @click="handleBatchDispatch">
-                  批量下发
-                </a-button>
-                <LayoutModeSwitch
-                  v-if="layoutMode === 'split'"
-                  :model-value="layoutMode"
-                  :storage-key="LAYOUT_STORAGE_KEY"
-                  @update:model-value="setLayoutMode"
+        <!-- 条件设置：业务按钮挪到 ListFilterBar toolbar，避免与查询按钮抢同一行 -->
+        <ListFilterBar
+          :field-count="visibleFilterCount"
+          show-filter-setting
+          @search="handleSearch"
+          @reset="handleReset"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="visibleFilterKeys">
+            <template #code>
+              <a-form-item label="单据编号">
+                <a-input
+                  v-model:value="filters.code"
+                  allow-clear
+                  placeholder="请输入编号"
+                  size="small"
                 />
-              </a-space>
-            </div>
-          </a-col>
-        </a-row>
+              </a-form-item>
+            </template>
+            <template #status>
+              <a-form-item label="工单状态">
+                <a-select
+                  v-model:value="filters.status"
+                  allow-clear
+                  placeholder="请选择"
+                  size="small"
+                  :options="statusOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #itemName>
+              <a-form-item label="物品名称">
+                <a-input
+                  v-model:value="filters.itemName"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #urgency>
+              <a-form-item label="紧急度">
+                <a-select
+                  v-model:value="filters.urgency"
+                  size="small"
+                  :options="urgencyFilterOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #workCenter>
+              <a-form-item label="工作中心">
+                <a-select
+                  v-model:value="filters.workCenter"
+                  allow-clear
+                  placeholder="请选择"
+                  size="small"
+                  :options="workCenterOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #documentDateRange>
+              <a-form-item label="工单日期">
+                <a-range-picker
+                  v-model:value="filters.documentDateRange"
+                  size="small"
+                  style="width: 100%"
+                />
+              </a-form-item>
+            </template>
+          </ListFilterFields>
+          <template #toolbar>
+            <a-space :size="8">
+              <a-button type="primary" size="small" @click="openCreate">
+                <PlusOutlined />
+                新增
+              </a-button>
+              <a-button class="batch-dispatch-btn" size="small" @click="handleBatchDispatch">
+                批量下发
+              </a-button>
+              <LayoutModeSwitch
+                v-if="layoutMode === 'split'"
+                :model-value="layoutMode"
+                :storage-key="LAYOUT_STORAGE_KEY"
+                @update:model-value="setLayoutMode"
+              />
+            </a-space>
+          </template>
+        </ListFilterBar>
       </a-form>
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <div v-if="layoutMode === 'split'" class="master-detail">
@@ -254,8 +261,6 @@ import dayjs from 'dayjs'
 import {
   EllipsisOutlined,
   PlusOutlined,
-  SearchOutlined,
-  ReloadOutlined,
 } from '@ant-design/icons-vue'
 import { workCenterOptions, personInChargeOptions } from '@/mock/workOrderOptions'
 import { getUrgencyOptions } from '@/constants/urgency'
@@ -283,6 +288,10 @@ import CreateDisassemblyWorkOrderModal from './components/CreateDisassemblyWorkO
 import DisassemblyWorkOrderDetailPanel from './components/DisassemblyWorkOrderDetailPanel.vue'
 import DisassemblyWorkOrderTableLayout from './components/DisassemblyWorkOrderTableLayout.vue'
 import LayoutModeSwitch from '@/components/LayoutModeSwitch.vue'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 import { getDefaultLayoutMode } from '@/utils/layoutModePreference'
 
 const LAYOUT_STORAGE_KEY = 'i_doms_dwo_layout'
@@ -298,6 +307,27 @@ const filters = reactive({
   workCenter: undefined,
   documentDateRange: null,
 })
+
+/** 拆解工单搜索条件：新增/批量下发放在 ListFilterBar toolbar */
+const filterFieldDefs = [
+  { key: 'code', label: '单据编号', defaultVisible: true, clearTo: '' },
+  { key: 'status', label: '工单状态', defaultVisible: true, clearTo: undefined },
+  { key: 'itemName', label: '物品名称', defaultVisible: true, clearTo: '' },
+  { key: 'urgency', label: '紧急度', defaultVisible: true, clearTo: '全部' },
+  { key: 'workCenter', label: '工作中心', defaultVisible: true, clearTo: undefined },
+  { key: 'documentDateRange', label: '工单日期', defaultVisible: true, clearTo: null },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('disassembly-work-order-filter-v1', filterFieldDefs, { filters })
+
 const appliedFilters = ref({ ...filters })
 const selectedId = ref(disassemblyWorkOrderState.orders[0]?.id || null)
 const selectedIds = ref([])

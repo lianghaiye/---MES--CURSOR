@@ -8,34 +8,34 @@
     <!-- 包装族 -->
     <template v-if="activeTab === 'spu'">
       <div class="filter-card">
-        <a-form layout="inline" class="filter-form horizontal-form">
-          <a-row :gutter="[12, 8]" style="width: 100%">
-            <a-col :xs="24" :sm="12" :md="8">
-              <a-form-item label="族名称/编码">
-                <a-input
-                  v-model:value="spuFilters.keyword"
-                  allow-clear
-                  size="small"
-                  placeholder="搜索包装族"
-                />
-              </a-form-item>
-            </a-col>
-            <a-col :xs="24" :sm="12" :md="8">
-              <a-form-item class="filter-actions-item">
-                <a-space>
-                  <a-button type="primary" size="small" @click="handleSpuSearch">
-                    <SearchOutlined />
-                    查询
-                  </a-button>
-                  <a-button size="small" @click="handleSpuReset">
-                    <DeleteOutlined />
-                    清空
-                  </a-button>
-                </a-space>
-              </a-form-item>
-            </a-col>
-          </a-row>
+        <a-form :model="spuFilters" layout="inline" class="filter-form horizontal-form">
+          <ListFilterBar
+            :field-count="spuVisibleFilterCount"
+            show-filter-setting
+            @search="handleSpuSearch"
+            @reset="handleSpuReset"
+            @open-filter-setting="openSpuFilterSetting"
+          >
+            <ListFilterFields :keys="spuVisibleFilterKeys">
+              <template #keyword>
+                <a-form-item label="族名称/编码">
+                  <a-input
+                    v-model:value="spuFilters.keyword"
+                    allow-clear
+                    size="small"
+                    placeholder="搜索包装族"
+                  />
+                </a-form-item>
+              </template>
+            </ListFilterFields>
+          </ListFilterBar>
         </a-form>
+        <ListFilterSettingModal
+          v-model:open="spuFilterSettingOpen"
+          :settings="spuFilterSettings"
+          :default-settings="spuDefaultFilterSettings"
+          @apply="applySpuFilterSettings"
+        />
       </div>
 
       <div class="toolbar-row">
@@ -90,66 +90,66 @@
     <!-- 包装 SKU -->
     <template v-else>
       <div class="filter-card">
-        <a-form layout="inline" class="filter-form horizontal-form">
-          <a-row :gutter="[12, 8]" style="width: 100%">
-            <a-col :xs="24" :sm="12" :md="6">
-              <a-form-item label="SKU编码">
-                <a-input
-                  v-model:value="skuFilters.code"
-                  allow-clear
-                  size="small"
-                  placeholder="编码"
-                />
-              </a-form-item>
-            </a-col>
-            <a-col :xs="24" :sm="12" :md="6">
-              <a-form-item label="名称">
-                <a-input
-                  v-model:value="skuFilters.name"
-                  allow-clear
-                  size="small"
-                  placeholder="SKU/族名称"
-                />
-              </a-form-item>
-            </a-col>
-            <a-col :xs="24" :sm="12" :md="6">
-              <a-form-item label="包装形式">
-                <a-select
-                  v-model:value="skuFilters.packagingForm"
-                  allow-clear
-                  size="small"
-                  placeholder="全部"
-                  :options="packagingFormFilterOpts"
-                />
-              </a-form-item>
-            </a-col>
-            <a-col :xs="24" :sm="12" :md="6">
-              <a-form-item label="业务类型">
-                <a-select
-                  v-model:value="skuFilters.businessType"
-                  allow-clear
-                  size="small"
-                  placeholder="全部"
-                  :options="businessTypeFilterOpts"
-                />
-              </a-form-item>
-            </a-col>
-            <a-col :xs="24" :sm="12" :md="8">
-              <a-form-item class="filter-actions-item">
-                <a-space>
-                  <a-button type="primary" size="small" @click="handleSkuSearch">
-                    <SearchOutlined />
-                    查询
-                  </a-button>
-                  <a-button size="small" @click="handleSkuReset">
-                    <DeleteOutlined />
-                    清空
-                  </a-button>
-                </a-space>
-              </a-form-item>
-            </a-col>
-          </a-row>
+        <a-form :model="skuFilters" layout="inline" class="filter-form horizontal-form">
+          <ListFilterBar
+            :field-count="skuVisibleFilterCount"
+            show-filter-setting
+            @search="handleSkuSearch"
+            @reset="handleSkuReset"
+            @open-filter-setting="openSkuFilterSetting"
+          >
+            <ListFilterFields :keys="skuVisibleFilterKeys">
+              <template #code>
+                <a-form-item label="SKU编码">
+                  <a-input
+                    v-model:value="skuFilters.code"
+                    allow-clear
+                    size="small"
+                    placeholder="编码"
+                  />
+                </a-form-item>
+              </template>
+              <template #name>
+                <a-form-item label="名称">
+                  <a-input
+                    v-model:value="skuFilters.name"
+                    allow-clear
+                    size="small"
+                    placeholder="SKU/族名称"
+                  />
+                </a-form-item>
+              </template>
+              <template #packagingForm>
+                <a-form-item label="包装形式">
+                  <a-select
+                    v-model:value="skuFilters.packagingForm"
+                    allow-clear
+                    size="small"
+                    placeholder="全部"
+                    :options="packagingFormFilterOpts"
+                  />
+                </a-form-item>
+              </template>
+              <template #businessType>
+                <a-form-item label="业务类型">
+                  <a-select
+                    v-model:value="skuFilters.businessType"
+                    allow-clear
+                    size="small"
+                    placeholder="全部"
+                    :options="businessTypeFilterOpts"
+                  />
+                </a-form-item>
+              </template>
+            </ListFilterFields>
+          </ListFilterBar>
         </a-form>
+        <ListFilterSettingModal
+          v-model:open="skuFilterSettingOpen"
+          :settings="skuFilterSettings"
+          :default-settings="skuDefaultFilterSettings"
+          @apply="applySkuFilterSettings"
+        />
       </div>
 
       <div class="toolbar-row">
@@ -220,7 +220,11 @@
 import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Modal, message } from 'ant-design-vue'
-import { DeleteOutlined, PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons-vue'
+import { PlusOutlined, ReloadOutlined } from '@ant-design/icons-vue'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 import PackagingSpuFormModal from './components/PackagingSpuFormModal.vue'
 import PackagingVariantMatrixModal from './components/PackagingVariantMatrixModal.vue'
 import PackagingSkuFormModal from './components/PackagingSkuFormModal.vue'
@@ -248,6 +252,22 @@ const activeTab = ref('spu')
 const listVersion = ref(0)
 
 const spuFilters = reactive({ keyword: '' })
+
+/** 包装族 Tab 搜索条件元数据 */
+const spuFilterFieldDefs = [
+  { key: 'keyword', label: '族名称/编码', defaultVisible: true, clearTo: '' },
+]
+
+const {
+  filterSettings: spuFilterSettings,
+  filterSettingOpen: spuFilterSettingOpen,
+  defaultFilterSettings: spuDefaultFilterSettings,
+  visibleFilterKeys: spuVisibleFilterKeys,
+  visibleFilterCount: spuVisibleFilterCount,
+  applyFilterSettings: applySpuFilterSettings,
+  openFilterSetting: openSpuFilterSetting,
+} = useListFilterSettings('packaging-spu-list-filter-v1', spuFilterFieldDefs, { filters: spuFilters })
+
 const spuApplied = reactive({ keyword: '' })
 const skuFilters = reactive({
   code: '',
@@ -255,6 +275,24 @@ const skuFilters = reactive({
   businessType: undefined,
   packagingForm: undefined,
 })
+
+/** 包装 SKU Tab 搜索条件元数据 */
+const skuFilterFieldDefs = [
+  { key: 'code', label: 'SKU编码', defaultVisible: true, clearTo: '' },
+  { key: 'name', label: '名称', defaultVisible: true, clearTo: '' },
+  { key: 'packagingForm', label: '包装形式', defaultVisible: true, clearTo: undefined },
+  { key: 'businessType', label: '业务类型', defaultVisible: true, clearTo: undefined },
+]
+
+const {
+  filterSettings: skuFilterSettings,
+  filterSettingOpen: skuFilterSettingOpen,
+  defaultFilterSettings: skuDefaultFilterSettings,
+  visibleFilterKeys: skuVisibleFilterKeys,
+  visibleFilterCount: skuVisibleFilterCount,
+  applyFilterSettings: applySkuFilterSettings,
+  openFilterSetting: openSkuFilterSetting,
+} = useListFilterSettings('packaging-sku-list-filter-v1', skuFilterFieldDefs, { filters: skuFilters })
 const skuApplied = reactive({
   code: '',
   name: '',

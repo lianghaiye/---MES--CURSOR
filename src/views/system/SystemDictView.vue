@@ -2,54 +2,57 @@
   <div class="system-dict-page">
     <div class="filter-card">
       <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
-        <a-row :gutter="[12, 8]" style="width: 100%">
-          <a-col :xs="24" :sm="12" :md="8" :lg="6">
-            <a-form-item label="关键字">
-              <a-input
-                v-model:value="filters.keyword"
-                allow-clear
-                size="small"
-                placeholder="编号 / 名称"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="8" :lg="6">
-            <a-form-item label="所属模块">
-              <a-select
-                v-model:value="filters.module"
-                allow-clear
-                size="small"
-                placeholder="请选择模块"
-                :options="moduleOpts"
-                show-search
-                option-filter-prop="label"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="8" :lg="6">
-            <a-form-item label="状态">
-              <a-select
-                v-model:value="filters.status"
-                allow-clear
-                size="small"
-                placeholder="请选择状态"
-                :options="statusOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="8" :lg="6">
-            <a-form-item class="filter-actions-item">
-              <a-space>
-                <a-button type="primary" size="small" @click="handleSearch">
-                  <SearchOutlined />
-                  搜索
-                </a-button>
-                <a-button size="small" @click="handleReset">清空</a-button>
-              </a-space>
-            </a-form-item>
-          </a-col>
-        </a-row>
+        <ListFilterBar
+          :field-count="visibleFilterCount"
+          show-filter-setting
+          @search="handleSearch"
+          @reset="handleReset"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="visibleFilterKeys">
+            <template #keyword>
+              <a-form-item label="关键字">
+                <a-input
+                  v-model:value="filters.keyword"
+                  allow-clear
+                  size="small"
+                  placeholder="编号 / 名称"
+                />
+              </a-form-item>
+            </template>
+            <template #module>
+              <a-form-item label="所属模块">
+                <a-select
+                  v-model:value="filters.module"
+                  allow-clear
+                  size="small"
+                  placeholder="请选择模块"
+                  :options="moduleOpts"
+                  show-search
+                  option-filter-prop="label"
+                />
+              </a-form-item>
+            </template>
+            <template #status>
+              <a-form-item label="状态">
+                <a-select
+                  v-model:value="filters.status"
+                  allow-clear
+                  size="small"
+                  placeholder="请选择状态"
+                  :options="statusOpts"
+                />
+              </a-form-item>
+            </template>
+          </ListFilterFields>
+        </ListFilterBar>
       </a-form>
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <div class="toolbar-row">
@@ -191,8 +194,29 @@ import DictItemsConfigDrawer from './components/DictItemsConfigDrawer.vue'
 import TableColumnSettingDrawer from '@/components/TableColumnSettingDrawer.vue'
 import TableColumnSettingButton from '@/components/TableColumnSettingButton.vue'
 import { useTableColumnSettings } from '@/composables/useTableColumnSettings'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 
 const filters = reactive({ keyword: '', module: undefined, status: undefined })
+
+const filterFieldDefs = [
+  { key: 'keyword', label: '关键字', clearTo: '' },
+  { key: 'module', label: '所属模块', clearTo: undefined },
+  { key: 'status', label: '状态', clearTo: undefined },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('system-dict-filter-v1', filterFieldDefs, { filters })
+
 const applied = ref({ keyword: '', module: undefined, status: undefined })
 const pagination = reactive({ current: 1, pageSize: 10 })
 const formOpen = ref(false)

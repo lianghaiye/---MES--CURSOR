@@ -136,6 +136,30 @@ export function calcReceiptLineInboundableQty(receipt, receiptLine, qcTasks) {
   return receiptQty
 }
 
+/**
+ * 收货明细行入库状态（按行拆分展示用）
+ * 口径对齐单据级：已入量 / 可入量 + 是否有未确认入库挂单
+ */
+export function resolveReceiptLineInboundStatus(receipt, receiptLine) {
+  if (!receiptLine) return receipt?.inboundStatus || '待入库'
+  // 行上若已落库显式状态，优先用（兼容旧数据）
+  if (receiptLine.inboundStatus) return receiptLine.inboundStatus
+
+  const receiptQty = round4(Number(receiptLine.receiptQty) || 0)
+  if (receiptQty <= 1e-9) return '待入库'
+
+  const qcTasks = findActiveQcTasksForReceipt(receipt)
+  const inboundable = calcReceiptLineInboundableQty(receipt, receiptLine, qcTasks)
+  const inbounded = calcReceiptLineConfirmedInboundQty(receipt, receiptLine)
+  const pending = calcReceiptLinePendingInboundQty(receipt, receiptLine)
+
+  if (inboundable <= 1e-9) return '已入库'
+  if (inbounded + 1e-9 >= inboundable) return '已入库'
+  if (inbounded > 1e-9) return '部分入库'
+  if (pending > 1e-9) return '入库中'
+  return '待入库'
+}
+
 /** 某收货行已挂在「未确认」入库单上的数量（避免与 openOccupy 双计） */
 export function calcReceiptLinePendingInboundQty(receipt, receiptLine) {
   let total = 0

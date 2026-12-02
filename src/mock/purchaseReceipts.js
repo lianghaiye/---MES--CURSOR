@@ -33,11 +33,14 @@ export function createPurchaseReceipt(partial = {}) {
     qcStatus: '未质检',
     qcResult: '',
     inspector: '',
+    /** 质检完成时间 */
     inspectedAt: '',
     /** 单据状态：新建 | 进行中 | 已完成 | 已终结 | 作废 */
     receiptStatus: '新建',
     /** 入库状态 */
     inboundStatus: '待入库',
+    /** 首次入库时间（挂接入库单时写入） */
+    inboundAt: '',
     remark: '',
     lineItems: [],
     creator: 'admin1',
@@ -72,13 +75,33 @@ export const mockPurchaseReceipts = [
     purchaser: 'admin1',
     qcStatus: '质检通过',
     qcResult: '合格',
+    inspectedAt: '2026-08-07 12:00:00',
     receiptStatus: '进行中',
     inboundStatus: '入库中',
+    inboundAt: '2026-08-07 14:00:00',
     createdAt: '2026-08-07 10:20:00',
     updatedAt: '2026-08-07 14:30:00',
     lineItems: [
-      { id: 'prct-1-l1', receiptQty: 50 },
-      { id: 'prct-1-l2', receiptQty: 30 },
+      {
+        id: 'prct-1-l1',
+        itemName: '泵体铸件',
+        itemCode: 'MAT-BT-001',
+        specModel: 'DN50',
+        material: 'HT250',
+        unit: '件',
+        receiptQty: 50,
+        receivingWarehouse: '原材料仓',
+      },
+      {
+        id: 'prct-1-l2',
+        itemName: '叶轮',
+        itemCode: 'MAT-YL-002',
+        specModel: 'φ180',
+        material: '不锈钢',
+        unit: '件',
+        receiptQty: 30,
+        receivingWarehouse: '半成品仓',
+      },
     ],
   }),
   createPurchaseReceipt({
@@ -97,7 +120,18 @@ export const mockPurchaseReceipts = [
     inboundStatus: '待入库',
     createdAt: '2026-08-07 09:10:00',
     updatedAt: '2026-08-26 11:30:00',
-    lineItems: [{ id: 'prct-2-l1', receiptQty: 100 }],
+    lineItems: [
+      {
+        id: 'prct-2-l1',
+        itemName: '密封环',
+        itemCode: 'MAT-MF-010',
+        specModel: '标准件',
+        material: '石墨',
+        unit: '套',
+        receiptQty: 100,
+        receivingWarehouse: '原材料仓',
+      },
+    ],
   }),
   createPurchaseReceipt({
     id: 'prct-3',
@@ -350,7 +384,30 @@ export function clonePurchaseReceipts() {
   return JSON.parse(JSON.stringify(mockPurchaseReceipts))
 }
 
+/** 明细行文本是否包含关键字（忽略大小写） */
+function lineTextIncludes(line, fields, keyword) {
+  const kw = String(keyword || '')
+    .trim()
+    .toLowerCase()
+  if (!kw) return true
+  return fields.some((key) =>
+    String(line?.[key] || '')
+      .toLowerCase()
+      .includes(kw),
+  )
+}
+
 export function filterPurchaseReceipts(list, filters = {}) {
+  const productName = String(filters.productName || '').trim()
+  const productCode = String(filters.productCode || '').trim()
+  const specModel = String(filters.specModel || '').trim()
+  const material = String(filters.material || '').trim()
+  const receivingWarehouse = String(filters.receivingWarehouse || '').trim()
+  // 明细行条件：收货单下至少一条明细同时满足已填条件（含入库仓库）
+  const hasLineFilter = Boolean(
+    productName || productCode || specModel || material || receivingWarehouse,
+  )
+
   return (list || []).filter((item) => {
     if (
       filters.receiptNo &&
@@ -368,6 +425,18 @@ export function filterPurchaseReceipts(list, filters = {}) {
     if (filters.qcStatus && item.qcStatus !== filters.qcStatus) return false
     if (filters.inboundStatus && item.inboundStatus !== filters.inboundStatus) return false
     if (filters.receiptStatus && item.receiptStatus !== filters.receiptStatus) return false
+    if (hasLineFilter) {
+      const lines = item.lineItems || []
+      const hit = lines.some(
+        (line) =>
+          lineTextIncludes(line, ['itemName', 'productName'], productName) &&
+          lineTextIncludes(line, ['itemCode', 'productCode'], productCode) &&
+          lineTextIncludes(line, ['specModel'], specModel) &&
+          lineTextIncludes(line, ['material'], material) &&
+          (!receivingWarehouse || line.receivingWarehouse === receivingWarehouse),
+      )
+      if (!hit) return false
+    }
     return true
   })
 }

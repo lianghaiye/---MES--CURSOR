@@ -2,87 +2,92 @@
   <div class="qc-task-list-page">
     <div class="filter-card">
       <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
-        <a-row :gutter="[12, 8]" style="width: 100%">
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="质检单号">
-              <a-input v-model:value="filters.qcNo" allow-clear size="small" placeholder="请输入" />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="质检状态">
-              <a-select
-                v-model:value="filters.qcStatus"
-                allow-clear
-                size="small"
-                placeholder="请选择"
-                :options="statusOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="质检结果">
-              <a-select
-                v-model:value="filters.qcResult"
-                allow-clear
-                size="small"
-                placeholder="请选择"
-                :options="resultOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col v-if="isProductionScope" :xs="24" :sm="12" :md="6">
-            <a-form-item label="物料编码">
-              <a-input
-                v-model:value="filters.itemCode"
-                allow-clear
-                size="small"
-                placeholder="请输入"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col v-if="isInboundScope" :xs="24" :sm="12" :md="6">
-            <a-form-item label="供应商">
-              <a-input
-                v-model:value="filters.supplier"
-                allow-clear
-                size="small"
-                placeholder="请输入"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col v-if="isInboundScope" :xs="24" :sm="12" :md="6">
-            <a-form-item :label="sourceDocLabel">
-              <a-input
-                v-model:value="filters.sourceDocNo"
-                allow-clear
-                size="small"
-                placeholder="请输入"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col v-if="isProductionScope" :xs="24" :sm="12" :md="6">
-            <a-form-item label="工单号">
-              <a-input
-                v-model:value="filters.workOrderNo"
-                allow-clear
-                size="small"
-                placeholder="请输入"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item class="filter-actions-item">
-              <a-space>
-                <a-button type="primary" size="small" @click="handleSearch">
-                  <SearchOutlined />
-                  搜索
-                </a-button>
-                <a-button size="small" @click="handleReset">清空</a-button>
-              </a-space>
-            </a-form-item>
-          </a-col>
-        </a-row>
+        <ListFilterBar
+          :field-count="visibleFilterCount"
+          show-filter-setting
+          search-text="搜索"
+          reset-text="清空"
+          @search="handleSearch"
+          @reset="handleReset"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="visibleFilterKeys">
+            <template #qcNo>
+              <a-form-item label="质检单号">
+                <a-input v-model:value="filters.qcNo" allow-clear size="small" placeholder="请输入" />
+              </a-form-item>
+            </template>
+            <template #qcStatus>
+              <a-form-item label="质检状态">
+                <a-select
+                  v-model:value="filters.qcStatus"
+                  allow-clear
+                  size="small"
+                  placeholder="请选择"
+                  :options="statusOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #qcResult>
+              <a-form-item label="质检结果">
+                <a-select
+                  v-model:value="filters.qcResult"
+                  allow-clear
+                  size="small"
+                  placeholder="请选择"
+                  :options="resultOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #itemCode>
+              <a-form-item v-if="isProductionScope" label="物料编码">
+                <a-input
+                  v-model:value="filters.itemCode"
+                  allow-clear
+                  size="small"
+                  placeholder="请输入"
+                />
+              </a-form-item>
+            </template>
+            <template #supplier>
+              <a-form-item v-if="isInboundScope" label="供应商">
+                <a-input
+                  v-model:value="filters.supplier"
+                  allow-clear
+                  size="small"
+                  placeholder="请输入"
+                />
+              </a-form-item>
+            </template>
+            <template #sourceDocNo>
+              <a-form-item v-if="isInboundScope" :label="sourceDocLabel">
+                <a-input
+                  v-model:value="filters.sourceDocNo"
+                  allow-clear
+                  size="small"
+                  placeholder="请输入"
+                />
+              </a-form-item>
+            </template>
+            <template #workOrderNo>
+              <a-form-item v-if="isProductionScope" label="工单号">
+                <a-input
+                  v-model:value="filters.workOrderNo"
+                  allow-clear
+                  size="small"
+                  placeholder="请输入"
+                />
+              </a-form-item>
+            </template>
+          </ListFilterFields>
+        </ListFilterBar>
       </a-form>
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <div class="toolbar-row">
@@ -359,6 +364,10 @@ import {
   resolveQcTaskInboundStatus,
   resolveSourceReceiptForQcTask,
 } from '@/utils/qcInboundFromReceipt'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 
 const route = useRoute()
 const router = useRouter()
@@ -389,6 +398,39 @@ const filters = reactive({
   sourceDocNo: '',
   workOrderNo: '',
 })
+
+/** 按路由业务域拼装可配置字段（来料/外协 vs 生产过程字段不同） */
+const filterFieldDefs = computed(() => {
+  const base = [
+    { key: 'qcNo', label: '质检单号', clearTo: '' },
+    { key: 'qcStatus', label: '质检状态', clearTo: undefined },
+    { key: 'qcResult', label: '质检结果', clearTo: undefined },
+  ]
+  if (isProductionScope.value) {
+    base.push(
+      { key: 'itemCode', label: '物料编码', clearTo: '' },
+      { key: 'workOrderNo', label: '工单号', clearTo: '' },
+    )
+  }
+  if (isInboundScope.value) {
+    base.push(
+      { key: 'supplier', label: '供应商', clearTo: '' },
+      { key: 'sourceDocNo', label: sourceDocLabel.value, clearTo: '' },
+    )
+  }
+  return base
+})
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('qc-task-filter-v1', filterFieldDefs, { filters })
+
 const appliedFilters = ref({ ...filters, bizScope: bizScope.value })
 const pagination = reactive({ current: 1, pageSize: 10 })
 const selectedRowKeys = ref([])

@@ -3,86 +3,112 @@
     <div class="filter-card">
       <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
         <ListFilterBar
-          :field-count="filterFieldCount"
+          :field-count="visibleFilterCount"
+          show-filter-setting
           search-text="搜索"
           reset-text="清空"
           @search="handleSearch"
           @reset="handleReset"
+          @open-filter-setting="openFilterSetting"
         >
-          <a-form-item :label="isShipList ? '编号' : 'BOM编号'">
-            <a-input
-              v-model:value="filters.bomNo"
-              allow-clear
-              size="small"
-              :placeholder="isShipList ? '请输入编号' : '请输入 BOM 编号'"
-            />
-          </a-form-item>
-          <a-form-item :label="isShipList ? '名称' : 'BOM名称'">
-            <a-input
-              v-model:value="filters.bomName"
-              allow-clear
-              size="small"
-              :placeholder="isShipList ? '请输入名称' : '请输入 BOM 名称'"
-            />
-          </a-form-item>
-          <a-form-item v-if="isShipList" label="适用范围">
-            <a-select
-              v-model:value="filters.scopeType"
-              allow-clear
-              size="small"
-              placeholder="请选择"
-              :options="shipAttachmentScopeTypeOptions"
-            />
-          </a-form-item>
-          <a-form-item v-else label="物品名称">
-            <a-select
-              v-model:value="filters.itemId"
-              allow-clear
-              show-search
-              size="small"
-              placeholder="请选择物品"
-              :filter-option="filterItem"
-              :options="itemFilterOptions"
-            />
-          </a-form-item>
-          <a-form-item
-            v-if="isShipList || listTab === 'all'"
-            :label="isShipList ? '状态' : 'BOM状态'"
-          >
-            <a-select
-              v-model:value="filters.status"
-              allow-clear
-              size="small"
-              placeholder="请选择状态"
-              :options="statusFilterOptions"
-            />
-          </a-form-item>
-          <a-form-item v-if="!isShipList" label="规格型号">
-            <a-input
-              v-model:value="filters.specModel"
-              allow-clear
-              size="small"
-              placeholder="请输入规格型号"
-            />
-          </a-form-item>
-          <a-form-item v-if="!isShipList" label="材质">
-            <a-input
-              v-model:value="filters.material"
-              allow-clear
-              size="small"
-              placeholder="请输入材质"
-            />
-          </a-form-item>
-          <a-form-item v-if="!isShipList" label="图号">
-            <a-input
-              v-model:value="filters.drawingNo"
-              allow-clear
-              size="small"
-              placeholder="请输入图号"
-            />
-          </a-form-item>
+          <ListFilterFields :keys="visibleFilterKeys">
+            <template #bomNo>
+              <a-form-item :label="isShipList ? '编号' : 'BOM编号'">
+                <a-input
+                  v-model:value="filters.bomNo"
+                  allow-clear
+                  size="small"
+                  :placeholder="isShipList ? '请输入编号' : '请输入 BOM 编号'"
+                />
+              </a-form-item>
+            </template>
+            <template #bomName>
+              <a-form-item :label="isShipList ? '名称' : 'BOM名称'">
+                <a-input
+                  v-model:value="filters.bomName"
+                  allow-clear
+                  size="small"
+                  :placeholder="isShipList ? '请输入名称' : '请输入 BOM 名称'"
+                />
+              </a-form-item>
+            </template>
+            <template #scopeType>
+              <a-form-item v-if="isShipList" label="适用范围">
+                <a-select
+                  v-model:value="filters.scopeType"
+                  allow-clear
+                  size="small"
+                  placeholder="请选择"
+                  :options="shipAttachmentScopeTypeOptions"
+                />
+              </a-form-item>
+            </template>
+            <template #itemId>
+              <a-form-item v-if="!isShipList" label="物品名称">
+                <a-select
+                  v-model:value="filters.itemId"
+                  allow-clear
+                  show-search
+                  size="small"
+                  placeholder="请选择物品"
+                  :filter-option="filterItem"
+                  :options="itemFilterOptions"
+                />
+              </a-form-item>
+            </template>
+            <template #status>
+              <a-form-item
+                v-if="isShipList || listTab === 'all'"
+                :label="isShipList ? '状态' : 'BOM状态'"
+              >
+                <a-select
+                  v-model:value="filters.status"
+                  allow-clear
+                  size="small"
+                  placeholder="请选择状态"
+                  :options="statusFilterOptions"
+                />
+              </a-form-item>
+            </template>
+            <template #specModel>
+              <a-form-item v-if="!isShipList" label="规格型号">
+                <a-input
+                  v-model:value="filters.specModel"
+                  allow-clear
+                  size="small"
+                  placeholder="请输入规格型号"
+                />
+              </a-form-item>
+            </template>
+            <template #material>
+              <a-form-item v-if="!isShipList" label="材质">
+                <a-input
+                  v-model:value="filters.material"
+                  allow-clear
+                  size="small"
+                  placeholder="请输入材质"
+                />
+              </a-form-item>
+            </template>
+            <template #drawingNo>
+              <a-form-item v-if="!isShipList" label="图号">
+                <a-input
+                  v-model:value="filters.drawingNo"
+                  allow-clear
+                  size="small"
+                  placeholder="请输入图号"
+                />
+              </a-form-item>
+            </template>
+          </ListFilterFields>
         </ListFilterBar>
       </a-form>
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <div class="toolbar-row">
@@ -373,6 +399,9 @@ import {
   CheckOutlined,
 } from '@ant-design/icons-vue'
 import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 import { filterProductBoms } from '@/mock/productBom'
 import {
   BOM_STATUS,
@@ -462,12 +491,51 @@ const statusFilterOptions = computed(() => {
   return bomStatusOptions.filter((opt) => opt.value !== BOM_STATUS.ARCHIVED)
 })
 
-/** 筛选条件数（供 ListFilterBar 展开/收起） */
-const filterFieldCount = computed(() => {
-  if (isShipList.value) return 4 // 编号、名称、适用范围、状态
-  // 产品 BOM：编号、名称、物品 + 规格/材质/图号；「全部」Tab 另含状态
-  return listTab.value === 'all' ? 7 : 6
+/**
+ * 产品/随货列表搜索元数据：随路由与 Tab 变化字段集合不同，传 computed 供 composable 自动合并
+ */
+const filterFieldDefs = computed(() => {
+  if (isShipList.value) {
+    return [
+      { key: 'bomNo', label: '编号', defaultVisible: true, clearTo: '' },
+      { key: 'bomName', label: '名称', defaultVisible: true, clearTo: '' },
+      { key: 'scopeType', label: '适用范围', defaultVisible: true, clearTo: undefined },
+      { key: 'status', label: '状态', defaultVisible: true, clearTo: undefined },
+    ]
+  }
+  const defs = [
+    { key: 'bomNo', label: 'BOM编号', defaultVisible: true, clearTo: '' },
+    { key: 'bomName', label: 'BOM名称', defaultVisible: true, clearTo: '' },
+    { key: 'itemId', label: '物品名称', defaultVisible: true, clearTo: undefined },
+    { key: 'specModel', label: '规格型号', defaultVisible: true, clearTo: '' },
+    { key: 'material', label: '材质', defaultVisible: true, clearTo: '' },
+    { key: 'drawingNo', label: '图号', defaultVisible: true, clearTo: '' },
+  ]
+  if (listTab.value === 'all') {
+    defs.splice(3, 0, {
+      key: 'status',
+      label: 'BOM状态',
+      defaultVisible: true,
+      clearTo: undefined,
+    })
+  }
+  return defs
 })
+
+// 产品 BOM 与随货配件共用视图组件：按当前路由在 init 时选定 storage 分轨持久化
+const filterListStorageKey = isShipList.value
+  ? 'ship-attachment-list-filter-v1'
+  : 'product-bom-list-filter-v1'
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings(filterListStorageKey, filterFieldDefs, { filters })
 const versionOpen = ref(false)
 const versionRecord = ref(null)
 const enableRefOpen = ref(false)

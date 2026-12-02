@@ -2,70 +2,76 @@
   <div class="rework-page">
     <div class="filter-card">
       <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
-        <a-row :gutter="[12, 8]" style="width: 100%">
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="状态">
-              <a-select
-                v-model:value="filters.status"
-                allow-clear
-                size="small"
-                placeholder="全部"
-                :options="statusOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="返工单号">
-              <a-input
-                v-model:value="filters.reworkNo"
-                allow-clear
-                size="small"
-                placeholder="请输入"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="工单号">
-              <a-input
-                v-model:value="filters.workOrderNo"
-                allow-clear
-                size="small"
-                placeholder="请输入"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="加工中心">
-              <a-select
-                v-model:value="filters.workCenter"
-                allow-clear
-                size="small"
-                placeholder="全部"
-                :options="workCenterOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="来源">
-              <a-select
-                v-model:value="filters.source"
-                allow-clear
-                size="small"
-                placeholder="全部"
-                :options="sourceOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item class="filter-actions-item">
-              <a-space>
-                <a-button type="primary" size="small" @click="handleSearch">搜索</a-button>
-                <a-button size="small" @click="handleReset">清空</a-button>
-              </a-space>
-            </a-form-item>
-          </a-col>
-        </a-row>
+        <ListFilterBar
+          :field-count="visibleFilterCount"
+          show-filter-setting
+          @search="handleSearch"
+          @reset="handleReset"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="visibleFilterKeys">
+            <template #status>
+              <a-form-item label="状态">
+                <a-select
+                  v-model:value="filters.status"
+                  allow-clear
+                  size="small"
+                  placeholder="全部"
+                  :options="statusOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #reworkNo>
+              <a-form-item label="返工单号">
+                <a-input
+                  v-model:value="filters.reworkNo"
+                  allow-clear
+                  size="small"
+                  placeholder="请输入"
+                />
+              </a-form-item>
+            </template>
+            <template #workOrderNo>
+              <a-form-item label="工单号">
+                <a-input
+                  v-model:value="filters.workOrderNo"
+                  allow-clear
+                  size="small"
+                  placeholder="请输入"
+                />
+              </a-form-item>
+            </template>
+            <template #workCenter>
+              <a-form-item label="加工中心">
+                <a-select
+                  v-model:value="filters.workCenter"
+                  allow-clear
+                  size="small"
+                  placeholder="全部"
+                  :options="workCenterOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #source>
+              <a-form-item label="来源">
+                <a-select
+                  v-model:value="filters.source"
+                  allow-clear
+                  size="small"
+                  placeholder="全部"
+                  :options="sourceOpts"
+                />
+              </a-form-item>
+            </template>
+          </ListFilterFields>
+        </ListFilterBar>
       </a-form>
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <div class="toolbar-row">
@@ -154,6 +160,10 @@ import { workCenterOptions } from '@/mock/workOrderOptions'
 import { listProcessReportsByReworkOrderId, processReportState } from '@/store/processReportStore'
 import { openCreateTab } from '@/utils/openCreateTab'
 import { findCreatePageByListPath } from '@/config/createPages'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 
 const router = useRouter()
 const { openTab } = useTabs()
@@ -165,6 +175,25 @@ const filters = reactive({
   workCenter: undefined,
   source: undefined,
 })
+
+const filterFieldDefs = [
+  { key: 'status', label: '状态', clearTo: undefined },
+  { key: 'reworkNo', label: '返工单号', clearTo: '' },
+  { key: 'workOrderNo', label: '工单号', clearTo: '' },
+  { key: 'workCenter', label: '加工中心', clearTo: undefined },
+  { key: 'source', label: '来源', clearTo: undefined },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('rework-order-filter-v1', filterFieldDefs, { filters })
+
 const applied = reactive({ ...filters })
 const pagination = reactive({ current: 1, pageSize: 20 })
 

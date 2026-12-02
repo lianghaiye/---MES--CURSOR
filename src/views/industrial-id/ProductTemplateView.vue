@@ -9,18 +9,40 @@
             <small>管理质检产品信息更新模板</small>
           </div>
 
+          <div class="filter-card">
+            <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
+              <ListFilterBar
+                :field-count="visibleFilterCount"
+                show-filter-setting
+                @search="handleSearch"
+                @reset="handleReset"
+                @open-filter-setting="openFilterSetting"
+              >
+                <ListFilterFields :keys="visibleFilterKeys">
+                  <template #keyword>
+                    <a-form-item label="关键词">
+                      <a-input
+                        v-model:value="filters.keyword"
+                        allow-clear
+                        size="small"
+                        placeholder="模板编码/名称"
+                      />
+                    </a-form-item>
+                  </template>
+                </ListFilterFields>
+              </ListFilterBar>
+            </a-form>
+            <ListFilterSettingModal
+              v-model:open="filterSettingOpen"
+              :settings="filterSettings"
+              :default-settings="defaultFilterSettings"
+              @apply="applyFilterSettings"
+            />
+          </div>
+
           <div class="toolbar">
             <div class="toolbar-left">
               <button class="btn btn-primary" @click="openCreateModal">+ 新增模板</button>
-            </div>
-            <div class="toolbar-right">
-              <input
-                v-model="searchKeyword"
-                placeholder="请输入模板编码/名称搜索"
-                class="search-input"
-                @keyup.enter="search"
-              />
-              <button class="btn btn-default" @click="search">搜索</button>
             </div>
           </div>
 
@@ -620,11 +642,29 @@
 </template>
 
 <script>
+import { reactive } from 'vue'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
+
+/** 质检模板列表筛选默认值 */
+function emptyProductTemplateFilters() {
+  return { keyword: '' }
+}
+
 export default {
+  components: { ListFilterBar, ListFilterFields, ListFilterSettingModal },
+  setup() {
+    const filters = reactive({ keyword: '' })
+    const filterFieldDefs = [{ key: 'keyword', label: '关键词', clearTo: '' }]
+    const filterApi = useListFilterSettings('product-template-filter-v1', filterFieldDefs, { filters })
+    return { filters, ...filterApi }
+  },
   data() {
     return {
       currentView: 'list',
-      searchKeyword: '',
+      appliedFilters: emptyProductTemplateFilters(),
       // 预设模板列表
       templates: [
         {
@@ -762,8 +802,8 @@ export default {
   },
   computed: {
     filteredTemplates() {
-      if (!this.searchKeyword) return this.templates
-      const kw = this.searchKeyword.toLowerCase()
+      const kw = String(this.appliedFilters.keyword || '').trim().toLowerCase()
+      if (!kw) return this.templates
       return this.templates.filter(
         (t) => t.code.toLowerCase().includes(kw) || t.name.toLowerCase().includes(kw),
       )
@@ -840,7 +880,14 @@ export default {
       document.documentElement.style.setProperty('--phone-scale', scale.toFixed(4))
     },
     // --- 列表操作 ---
-    search() {},
+    handleSearch() {
+      this.appliedFilters = { ...this.filters }
+    },
+    handleReset() {
+      const blank = emptyProductTemplateFilters()
+      Object.assign(this.filters, blank)
+      this.appliedFilters = { ...blank }
+    },
     // 单行启用/停用
     toggleStatus(tpl) {
       this.rowConfirmTarget = tpl

@@ -17,51 +17,57 @@
 
     <div class="filter-card">
       <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
-        <a-row :gutter="[12, 8]" style="width: 100%">
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="关键词">
-              <a-input
-                v-model:value="filters.keyword"
-                allow-clear
-                size="small"
-                placeholder="工单号/产品/工序/执行人"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="5">
-            <a-form-item label="状态">
-              <a-select
-                v-model:value="filters.status"
-                allow-clear
-                size="small"
-                placeholder="全部"
-                :options="statusOptions"
-                style="width: 100%"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="5">
-            <a-form-item label="报工方式">
-              <a-select
-                v-model:value="filters.source"
-                allow-clear
-                size="small"
-                placeholder="全部"
-                :options="sourceOptions"
-                style="width: 100%"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item>
-              <a-space>
-                <a-button type="primary" size="small" @click="handleSearch">搜索</a-button>
-                <a-button size="small" @click="handleReset">清空</a-button>
-              </a-space>
-            </a-form-item>
-          </a-col>
-        </a-row>
+        <ListFilterBar
+          :field-count="visibleFilterCount"
+          show-filter-setting
+          @search="handleSearch"
+          @reset="handleReset"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="visibleFilterKeys">
+            <template #keyword>
+              <a-form-item label="关键词">
+                <a-input
+                  v-model:value="filters.keyword"
+                  allow-clear
+                  size="small"
+                  placeholder="工单号/产品/工序/执行人"
+                />
+              </a-form-item>
+            </template>
+            <template #status>
+              <a-form-item label="状态">
+                <a-select
+                  v-model:value="filters.status"
+                  allow-clear
+                  size="small"
+                  placeholder="全部"
+                  :options="statusOptions"
+                  style="width: 100%"
+                />
+              </a-form-item>
+            </template>
+            <template #source>
+              <a-form-item label="报工方式">
+                <a-select
+                  v-model:value="filters.source"
+                  allow-clear
+                  size="small"
+                  placeholder="全部"
+                  :options="sourceOptions"
+                  style="width: 100%"
+                />
+              </a-form-item>
+            </template>
+          </ListFilterFields>
+        </ListFilterBar>
       </a-form>
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <div class="toolbar-row">
@@ -220,6 +226,10 @@ import {
   resetProcessReportMockData,
 } from '@/store/processReportStore'
 import { useTabs } from '@/composables/useTabs'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 import ProcessReportStatsPanel from './components/ProcessReportStatsPanel.vue'
 import ProcessReportRejectModal from './components/ProcessReportRejectModal.vue'
 import ProcessReportReworkSubmitModal from './components/ProcessReportReworkSubmitModal.vue'
@@ -233,6 +243,23 @@ const filters = reactive({
   status: undefined,
   source: undefined,
 })
+
+const filterFieldDefs = [
+  { key: 'keyword', label: '关键词', clearTo: '' },
+  { key: 'status', label: '状态', clearTo: undefined },
+  { key: 'source', label: '报工方式', clearTo: undefined },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('process-report-mgmt-filter-v1', filterFieldDefs, { filters })
+
 const appliedFilters = ref({ ...filters })
 const pagination = reactive({ current: 1, pageSize: 10 })
 const selectedIds = ref([])

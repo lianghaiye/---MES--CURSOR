@@ -3,91 +3,127 @@
     <!-- 筛选区 -->
     <div class="filter-card">
       <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
-        <ListFilterBar :field-count="11" @search="handleSearch" @reset="handleReset">
-          <a-form-item label="工单编号">
-            <a-input v-model:value="filters.code" allow-clear placeholder="请输入" size="small" />
-          </a-form-item>
-          <a-form-item label="工单名称">
-            <a-input v-model:value="filters.name" allow-clear placeholder="请输入" size="small" />
-          </a-form-item>
-          <a-form-item label="来源单号">
-            <a-input
-              v-model:value="filters.salesOrderNo"
-              allow-clear
-              placeholder="销售单/补货计划号"
-              size="small"
-            />
-          </a-form-item>
-          <a-form-item label="产品名称">
-            <a-input
-              v-model:value="filters.productName"
-              allow-clear
-              placeholder="请输入"
-              size="small"
-            />
-          </a-form-item>
-          <a-form-item label="编号">
-            <a-input
-              v-model:value="filters.materialCode"
-              allow-clear
-              placeholder="请输入"
-              size="small"
-            />
-          </a-form-item>
-          <a-form-item label="规格型号">
-            <a-input
-              v-model:value="filters.specModel"
-              allow-clear
-              placeholder="请输入"
-              size="small"
-            />
-          </a-form-item>
-          <a-form-item label="图号">
-            <a-input
-              v-model:value="filters.drawingNo"
-              allow-clear
-              placeholder="请输入"
-              size="small"
-            />
-          </a-form-item>
-          <a-form-item label="状态">
-            <a-select
-              v-model:value="filters.status"
-              allow-clear
-              placeholder="全部"
-              size="small"
-              :options="statusOpts"
-            />
-          </a-form-item>
-          <a-form-item label="排产">
-            <a-select
-              v-model:value="filters.scheduleIncomplete"
-              allow-clear
-              placeholder="全部"
-              size="small"
-              :options="scheduleFilterOpts"
-            />
-          </a-form-item>
-          <a-form-item label="工单类别">
-            <a-select
-              v-model:value="filters.orderCategory"
-              allow-clear
-              placeholder="全部"
-              size="small"
-              :options="categoryOpts"
-            />
-          </a-form-item>
-          <a-form-item label="工作中心">
-            <a-select
-              v-model:value="filters.workCenter"
-              allow-clear
-              placeholder="全部"
-              size="small"
-              :options="workCenterOpts"
-            />
-          </a-form-item>
+        <ListFilterBar
+          :field-count="visibleFilterCount"
+          show-filter-setting
+          @search="handleSearch"
+          @reset="handleReset"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="visibleFilterKeys">
+            <template #code>
+              <a-form-item label="工单编号">
+                <a-input v-model:value="filters.code" allow-clear placeholder="请输入" size="small" />
+              </a-form-item>
+            </template>
+            <template #name>
+              <a-form-item label="工单名称">
+                <a-input v-model:value="filters.name" allow-clear placeholder="请输入" size="small" />
+              </a-form-item>
+            </template>
+            <template #salesOrderNo>
+              <a-form-item label="来源单号">
+                <a-input
+                  v-model:value="filters.salesOrderNo"
+                  allow-clear
+                  placeholder="销售单/补货计划号"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #productName>
+              <a-form-item label="产品名称">
+                <a-input
+                  v-model:value="filters.productName"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #materialCode>
+              <a-form-item label="编号">
+                <a-input
+                  v-model:value="filters.materialCode"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #specModel>
+              <a-form-item label="规格型号">
+                <a-input
+                  v-model:value="filters.specModel"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #drawingNo>
+              <a-form-item label="图号">
+                <a-input
+                  v-model:value="filters.drawingNo"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #status>
+              <a-form-item label="状态">
+                <a-select
+                  v-model:value="filters.status"
+                  allow-clear
+                  placeholder="全部"
+                  size="small"
+                  :options="statusOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #scheduleIncomplete>
+              <a-form-item label="排产">
+                <a-select
+                  v-model:value="filters.scheduleIncomplete"
+                  allow-clear
+                  placeholder="全部"
+                  size="small"
+                  :options="scheduleFilterOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #orderCategory>
+              <a-form-item label="工单类别">
+                <a-select
+                  v-model:value="filters.orderCategory"
+                  allow-clear
+                  placeholder="全部"
+                  size="small"
+                  :options="categoryOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #workCenter>
+              <a-form-item label="工作中心">
+                <a-select
+                  v-model:value="filters.workCenter"
+                  allow-clear
+                  placeholder="全部"
+                  size="small"
+                  :options="workCenterOpts"
+                />
+              </a-form-item>
+            </template>
+          </ListFilterFields>
         </ListFilterBar>
       </a-form>
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <!-- 卡片视图：搜索下方独立操作条 -->
@@ -464,6 +500,9 @@ import LayoutModeSwitch from '@/components/LayoutModeSwitch.vue'
 import { getDefaultLayoutMode } from '@/utils/layoutModePreference'
 import ExportExcelModal from '@/components/ExportExcelModal.vue'
 import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 import { REWORK_ORDER_SOURCE } from '@/constants/reworkOrder'
 import { useTabs } from '@/composables/useTabs'
 import { useListExport } from '@/composables/useListExport'
@@ -493,6 +532,32 @@ const filters = reactive({
   orderCategory: undefined,
   workCenter: undefined,
 })
+
+/** 搜索条件元数据：defaultVisible / clearTo 供自定义显隐合并与隐藏清空 */
+const filterFieldDefs = [
+  { key: 'code', label: '工单编号', defaultVisible: true, clearTo: '' },
+  { key: 'name', label: '工单名称', defaultVisible: true, clearTo: '' },
+  { key: 'salesOrderNo', label: '来源单号', defaultVisible: true, clearTo: '' },
+  { key: 'productName', label: '产品名称', defaultVisible: true, clearTo: '' },
+  { key: 'materialCode', label: '编号', defaultVisible: true, clearTo: '' },
+  { key: 'specModel', label: '规格型号', defaultVisible: true, clearTo: '' },
+  { key: 'drawingNo', label: '图号', defaultVisible: true, clearTo: '' },
+  { key: 'status', label: '状态', defaultVisible: true, clearTo: undefined },
+  { key: 'scheduleIncomplete', label: '排产', defaultVisible: true, clearTo: undefined },
+  { key: 'orderCategory', label: '工单类别', defaultVisible: true, clearTo: undefined },
+  { key: 'workCenter', label: '工作中心', defaultVisible: true, clearTo: undefined },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('work-order-list-filter-v1', filterFieldDefs, { filters })
+
 const appliedFilters = ref({ ...filters })
 const selectedId = ref(workOrderState.orders[0]?.id || null)
 const selectedIds = ref([])

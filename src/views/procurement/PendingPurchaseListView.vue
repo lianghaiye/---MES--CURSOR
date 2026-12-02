@@ -2,72 +2,77 @@
   <div class="pending-purchase-page list-page">
     <div class="filter-card">
       <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
-        <a-row :gutter="[12, 8]" style="width: 100%">
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="供应商">
-              <a-select
-                v-model:value="filters.supplierName"
-                allow-clear
-                show-search
-                placeholder="请选择"
-                size="small"
-                :options="supplierOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="申请单号">
-              <a-input
-                v-model:value="filters.reqNo"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="物料编码">
-              <a-input
-                v-model:value="filters.materialCode"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="物料名称">
-              <a-input
-                v-model:value="filters.materialName"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="销售单号">
-              <a-input
-                v-model:value="filters.salesOrderNo"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item class="filter-actions-item" label=" ">
-              <a-space :size="8">
-                <a-button type="primary" size="small" @click="handleSearch">
-                  <SearchOutlined />
-                  搜索
-                </a-button>
-                <a-button size="small" @click="handleReset">清空</a-button>
-              </a-space>
-            </a-form-item>
-          </a-col>
-        </a-row>
+        <ListFilterBar
+          :field-count="visibleFilterCount"
+          show-filter-setting
+          search-text="搜索"
+          reset-text="清空"
+          @search="handleSearch"
+          @reset="handleReset"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="visibleFilterKeys">
+            <template #supplierName>
+              <a-form-item label="供应商">
+                <a-select
+                  v-model:value="filters.supplierName"
+                  allow-clear
+                  show-search
+                  placeholder="请选择"
+                  size="small"
+                  :options="supplierOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #reqNo>
+              <a-form-item label="申请单号">
+                <a-input
+                  v-model:value="filters.reqNo"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #materialCode>
+              <a-form-item label="物料编码">
+                <a-input
+                  v-model:value="filters.materialCode"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #materialName>
+              <a-form-item label="物料名称">
+                <a-input
+                  v-model:value="filters.materialName"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #salesOrderNo>
+              <a-form-item label="销售单号">
+                <a-input
+                  v-model:value="filters.salesOrderNo"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+          </ListFilterFields>
+        </ListFilterBar>
       </a-form>
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <div class="toolbar-row">
@@ -145,7 +150,11 @@ export default { name: 'PendingPurchaseListView' }
 <script setup>
 import { computed, reactive, ref } from 'vue'
 import { message } from 'ant-design-vue'
-import { SearchOutlined, ReloadOutlined } from '@ant-design/icons-vue'
+import { ReloadOutlined } from '@ant-design/icons-vue'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 import { purchaseRequisitionState } from '@/store/purchaseRequisitionStore'
 import { listPendingPurchaseLines, uniqueReqIdsFromPendingLines } from '@/utils/pendingPurchaseList'
 import { formatQty } from '@/utils/numberFormat'
@@ -161,6 +170,26 @@ const filters = reactive({
   materialName: '',
   salesOrderNo: '',
 })
+
+/** 待转采购列表：搜索条件显隐与重置清空值 */
+const filterFieldDefs = [
+  { key: 'supplierName', label: '供应商', clearTo: undefined },
+  { key: 'reqNo', label: '申请单号', clearTo: '' },
+  { key: 'materialCode', label: '物料编码', clearTo: '' },
+  { key: 'materialName', label: '物料名称', clearTo: '' },
+  { key: 'salesOrderNo', label: '销售单号', clearTo: '' },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('pending-purchase-filter-v1', filterFieldDefs, { filters })
+
 const applied = ref({ ...filters })
 const pagination = reactive({
   current: 1,

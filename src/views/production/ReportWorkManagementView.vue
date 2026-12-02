@@ -10,39 +10,56 @@
     </a-row>
 
     <div class="filter-card">
-      <a-form :model="filters" layout="inline" class="filter-form">
-        <a-form-item label="工单号">
-          <a-input
-            v-model:value="filters.workOrderNo"
-            allow-clear
-            size="small"
-            placeholder="工单号"
-          />
-        </a-form-item>
-        <a-form-item label="产品名称">
-          <a-input
-            v-model:value="filters.productName"
-            allow-clear
-            size="small"
-            placeholder="产品名称"
-          />
-        </a-form-item>
-        <a-form-item label="执行人">
-          <a-input v-model:value="filters.executor" allow-clear size="small" placeholder="执行人" />
-        </a-form-item>
-        <a-form-item>
-          <a-space>
-            <a-button type="primary" size="small" @click="handleSearch">
-              <SearchOutlined />
-              搜索
-            </a-button>
-            <a-button size="small" @click="handleReset">清空</a-button>
-            <a-button type="text" size="small" @click="handleSearch">
-              <ReloadOutlined />
-            </a-button>
-          </a-space>
-        </a-form-item>
+      <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
+        <ListFilterBar
+          :field-count="visibleFilterCount"
+          show-filter-setting
+          search-text="搜索"
+          reset-text="清空"
+          @search="handleSearch"
+          @reset="handleReset"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="visibleFilterKeys">
+            <template #workOrderNo>
+              <a-form-item label="工单号">
+                <a-input
+                  v-model:value="filters.workOrderNo"
+                  allow-clear
+                  size="small"
+                  placeholder="工单号"
+                />
+              </a-form-item>
+            </template>
+            <template #productName>
+              <a-form-item label="产品名称">
+                <a-input
+                  v-model:value="filters.productName"
+                  allow-clear
+                  size="small"
+                  placeholder="产品名称"
+                />
+              </a-form-item>
+            </template>
+            <template #executor>
+              <a-form-item label="执行人">
+                <a-input
+                  v-model:value="filters.executor"
+                  allow-clear
+                  size="small"
+                  placeholder="执行人"
+                />
+              </a-form-item>
+            </template>
+          </ListFilterFields>
+        </ListFilterBar>
       </a-form>
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <div class="table-card">
@@ -112,7 +129,10 @@ export default { name: 'ReportWorkManagementView' }
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { message, Modal } from 'ant-design-vue'
-import { ReloadOutlined, SearchOutlined } from '@ant-design/icons-vue'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 import ProcessReportAdjustModal from './components/ProcessReportAdjustModal.vue'
 import LaborHourSubsidyModal from '@/views/labor-salary/components/LaborHourSubsidyModal.vue'
 import { resolveLaborConfig } from '@/utils/laborConfigResolver'
@@ -130,6 +150,23 @@ const filters = reactive({
   productName: '',
   executor: '',
 })
+
+const filterFieldDefs = [
+  { key: 'workOrderNo', label: '工单号', clearTo: '' },
+  { key: 'productName', label: '产品名称', clearTo: '' },
+  { key: 'executor', label: '执行人', clearTo: '' },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('report-work-mgmt-filter-v1', filterFieldDefs, { filters })
+
 const appliedFilters = ref({ workOrderNo: '', productName: '', executor: '' })
 const pagination = reactive({ current: 1, pageSize: 10 })
 const adjustOpen = ref(false)

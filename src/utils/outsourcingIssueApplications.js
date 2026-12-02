@@ -51,6 +51,8 @@ export function listOutsourcingIssueApplications() {
       rows.push({
         id: io.id,
         issueOrderNo: io.issueOrderNo || '',
+        // 出库单号：优先独立字段，否则与发料单号同号（Mock 常见 CKWX）
+        outboundOrderNo: io.outboundOrderNo || io.issueOrderNo || '',
         outsourcingOrderId: io.outsourcingOrderId || order.id,
         outsourcingOrderNo: io.outsourcingOrderNo || order.orderNo || '',
         supplier: io.supplier || order.supplier || '',
@@ -62,6 +64,7 @@ export function listOutsourcingIssueApplications() {
         creator: io.creator || order.creator || '',
         createdAt: io.createdAt || '',
         confirmer: io.confirmer || '',
+        // 出库时间：确认出库时间
         confirmedAt: io.confirmedAt || '',
         remark: io.remark || '',
         lineItems,
@@ -104,7 +107,30 @@ export function getOutsourcingIssueApplicationById(id) {
   return listOutsourcingIssueApplications().find((r) => r.id === id) || null
 }
 
+/** 明细行文本是否包含关键字（忽略大小写；空关键字视为通过） */
+function lineTextIncludes(line, fields, keyword) {
+  const kw = String(keyword || '')
+    .trim()
+    .toLowerCase()
+  if (!kw) return true
+  return fields.some((key) =>
+    String(line?.[key] || '')
+      .toLowerCase()
+      .includes(kw),
+  )
+}
+
+/**
+ * 发料申请列表筛选。
+ * 产品名称/编号/规格/材质：至少一条明细同时满足已填条件。
+ */
 export function filterOutsourcingIssueApplications(list = [], filters = {}) {
+  const productName = String(filters.productName || '').trim()
+  const productCode = String(filters.productCode || '').trim()
+  const specModel = String(filters.specModel || '').trim()
+  const material = String(filters.material || '').trim()
+  const hasLineFilter = Boolean(productName || productCode || specModel || material)
+
   return (list || []).filter((row) => {
     if (filters.issueOrderNo) {
       const kw = String(filters.issueOrderNo).trim().toLowerCase()
@@ -115,6 +141,12 @@ export function filterOutsourcingIssueApplications(list = [], filters = {}) {
           .includes(kw)
       )
         return false
+    }
+    if (filters.outboundOrderNo) {
+      const kw = String(filters.outboundOrderNo).trim().toLowerCase()
+      const no = String(row.outboundOrderNo || row.issueOrderNo || '')
+        .toLowerCase()
+      if (kw && !no.includes(kw)) return false
     }
     if (filters.outsourcingOrderNo) {
       const kw = String(filters.outsourcingOrderNo).trim().toLowerCase()
@@ -139,6 +171,18 @@ export function filterOutsourcingIssueApplications(list = [], filters = {}) {
         return false
     }
     if (filters.shipWarehouse && row.shipWarehouse !== filters.shipWarehouse) return false
+    // 产品类条件：发料单下至少一条明细同时满足已填条件
+    if (hasLineFilter) {
+      const lines = row.lineItems || []
+      const hit = lines.some(
+        (line) =>
+          lineTextIncludes(line, ['itemName', 'productName'], productName) &&
+          lineTextIncludes(line, ['itemCode', 'productCode'], productCode) &&
+          lineTextIncludes(line, ['specModel'], specModel) &&
+          lineTextIncludes(line, ['material'], material),
+      )
+      if (!hit) return false
+    }
     return true
   })
 }
@@ -147,6 +191,15 @@ export function listOutsourcingIssueSuppliers() {
   const set = new Set()
   listOutsourcingIssueApplications().forEach((r) => {
     if (r.supplier) set.add(r.supplier)
+  })
+  return [...set].map((v) => ({ label: v, value: v }))
+}
+
+/** 发料单出库仓库筛选项 */
+export function listOutsourcingIssueWarehouses() {
+  const set = new Set()
+  listOutsourcingIssueApplications().forEach((r) => {
+    if (r.shipWarehouse) set.add(r.shipWarehouse)
   })
   return [...set].map((v) => ({ label: v, value: v }))
 }

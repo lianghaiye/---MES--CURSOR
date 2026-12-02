@@ -1,49 +1,57 @@
 <template>
   <div class="eq-page">
     <div class="filter-card">
-      <a-form layout="inline" class="filter-form horizontal-form">
-        <a-row :gutter="[12, 8]" style="width: 100%">
-          <a-col :xs="24" :sm="12" :md="8">
-            <a-form-item label="关键字">
-              <a-input
-                v-model:value="filters.keyword"
-                allow-clear
-                size="small"
-                placeholder="任务号/设备"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="8">
-            <a-form-item label="状态">
-              <a-select
-                v-model:value="filters.status"
-                allow-clear
-                size="small"
-                placeholder="全部"
-                :options="statusOpts"
-                style="width: 100%"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="8">
-            <a-form-item label="计划日期">
-              <a-date-picker
-                v-model:value="filters.planDate"
-                value-format="YYYY-MM-DD"
-                size="small"
-                style="width: 100%"
-                allow-clear
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :span="24">
-            <a-space>
-              <a-button type="primary" size="small" @click="handleSearch">查询</a-button>
-              <a-button size="small" @click="handleReset">清空</a-button>
-            </a-space>
-          </a-col>
-        </a-row>
+      <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
+        <ListFilterBar
+          :field-count="visibleFilterCount"
+          show-filter-setting
+          @search="handleSearch"
+          @reset="handleReset"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="visibleFilterKeys">
+            <template #keyword>
+              <a-form-item label="关键字">
+                <a-input
+                  v-model:value="filters.keyword"
+                  allow-clear
+                  size="small"
+                  placeholder="任务号/设备"
+                />
+              </a-form-item>
+            </template>
+            <template #status>
+              <a-form-item label="状态">
+                <a-select
+                  v-model:value="filters.status"
+                  allow-clear
+                  size="small"
+                  placeholder="全部"
+                  :options="statusOpts"
+                  style="width: 100%"
+                />
+              </a-form-item>
+            </template>
+            <template #planDate>
+              <a-form-item label="计划日期">
+                <a-date-picker
+                  v-model:value="filters.planDate"
+                  value-format="YYYY-MM-DD"
+                  size="small"
+                  style="width: 100%"
+                  allow-clear
+                />
+              </a-form-item>
+            </template>
+          </ListFilterFields>
+        </ListFilterBar>
       </a-form>
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <div class="toolbar-row">
@@ -112,6 +120,10 @@
 import { computed, reactive, ref } from 'vue'
 import { message } from 'ant-design-vue'
 import { PlusOutlined } from '@ant-design/icons-vue'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 import { INSPECTION_TASK_STATUS } from '@/mock/equipmentSeed'
 import {
   equipmentState,
@@ -121,6 +133,24 @@ import {
 import InspectionTaskExecuteModal from './components/InspectionTaskExecuteModal.vue'
 
 const filters = reactive({ keyword: '', status: undefined, planDate: undefined })
+
+/** 点检任务列表搜索条件元数据 */
+const filterFieldDefs = [
+  { key: 'keyword', label: '关键字', defaultVisible: true, clearTo: '' },
+  { key: 'status', label: '状态', defaultVisible: true, clearTo: undefined },
+  { key: 'planDate', label: '计划日期', defaultVisible: true, clearTo: undefined },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('equipment-inspection-task-list-filter-v1', filterFieldDefs, { filters })
+
 const applied = ref({ ...filters })
 const tick = ref(0)
 const execOpen = ref(false)

@@ -1,38 +1,46 @@
 <template>
   <div class="eq-page">
     <div class="filter-card">
-      <a-form layout="inline" class="filter-form horizontal-form">
-        <a-row :gutter="[12, 8]" style="width: 100%">
-          <a-col :xs="24" :sm="12" :md="8">
-            <a-form-item label="关键字">
-              <a-input
-                v-model:value="filters.keyword"
-                allow-clear
-                size="small"
-                placeholder="编码/名称"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="8">
-            <a-form-item label="保养类型">
-              <a-select
-                v-model:value="filters.maintainType"
-                allow-clear
-                size="small"
-                placeholder="全部"
-                :options="MAINTAIN_TYPE_OPTIONS"
-                style="width: 100%"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :span="24">
-            <a-space>
-              <a-button type="primary" size="small" @click="handleSearch">查询</a-button>
-              <a-button size="small" @click="handleReset">清空</a-button>
-            </a-space>
-          </a-col>
-        </a-row>
+      <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
+        <ListFilterBar
+          :field-count="visibleFilterCount"
+          show-filter-setting
+          @search="handleSearch"
+          @reset="handleReset"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="visibleFilterKeys">
+            <template #keyword>
+              <a-form-item label="关键字">
+                <a-input
+                  v-model:value="filters.keyword"
+                  allow-clear
+                  size="small"
+                  placeholder="编码/名称"
+                />
+              </a-form-item>
+            </template>
+            <template #maintainType>
+              <a-form-item label="保养类型">
+                <a-select
+                  v-model:value="filters.maintainType"
+                  allow-clear
+                  size="small"
+                  placeholder="全部"
+                  :options="MAINTAIN_TYPE_OPTIONS"
+                  style="width: 100%"
+                />
+              </a-form-item>
+            </template>
+          </ListFilterFields>
+        </ListFilterBar>
       </a-form>
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <div class="toolbar-row">
@@ -81,12 +89,33 @@
 import { computed, reactive, ref } from 'vue'
 import { Modal, message } from 'ant-design-vue'
 import { PlusOutlined } from '@ant-design/icons-vue'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 import { MAINTAIN_TYPE_OPTIONS } from '@/mock/equipmentSeed'
 import { deleteMaintainItem, equipmentState, listMaintainItems } from '@/store/equipmentStore'
 import MaintainItemFormModal from './components/MaintainItemFormModal.vue'
 import EquipmentImportModal from './components/EquipmentImportModal.vue'
 
 const filters = reactive({ keyword: '', maintainType: undefined })
+
+/** 保养项列表搜索条件元数据 */
+const filterFieldDefs = [
+  { key: 'keyword', label: '关键字', defaultVisible: true, clearTo: '' },
+  { key: 'maintainType', label: '保养类型', defaultVisible: true, clearTo: undefined },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('equipment-maintain-item-list-filter-v1', filterFieldDefs, { filters })
+
 const applied = ref({ ...filters })
 const tick = ref(0)
 const modalOpen = ref(false)

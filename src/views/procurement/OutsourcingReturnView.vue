@@ -2,84 +2,111 @@
   <div class="outsourcing-return-page">
     <div class="filter-card">
       <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
-        <a-row :gutter="[12, 8]" style="width: 100%">
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="状态">
-              <a-select
-                v-model:value="filters.status"
-                allow-clear
-                size="small"
-                placeholder="请选择"
-                :options="statusOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="异常处理单号">
-              <a-input
-                v-model:value="filters.returnNo"
-                allow-clear
-                size="small"
-                placeholder="请输入"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="外协单号">
-              <a-input
-                v-model:value="filters.outsourcingOrderNo"
-                allow-clear
-                size="small"
-                placeholder="请输入"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="供应商">
-              <a-select
-                v-model:value="filters.supplier"
-                allow-clear
-                size="small"
-                placeholder="请选择"
-                show-search
-                :options="supplierOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="8">
-            <a-form-item label="创建日期">
-              <a-range-picker
-                v-model:value="filters.createdAtRange"
-                size="small"
-                style="width: 100%"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="操作人">
-              <a-select
-                v-model:value="filters.operator"
-                allow-clear
-                size="small"
-                placeholder="请选择"
-                show-search
-                :options="operatorOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="8">
-            <a-form-item class="filter-actions-item">
-              <a-space>
-                <a-button type="primary" size="small" @click="handleSearch">
-                  <SearchOutlined />
-                  搜索
-                </a-button>
-                <a-button size="small" @click="handleReset">清空</a-button>
-              </a-space>
-            </a-form-item>
-          </a-col>
-        </a-row>
+        <ListFilterBar
+          :field-count="visibleFilterCount"
+          show-filter-setting
+          search-text="搜索"
+          reset-text="清空"
+          @search="handleSearch"
+          @reset="handleReset"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="visibleFilterKeys">
+            <template #status>
+              <a-form-item label="状态">
+                <a-select
+                  v-model:value="filters.status"
+                  allow-clear
+                  size="small"
+                  placeholder="请选择"
+                  :options="statusOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #returnNo>
+              <a-form-item label="异常处理单号">
+                <a-input
+                  v-model:value="filters.returnNo"
+                  allow-clear
+                  size="small"
+                  placeholder="请输入"
+                />
+              </a-form-item>
+            </template>
+            <template #outsourcingOrderNo>
+              <a-form-item label="外协单号">
+                <a-input
+                  v-model:value="filters.outsourcingOrderNo"
+                  allow-clear
+                  size="small"
+                  placeholder="请输入"
+                />
+              </a-form-item>
+            </template>
+            <template #supplier>
+              <a-form-item label="供应商">
+                <a-select
+                  v-model:value="filters.supplier"
+                  allow-clear
+                  size="small"
+                  placeholder="请选择"
+                  show-search
+                  :options="supplierOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #shipWarehouse>
+              <a-form-item label="出货仓库">
+                <a-select
+                  v-model:value="filters.shipWarehouse"
+                  allow-clear
+                  size="small"
+                  placeholder="请选择"
+                  :options="warehouseOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #outboundStatus>
+              <a-form-item label="出库状态">
+                <a-select
+                  v-model:value="filters.outboundStatus"
+                  allow-clear
+                  size="small"
+                  placeholder="请选择"
+                  :options="outboundStatusOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #createdAtRange>
+              <a-form-item label="创建日期">
+                <a-range-picker
+                  v-model:value="filters.createdAtRange"
+                  size="small"
+                  style="width: 100%"
+                />
+              </a-form-item>
+            </template>
+            <template #operator>
+              <a-form-item label="操作人">
+                <a-select
+                  v-model:value="filters.operator"
+                  allow-clear
+                  size="small"
+                  placeholder="请选择"
+                  show-search
+                  :options="operatorOpts"
+                />
+              </a-form-item>
+            </template>
+          </ListFilterFields>
+        </ListFilterBar>
       </a-form>
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <div class="toolbar-row">
@@ -90,17 +117,9 @@
         </a-button>
         <a-button size="small" @click="handleGenerateOutbound">生成出库单</a-button>
         <a-button size="small" type="primary" @click="handleComplete">完成</a-button>
-        <a-dropdown>
-          <a-button size="small">
-            打印
-            <DownOutlined />
-          </a-button>
-          <template #overlay>
-            <a-menu @click="onPrintMenuClick">
-              <a-menu-item key="打印异常处理明细">打印异常处理明细</a-menu-item>
-            </a-menu>
-          </template>
-        </a-dropdown>
+        <!-- 直接打开打印弹窗，不再下拉展开 -->
+        <a-button size="small" @click="openBatchPrint">打印</a-button>
+        <a-button size="small" @click="openExportModal">导出</a-button>
       </a-space>
       <a-space :size="4" class="toolbar-icons">
         <a-tooltip title="刷新">
@@ -115,18 +134,19 @@
     <a-alert type="info" show-icon class="summary-bar" :banner="false">
       <template #message>
         <span>
-          当前表格已选择 <strong>{{ selectedRowKeys.length }}</strong> 项
-          <a-button type="link" size="small" @click="selectedRowKeys = []">清空</a-button>
-          共计 {{ filteredList.length }} 条数据。
+          当前表格已选择 <strong>{{ selectedDetailKeys.length }}</strong> 项
+          <a-button type="link" size="small" @click="clearSelection">清空</a-button>
+          共计 {{ detailRows.length }} 条明细。
         </span>
       </template>
     </a-alert>
 
     <div class="table-card">
+      <!-- 固定明细视图：一行一物料，单据级字段合并（对齐采购退货） -->
       <a-table
-        :columns="displayColumns"
-        :data-source="pagedList"
-        row-key="id"
+        :columns="mergedDetailColumns"
+        :data-source="pagedDetailRows"
+        row-key="rowKey"
         size="small"
         bordered
         :pagination="false"
@@ -138,8 +158,13 @@
           <template v-else-if="column.key === 'status'">
             <a-tag :color="statusColor(record.status)">{{ record.status || '—' }}</a-tag>
           </template>
+          <template v-else-if="column.key === 'outboundStatus'">
+            <a-tag :color="outboundStatusColor(record.outboundStatus)">
+              {{ record.outboundStatus || '—' }}
+            </a-tag>
+          </template>
           <template v-else-if="column.key === 'returnNo'">
-            <a class="link-code" @click.prevent="openDetail(record)">
+            <a class="link-code" @click.prevent="openDetail(record.returnRecord)">
               {{ record.returnNo }}
             </a>
           </template>
@@ -147,19 +172,20 @@
             <a
               v-if="record.outsourcingOrderId"
               class="link-code"
-              @click.prevent="openOutsourcingOrder(record)"
+              @click.prevent="openOutsourcingOrder(record.returnRecord)"
             >
               {{ record.outsourcingOrderNo || '—' }}
             </a>
             <span v-else>{{ record.outsourcingOrderNo || '—' }}</span>
           </template>
-          <template v-else-if="column.key === 'productInfo'">
-            <span :title="formatReturnProductInfo(record)">{{
-              formatReturnProductInfo(record)
-            }}</span>
+          <template v-else-if="column.key === 'lineReturnType'">
+            {{ record.lineReturnType || '—' }}
           </template>
-          <template v-else-if="column.key === 'qtySummary'">
-            {{ formatReturnQtySummary(record) }}
+          <template v-else-if="column.key === 'lineReturnQty'">
+            {{ formatQtyWithUnit(record.lineReturnQty, record.unit) }}
+          </template>
+          <template v-else-if="column.key === 'shipWarehouse'">
+            {{ record.shipWarehouse || '—' }}
           </template>
           <template v-else-if="column.key === 'createdAt'">
             {{ formatDateTimeMinute(record.createdAt) }}
@@ -170,29 +196,29 @@
           <template v-else-if="column.key === 'action'">
             <a-space :size="0">
               <a-button
-                v-if="canEditOutsourcingReturn(record)"
+                v-if="canEditOutsourcingReturn(record.returnRecord)"
                 type="link"
                 size="small"
-                @click="handleEdit(record)"
+                @click="handleEdit(record.returnRecord)"
               >
                 编辑
               </a-button>
               <a-button
-                v-if="canVoidOutsourcingReturn(record)"
+                v-if="canVoidOutsourcingReturn(record.returnRecord)"
                 type="link"
                 size="small"
                 danger
-                @click="handleVoid(record)"
+                @click="handleVoid(record.returnRecord)"
               >
                 作废
               </a-button>
-              <span
-                v-if="!canEditOutsourcingReturn(record) && !canVoidOutsourcingReturn(record)"
-                class="action-disabled"
-              >
-                -
-              </span>
+              <a-button type="link" size="small" @click="openRowPrint(record.returnRecord)">
+                打印
+              </a-button>
             </a-space>
+          </template>
+          <template v-else-if="column.dataIndex">
+            {{ record[column.dataIndex] || '—' }}
           </template>
         </template>
       </a-table>
@@ -201,7 +227,7 @@
         <a-pagination
           v-model:current="pagination.current"
           v-model:page-size="pagination.pageSize"
-          :total="filteredList.length"
+          :total="detailRows.length"
           size="small"
           show-size-changer
           :page-size-options="['10', '20', '50', '100']"
@@ -223,6 +249,15 @@
       @confirmed="onOutboundConfirmed"
     />
 
+    <ExportExcelModal
+      v-model:open="exportModalOpen"
+      v-model:settings="exportFieldSettings"
+      :default-settings="defaultExportFieldSettings"
+      :filtered-count="detailRows.length"
+      :selected-count="selectedDetailKeys.length"
+      @export="doExport"
+    />
+
     <TableColumnSettingDrawer
       v-model:open="columnDrawerOpen"
       v-model:settings="columnSettings"
@@ -239,11 +274,11 @@ export default { name: 'OutsourcingReturnView' }
 import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Modal, message } from 'ant-design-vue'
-import { SearchOutlined, ReloadOutlined, DownOutlined, PlusOutlined } from '@ant-design/icons-vue'
+import { ReloadOutlined, PlusOutlined } from '@ant-design/icons-vue'
 import {
   filterOutsourcingReturns,
-  formatReturnQtySummary,
   outsourcingReturnStatusOptions,
+  outsourcingReturnOutboundStatusOptions,
 } from '@/mock/outsourcingReturns'
 import {
   outsourcingReturnState,
@@ -254,9 +289,16 @@ import {
   completeOutsourcingReturn,
   listOutsourcingReturnOperators,
 } from '@/store/outsourcingReturnStore'
-import { supplierOptions } from '@/mock/purchaseOrderOptions'
+import { supplierOptions, warehouseOptions } from '@/mock/purchaseOrderOptions'
 import TableColumnSettingDrawer from '@/components/TableColumnSettingDrawer.vue'
 import TableColumnSettingButton from '@/components/TableColumnSettingButton.vue'
+import ExportExcelModal from '@/components/ExportExcelModal.vue'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
+import { useListExport } from '@/composables/useListExport'
+import { outsourcingReturnExportFields } from '@/utils/exportFields/outsourcingReturnExport'
 import OutsourcingReturnPrintModal from './components/OutsourcingReturnPrintModal.vue'
 import ReturnGenerateOutboundModal from './components/ReturnGenerateOutboundModal.vue'
 import { useTableColumnSettings } from '@/composables/useTableColumnSettings'
@@ -264,7 +306,7 @@ import { useTabs } from '@/composables/useTabs'
 import { openCreateTab } from '@/utils/openCreateTab'
 import { findCreatePageByListPath } from '@/config/createPages'
 import { formatDateTimeMinute } from '@/utils/dateTimeDisplay'
-import { formatReturnProductInfo } from '@/utils/returnProductInfo'
+import { formatQtyWithUnit } from '@/utils/numberFormat'
 
 const router = useRouter()
 const { openTab } = useTabs()
@@ -274,11 +316,37 @@ const filters = reactive({
   returnNo: '',
   outsourcingOrderNo: '',
   supplier: undefined,
-  createdAtRange: undefined,
+  shipWarehouse: undefined,
+  outboundStatus: undefined,
+  createdAtRange: null,
   operator: undefined,
 })
+
+/** 搜索条件元数据：显隐/排序与隐藏字段清空（clearTo） */
+const filterFieldDefs = [
+  { key: 'status', label: '状态', defaultVisible: true, clearTo: undefined },
+  { key: 'returnNo', label: '异常处理单号', defaultVisible: true, clearTo: '' },
+  { key: 'outsourcingOrderNo', label: '外协单号', defaultVisible: true, clearTo: '' },
+  { key: 'supplier', label: '供应商', defaultVisible: true, clearTo: undefined },
+  { key: 'shipWarehouse', label: '出货仓库', defaultVisible: true, clearTo: undefined },
+  { key: 'outboundStatus', label: '出库状态', defaultVisible: true, clearTo: undefined },
+  { key: 'createdAtRange', label: '创建日期', defaultVisible: true, clearTo: null },
+  { key: 'operator', label: '操作人', defaultVisible: true, clearTo: undefined },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('outsourcing-return-filter-v2', filterFieldDefs, { filters })
+
 const appliedFilters = ref({ ...filters })
-const selectedRowKeys = ref([])
+/** 明细行勾选 key；批量操作再反推去重异常处理单 id */
+const selectedDetailKeys = ref([])
 const printModalOpen = ref(false)
 const printReturns = ref([])
 const outboundModalOpen = ref(false)
@@ -286,43 +354,179 @@ const outboundReturn = ref(null)
 const pagination = reactive({ current: 1, pageSize: 10 })
 
 const statusOpts = outsourcingReturnStatusOptions.map((v) => ({ label: v, value: v }))
+const outboundStatusOpts = outsourcingReturnOutboundStatusOptions.map((v) => ({
+  label: v,
+  value: v,
+}))
 const supplierOpts = supplierOptions
+const warehouseOpts = warehouseOptions
 const operatorOpts = computed(() => listOutsourcingReturnOperators())
 
+/** 明细列表列：单据级合并 + 行级产品/数量/仓库/异常类型 */
 const baseColumns = [
   { title: '序号', key: 'index', width: 56, align: 'center', fixed: 'left' },
-  { title: '状态', key: 'status', width: 90 },
+  { title: '状态', key: 'status', width: 90, fixed: 'left' },
+  { title: '出库状态', key: 'outboundStatus', width: 100 },
   { title: '异常处理单号', key: 'returnNo', dataIndex: 'returnNo', width: 150 },
-  { title: '外协单号', key: 'outsourcingOrderNo', dataIndex: 'outsourcingOrderNo', width: 140 },
-  { title: '供应商', dataIndex: 'supplier', width: 160, ellipsis: true },
-  { title: '产品信息', key: 'productInfo', width: 180, ellipsis: true },
-  { title: '处理数量', key: 'qtySummary', width: 120 },
-  { title: '创建人', dataIndex: 'creator', width: 90 },
+  {
+    title: '外协单号',
+    key: 'outsourcingOrderNo',
+    dataIndex: 'outsourcingOrderNo',
+    width: 140,
+  },
+  { title: '供应商', key: 'supplier', dataIndex: 'supplier', width: 160, ellipsis: true },
+  { title: '异常类型', key: 'lineReturnType', width: 100 },
+  { title: '产品名称', key: 'productName', dataIndex: 'productName', width: 140, ellipsis: true },
+  { title: '产品编号', key: 'productCode', dataIndex: 'productCode', width: 130, ellipsis: true },
+  { title: '规格型号', key: 'specModel', dataIndex: 'specModel', width: 120, ellipsis: true },
+  { title: '材质', key: 'material', dataIndex: 'material', width: 90, ellipsis: true },
+  { title: '处理数量', key: 'lineReturnQty', width: 120, align: 'right' },
+  { title: '出货仓库', key: 'shipWarehouse', dataIndex: 'shipWarehouse', width: 110 },
+  { title: '创建人', key: 'creator', dataIndex: 'creator', width: 90 },
   { title: '创建时间', key: 'createdAt', dataIndex: 'createdAt', width: 150 },
-  { title: '更新人', dataIndex: 'updater', width: 90 },
+  { title: '更新人', key: 'updater', dataIndex: 'updater', width: 90 },
   { title: '更新时间', key: 'updatedAt', dataIndex: 'updatedAt', width: 150 },
-  { title: '操作', key: 'action', width: 120, fixed: 'right' },
+  { title: '操作', key: 'action', width: 160, fixed: 'right' },
 ]
 
 const { columnSettings, columnDrawerOpen, displayColumns, tableScrollX, defaultColumnSettings } =
-  useTableColumnSettings('outsourcing-return-list-v4', baseColumns)
+  useTableColumnSettings('outsourcing-return-detail-v1', baseColumns)
 
 const filteredList = computed(() =>
   filterOutsourcingReturns(outsourcingReturnState.returns, appliedFilters.value),
 )
 
-const pagedList = computed(() => {
-  const start = (pagination.current - 1) * pagination.pageSize
-  return filteredList.value.slice(start, start + pagination.pageSize)
+/** 按 lineItems 拆行；无明细仍占一行 */
+const detailRows = computed(() => {
+  const rows = []
+  filteredList.value.forEach((r) => {
+    const lines = Array.isArray(r.lineItems) ? r.lineItems : []
+    const base = {
+      returnRecord: r,
+      returnId: r.id,
+      status: r.status,
+      outboundStatus: r.outboundStatus,
+      returnNo: r.returnNo,
+      outsourcingOrderNo: r.outsourcingOrderNo || r.purchaseOrderNo || '—',
+      outsourcingOrderId: r.outsourcingOrderId || r.purchaseOrderId || '',
+      supplier: r.supplier || '—',
+      creator: r.creator || '—',
+      createdAt: r.createdAt || '',
+      updater: r.updater || '—',
+      updatedAt: r.updatedAt || '',
+    }
+    if (!lines.length) {
+      rows.push({
+        ...base,
+        rowKey: `${r.id}-0`,
+        lineReturnType: '—',
+        productName: '—',
+        productCode: '—',
+        specModel: '—',
+        material: '—',
+        lineReturnQty: null,
+        unit: '—',
+        shipWarehouse: r.shipWarehouse || '—',
+      })
+      return
+    }
+    lines.forEach((line, idx) => {
+      rows.push({
+        ...base,
+        rowKey: `${r.id}-${line.id || idx}`,
+        lineReturnType: line.returnType || '—',
+        productName: line.productName || line.itemName || '—',
+        productCode: line.productCode || line.itemCode || '—',
+        specModel: line.specModel || '—',
+        material: line.material || '—',
+        lineReturnQty: line.returnQty,
+        unit: line.unit || line.purchaseUnit || '—',
+        shipWarehouse: line.shipWarehouse || r.shipWarehouse || '—',
+      })
+    })
+  })
+  return rows
 })
+
+const pagedDetailRows = computed(() => {
+  const start = (pagination.current - 1) * pagination.pageSize
+  return detailRows.value.slice(start, start + pagination.pageSize)
+})
+
+/** 勾选明细反推去重异常处理单 id */
+const selectedReturnIds = computed(() => {
+  const keySet = new Set(selectedDetailKeys.value)
+  return [
+    ...new Set(
+      detailRows.value.filter((row) => keySet.has(row.rowKey)).map((row) => row.returnId),
+    ),
+  ]
+})
+
+const { exportModalOpen, exportFieldSettings, defaultExportFieldSettings, doExport, openExportModal } =
+  useListExport({
+    storageKey: 'outsourcing-return-list',
+    fieldDefinitions: outsourcingReturnExportFields,
+    getFilteredRows: () => detailRows.value,
+    getSelectedRows: () => {
+      const keySet = new Set(selectedDetailKeys.value)
+      return detailRows.value.filter((row) => keySet.has(row.rowKey))
+    },
+    fileNamePrefix: '外协异常处理',
+  })
 
 const rowSelection = computed(() => ({
   fixed: true,
-  selectedRowKeys: selectedRowKeys.value,
+  selectedRowKeys: selectedDetailKeys.value,
   onChange: (keys) => {
-    selectedRowKeys.value = keys
+    selectedDetailKeys.value = keys
   },
 }))
+
+/** 同异常处理单连续行合并单据级字段与操作列 */
+const DETAIL_MERGE_KEYS = new Set([
+  'status',
+  'outboundStatus',
+  'returnNo',
+  'outsourcingOrderNo',
+  'supplier',
+  'creator',
+  'createdAt',
+  'updater',
+  'updatedAt',
+  'action',
+])
+
+const detailRowSpans = computed(() => {
+  const list = pagedDetailRows.value
+  const spans = new Array(list.length).fill(1)
+  let i = 0
+  while (i < list.length) {
+    let j = i + 1
+    while (j < list.length && list[j].returnId === list[i].returnId) j += 1
+    spans[i] = j - i
+    for (let k = i + 1; k < j; k += 1) spans[k] = 0
+    i = j
+  }
+  return spans
+})
+
+const mergedDetailColumns = computed(() =>
+  displayColumns.value.map((col) => {
+    if (!DETAIL_MERGE_KEYS.has(col.key)) return col
+    return {
+      ...col,
+      customCell: (_record, index) => ({
+        rowSpan: detailRowSpans.value[index] ?? 1,
+        style: { verticalAlign: 'middle' },
+      }),
+    }
+  }),
+)
+
+function clearSelection() {
+  selectedDetailKeys.value = []
+}
 
 function rowIndex(index) {
   return (pagination.current - 1) * pagination.pageSize + index + 1
@@ -338,9 +542,21 @@ function statusColor(status) {
   return map[status] || 'default'
 }
 
+function outboundStatusColor(status) {
+  const map = {
+    待出库: 'default',
+    出库中: 'processing',
+    部分出库: 'warning',
+    已出库: 'success',
+    无需出库: 'cyan',
+  }
+  return map[status] || 'default'
+}
+
 function handleSearch() {
   appliedFilters.value = { ...filters }
   pagination.current = 1
+  clearSelection()
 }
 
 function handleReset() {
@@ -348,10 +564,13 @@ function handleReset() {
   filters.returnNo = ''
   filters.outsourcingOrderNo = ''
   filters.supplier = undefined
-  filters.createdAtRange = undefined
+  filters.shipWarehouse = undefined
+  filters.outboundStatus = undefined
+  filters.createdAtRange = null
   filters.operator = undefined
   appliedFilters.value = { ...filters }
   pagination.current = 1
+  clearSelection()
 }
 
 function openCreate() {
@@ -404,11 +623,11 @@ function handleVoid(record) {
 }
 
 function handleComplete() {
-  if (!selectedRowKeys.value.length) {
+  if (!selectedReturnIds.value.length) {
     message.warning('请先选择异常处理单')
     return
   }
-  const targets = selectedRowKeys.value
+  const targets = selectedReturnIds.value
     .map((id) => outsourcingReturnState.returns.find((r) => r.id === id))
     .filter(Boolean)
   const completable = targets.filter(canCompleteOutsourcingReturn)
@@ -426,17 +645,17 @@ function handleComplete() {
         if (result.ok) okCount += 1
       })
       message.success(`已完成 ${okCount} 条异常处理单`)
-      selectedRowKeys.value = []
+      clearSelection()
     },
   })
 }
 
 function handleGenerateOutbound() {
-  if (selectedRowKeys.value.length !== 1) {
+  if (selectedReturnIds.value.length !== 1) {
     message.warning('请勾选一条「新建」状态的异常处理单后再生成出库单')
     return
   }
-  const record = outsourcingReturnState.returns.find((r) => r.id === selectedRowKeys.value[0])
+  const record = outsourcingReturnState.returns.find((r) => r.id === selectedReturnIds.value[0])
   if (!record || record.status !== '新建') {
     message.warning('仅「新建」状态的异常处理单可生成出库单')
     return
@@ -446,27 +665,32 @@ function handleGenerateOutbound() {
 }
 
 function onOutboundConfirmed() {
-  selectedRowKeys.value = []
+  clearSelection()
 }
 
-function onPrintMenuClick({ key }) {
-  if (key === '打印异常处理明细') {
-    openBatchPrint()
-  }
-}
-
+/** 工具栏批量打印：按勾选明细反推单据 */
 function openBatchPrint() {
-  if (!selectedRowKeys.value.length) {
+  if (!selectedReturnIds.value.length) {
     message.warning('请先勾选要打印的异常处理单')
     return
   }
-  printReturns.value = selectedRowKeys.value
+  printReturns.value = selectedReturnIds.value
     .map((id) => outsourcingReturnState.returns.find((r) => r.id === id))
     .filter(Boolean)
   if (!printReturns.value.length) {
     message.warning('未找到可打印的异常处理单')
     return
   }
+  printModalOpen.value = true
+}
+
+/** 操作列单行打印 */
+function openRowPrint(record) {
+  if (!record) {
+    message.warning('未找到可打印的异常处理单')
+    return
+  }
+  printReturns.value = [record]
   printModalOpen.value = true
 }
 </script>
@@ -554,10 +778,6 @@ function openBatchPrint() {
 .link-code {
   color: #1677ff;
   cursor: pointer;
-}
-
-.action-disabled {
-  color: rgba(0, 0, 0, 0.25);
 }
 
 .table-pagination {

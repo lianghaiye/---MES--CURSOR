@@ -8,14 +8,16 @@
   >
     <a-alert v-if="hint" type="info" :message="hint" show-icon class="setting-hint" />
     <a-table
+      class="setting-drag-table"
       :columns="displaySettingColumns"
       :data-source="localSettings"
+      :custom-row="customRow"
       row-key="key"
       size="small"
       bordered
       :pagination="false"
     >
-      <template #bodyCell="{ column, record, index }">
+      <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'hidden'">
           <a-checkbox
             :checked="isFieldShown(record)"
@@ -26,19 +28,9 @@
           <a-checkbox v-model:checked="record.frozen" />
         </template>
         <template v-else-if="column.key === 'sort'">
-          <a-space :size="4">
-            <a-button type="text" size="small" :disabled="index === 0" @click="moveUp(index)">
-              <UpOutlined />
-            </a-button>
-            <a-button
-              type="text"
-              size="small"
-              :disabled="index === localSettings.length - 1"
-              @click="moveDown(index)"
-            >
-              <DownOutlined />
-            </a-button>
-          </a-space>
+          <span class="drag-handle" title="拖拽排序">
+            <HolderOutlined />
+          </span>
         </template>
       </template>
     </a-table>
@@ -55,7 +47,8 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
-import { UpOutlined, DownOutlined } from '@ant-design/icons-vue'
+import { HolderOutlined } from '@ant-design/icons-vue'
+import { useTableRowDragSort } from '@/composables/useTableRowDragSort'
 
 const props = defineProps({
   open: Boolean,
@@ -72,12 +65,13 @@ const props = defineProps({
 const emit = defineEmits(['update:open', 'update:settings'])
 
 const localSettings = ref([])
+const { customRow } = useTableRowDragSort(localSettings)
 
 const settingColumns = [
+  { title: '拖拽', key: 'sort', width: 56, align: 'center' },
   { title: '列名', dataIndex: 'title', width: 140 },
   { title: '隐藏', key: 'hidden', width: 64, align: 'center' },
   { title: '冻结', key: 'frozen', width: 64, align: 'center' },
-  { title: '排序', key: 'sort', width: 80, align: 'center' },
 ]
 
 const displaySettingColumns = computed(() => {
@@ -114,24 +108,6 @@ watch(
   },
 )
 
-function moveUp(index) {
-  if (index <= 0) return
-  const arr = localSettings.value
-  ;[arr[index - 1], arr[index]] = [arr[index], arr[index - 1]]
-  arr.forEach((c, i) => {
-    c.order = i
-  })
-}
-
-function moveDown(index) {
-  if (index >= localSettings.value.length - 1) return
-  const arr = localSettings.value
-  ;[arr[index], arr[index + 1]] = [arr[index + 1], arr[index]]
-  arr.forEach((c, i) => {
-    c.order = i
-  })
-}
-
 function resetDefault() {
   localSettings.value = JSON.parse(JSON.stringify(props.defaultSettings))
 }
@@ -152,5 +128,30 @@ function apply() {
 <style scoped>
 .setting-hint {
   margin-bottom: 12px;
+}
+
+.drag-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(0, 0, 0, 0.45);
+  cursor: grab;
+  user-select: none;
+}
+
+.drag-handle:active {
+  cursor: grabbing;
+}
+
+.setting-drag-table :deep(.setting-row-dragging) {
+  opacity: 0.55;
+}
+
+.setting-drag-table :deep(.setting-row-drag-over) > td {
+  background: #e6f4ff !important;
+}
+
+.setting-drag-table :deep(tr[draggable='true']) {
+  cursor: grab;
 }
 </style>

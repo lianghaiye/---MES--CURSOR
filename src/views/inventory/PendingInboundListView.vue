@@ -2,123 +2,128 @@
   <div class="pending-inbound-page list-page">
     <div class="filter-card">
       <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
-        <a-row :gutter="[12, 8]" style="width: 100%">
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="入库单号">
-              <a-input
-                v-model:value="filters.docNo"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="入库类型">
-              <a-select
-                v-model:value="filters.inboundType"
-                allow-clear
-                placeholder="请选择"
-                size="small"
-                :options="inboundTypeOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="状态">
-              <a-select
-                v-model:value="filters.status"
-                allow-clear
-                placeholder="请选择"
-                size="small"
-                :options="statusOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="源单号">
-              <a-input
-                v-model:value="filters.sourceOrderNo"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="入库仓库">
-              <a-select
-                v-model:value="filters.warehouse"
-                allow-clear
-                placeholder="请选择"
-                size="small"
-                :options="warehouseOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="物品编码">
-              <a-input
-                v-model:value="filters.itemCode"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="物品名称">
-              <a-input
-                v-model:value="filters.itemName"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="规格型号">
-              <a-input
-                v-model:value="filters.specModel"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="材质">
-              <a-input
-                v-model:value="filters.material"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="创建时间">
-              <a-range-picker
-                v-model:value="filters.createdAtRange"
-                size="small"
-                style="width: 100%"
-                :placeholder="['开始日期', '结束日期']"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item class="filter-actions-item" label=" ">
-              <a-space :size="8">
-                <a-button type="primary" size="small" @click="handleSearch">
-                  <SearchOutlined />
-                  搜索
-                </a-button>
-                <a-button size="small" @click="handleReset">清空</a-button>
-              </a-space>
-            </a-form-item>
-          </a-col>
-        </a-row>
+        <ListFilterBar
+          :field-count="visibleFilterCount"
+          show-filter-setting
+          search-text="搜索"
+          reset-text="清空"
+          @search="handleSearch"
+          @reset="handleReset"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="visibleFilterKeys">
+            <template #docNo>
+              <a-form-item label="入库单号">
+                <a-input
+                  v-model:value="filters.docNo"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #inboundType>
+              <a-form-item label="入库类型">
+                <a-select
+                  v-model:value="filters.inboundType"
+                  allow-clear
+                  placeholder="请选择"
+                  size="small"
+                  :options="inboundTypeOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #status>
+              <a-form-item label="状态">
+                <a-select
+                  v-model:value="filters.status"
+                  allow-clear
+                  placeholder="请选择"
+                  size="small"
+                  :options="statusOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #sourceOrderNo>
+              <a-form-item label="源单号">
+                <a-input
+                  v-model:value="filters.sourceOrderNo"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #warehouse>
+              <a-form-item label="入库仓库">
+                <a-select
+                  v-model:value="filters.warehouse"
+                  allow-clear
+                  placeholder="请选择"
+                  size="small"
+                  :options="warehouseOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #itemCode>
+              <a-form-item label="物品编码">
+                <a-input
+                  v-model:value="filters.itemCode"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #itemName>
+              <a-form-item label="物品名称">
+                <a-input
+                  v-model:value="filters.itemName"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #specModel>
+              <a-form-item label="规格型号">
+                <a-input
+                  v-model:value="filters.specModel"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #material>
+              <a-form-item label="材质">
+                <a-input
+                  v-model:value="filters.material"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #createdAtRange>
+              <a-form-item label="创建时间">
+                <a-range-picker
+                  v-model:value="filters.createdAtRange"
+                  size="small"
+                  style="width: 100%"
+                  :placeholder="['开始日期', '结束日期']"
+                />
+              </a-form-item>
+            </template>
+          </ListFilterFields>
+        </ListFilterBar>
       </a-form>
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <!-- 卡片视图：搜索下方独立操作条 -->
@@ -499,7 +504,6 @@ import { useRoute, useRouter } from 'vue-router'
 import { Modal, message } from 'ant-design-vue'
 import {
   PlusOutlined,
-  SearchOutlined,
   ReloadOutlined,
   DeleteOutlined,
   CheckOutlined,
@@ -529,6 +533,10 @@ import { openCreateTab } from '@/utils/openCreateTab'
 import TableColumnSettingDrawer from '@/components/TableColumnSettingDrawer.vue'
 import TableColumnSettingButton from '@/components/TableColumnSettingButton.vue'
 import LayoutModeSwitch from '@/components/LayoutModeSwitch.vue'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 import { getDefaultLayoutMode } from '@/utils/layoutModePreference'
 import { useTableColumnSettings } from '@/composables/useTableColumnSettings'
 import { useTabs } from '@/composables/useTabs'
@@ -567,6 +575,30 @@ const filters = reactive({
   material: '',
   createdAtRange: null,
 })
+
+const filterFieldDefs = [
+  { key: 'docNo', label: '入库单号', clearTo: '' },
+  { key: 'inboundType', label: '入库类型', clearTo: undefined },
+  { key: 'status', label: '状态', clearTo: undefined },
+  { key: 'sourceOrderNo', label: '源单号', clearTo: '' },
+  { key: 'warehouse', label: '入库仓库', clearTo: undefined },
+  { key: 'itemCode', label: '物品编码', clearTo: '' },
+  { key: 'itemName', label: '物品名称', clearTo: '' },
+  { key: 'specModel', label: '规格型号', clearTo: '' },
+  { key: 'material', label: '材质', clearTo: '' },
+  { key: 'createdAtRange', label: '创建时间', clearTo: null },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('pending-inbound-filter-v1', filterFieldDefs, { filters })
+
 const appliedFilters = ref({ ...filters })
 const selectedOrderIds = ref([])
 const pagination = reactive({ current: 1, pageSize: 10 })

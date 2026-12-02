@@ -8,50 +8,68 @@
             <h2>标识申请</h2>
             <small>创建与管理标识申请单，支持提交注册、导出标识数据及下载二维码</small>
           </div>
-          <!-- 筛选栏 -->
-          <div class="filter-bar filter-bar-main">
-            <div class="filter-item">
-              <label>申请状态</label>
-              <select v-model="filterStatus" class="form-input filter-select">
-                <option value="">全部</option>
-                <option value="待提交">待提交</option>
-                <option value="处理中">处理中</option>
-                <option value="全部成功">全部成功</option>
-                <option value="部分成功">部分成功</option>
-                <option value="全部失败">全部失败</option>
-              </select>
-            </div>
-            <div class="filter-item">
-              <label>产品名称</label>
-              <input
-                v-model="filterProduct"
-                placeholder="请输入产品名称"
-                class="form-input filter-input"
-              />
-            </div>
-            <div class="filter-item">
-              <label>批次号</label>
-              <input
-                v-model="filterBatchNo"
-                placeholder="请输入批次号"
-                class="form-input filter-input"
-              />
-            </div>
-            <div class="filter-item filter-date-range">
-              <label>申请时间</label>
-              <div class="date-range">
-                <input type="date" v-model="filterDateStart" class="form-input filter-date" />
-                <span class="date-sep">~</span>
-                <input type="date" v-model="filterDateEnd" class="form-input filter-date" />
-              </div>
-            </div>
-            <div class="filter-item filter-actions">
-              <label>&nbsp;</label>
-              <div class="filter-btns">
-                <button class="btn btn-primary btn-sm" @click="searchApplications">查询</button>
-                <button class="btn btn-default btn-sm" @click="resetFilters">重置</button>
-              </div>
-            </div>
+          <div class="filter-card">
+            <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
+              <ListFilterBar
+                :field-count="visibleFilterCount"
+                show-filter-setting
+                search-text="查询"
+                reset-text="重置"
+                @search="handleSearch"
+                @reset="handleReset"
+                @open-filter-setting="openFilterSetting"
+              >
+                <ListFilterFields :keys="visibleFilterKeys">
+                  <template #status>
+                    <a-form-item label="申请状态">
+                      <a-select
+                        v-model:value="filters.status"
+                        allow-clear
+                        size="small"
+                        placeholder="全部"
+                        :options="statusOpts"
+                      />
+                    </a-form-item>
+                  </template>
+                  <template #product>
+                    <a-form-item label="产品名称">
+                      <a-input
+                        v-model:value="filters.product"
+                        allow-clear
+                        size="small"
+                        placeholder="请输入产品名称"
+                      />
+                    </a-form-item>
+                  </template>
+                  <template #batchNo>
+                    <a-form-item label="批次号">
+                      <a-input
+                        v-model:value="filters.batchNo"
+                        allow-clear
+                        size="small"
+                        placeholder="请输入批次号"
+                      />
+                    </a-form-item>
+                  </template>
+                  <template #dateRange>
+                    <a-form-item label="申请时间">
+                      <a-range-picker
+                        v-model:value="filters.dateRange"
+                        size="small"
+                        style="width: 100%"
+                        value-format="YYYY-MM-DD"
+                      />
+                    </a-form-item>
+                  </template>
+                </ListFilterFields>
+              </ListFilterBar>
+            </a-form>
+            <ListFilterSettingModal
+              v-model:open="filterSettingOpen"
+              :settings="filterSettings"
+              :default-settings="defaultFilterSettings"
+              @apply="applyFilterSettings"
+            />
           </div>
 
           <!-- 新增按钮 -->
@@ -531,23 +549,52 @@
 </template>
 
 <script>
+import { reactive } from 'vue'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 import {
   industrialLabelState,
   createManualLabelRequest,
   submitPendingLabelRequest,
 } from '@/store/industrialLabelStore'
 
+function emptyLabelRequestFilters() {
+  return {
+    status: undefined,
+    product: '',
+    batchNo: '',
+    dateRange: null,
+  }
+}
+
 export default {
+  components: { ListFilterBar, ListFilterFields, ListFilterSettingModal },
+  setup() {
+    const filters = reactive(emptyLabelRequestFilters())
+    const filterFieldDefs = [
+      { key: 'status', label: '申请状态', defaultVisible: true, clearTo: undefined },
+      { key: 'product', label: '产品名称', defaultVisible: true, clearTo: '' },
+      { key: 'batchNo', label: '批次号', defaultVisible: true, clearTo: '' },
+      { key: 'dateRange', label: '申请时间', defaultVisible: true, clearTo: null },
+    ]
+    const filterApi = useListFilterSettings('label-request-filter-v1', filterFieldDefs, {
+      filters,
+    })
+    const statusOpts = [
+      { label: '待提交', value: '待提交' },
+      { label: '处理中', value: '处理中' },
+      { label: '全部成功', value: '全部成功' },
+      { label: '部分成功', value: '部分成功' },
+      { label: '全部失败', value: '全部失败' },
+    ]
+    return { filters, statusOpts, ...filterApi }
+  },
   data() {
     return {
       currentView: 'list',
-
-      // --- 筛选 ---
-      filterStatus: '',
-      filterProduct: '',
-      filterBatchNo: '',
-      filterDateStart: '',
-      filterDateEnd: '',
+      appliedFilters: emptyLabelRequestFilters(),
 
       // --- 申请列表（读 industrialLabelStore） ---
       labelStore: industrialLabelState,
@@ -612,16 +659,17 @@ export default {
       return this.labelStore.requests || []
     },
     filteredApplications() {
+      const f = this.appliedFilters
       let list = this.applications
-      if (this.filterStatus) {
-        list = list.filter((a) => a.status === this.filterStatus)
+      if (f.status) {
+        list = list.filter((a) => a.status === f.status)
       }
-      if (this.filterProduct) {
-        const kw = this.filterProduct.toLowerCase()
+      if (f.product) {
+        const kw = f.product.toLowerCase()
         list = list.filter((a) => (a.productNames || '').toLowerCase().includes(kw))
       }
-      if (this.filterBatchNo) {
-        const kw = this.filterBatchNo.toLowerCase()
+      if (f.batchNo) {
+        const kw = f.batchNo.toLowerCase()
         list = list.filter(
           (a) =>
             String(a.batchNos || '')
@@ -632,11 +680,11 @@ export default {
               .includes(kw),
         )
       }
-      if (this.filterDateStart) {
-        list = list.filter((a) => a.createTime >= this.filterDateStart)
-      }
-      if (this.filterDateEnd) {
-        list = list.filter((a) => a.createTime <= this.filterDateEnd + ' 23:59:59')
+      if (f.dateRange?.length === 2) {
+        const [start, end] = f.dateRange
+        list = list.filter(
+          (a) => a.createTime >= start && a.createTime <= `${end} 23:59:59`,
+        )
       }
       return list
     },
@@ -675,13 +723,16 @@ export default {
     },
 
     // --- 筛选 ---
-    searchApplications() {},
-    resetFilters() {
-      this.filterStatus = ''
-      this.filterProduct = ''
-      this.filterBatchNo = ''
-      this.filterDateStart = ''
-      this.filterDateEnd = ''
+    handleSearch() {
+      this.appliedFilters = {
+        ...this.filters,
+        dateRange: this.filters.dateRange ? [...this.filters.dateRange] : undefined,
+      }
+    },
+    handleReset() {
+      const blank = emptyLabelRequestFilters()
+      Object.assign(this.filters, blank)
+      this.appliedFilters = { ...blank }
     },
 
     // --- 列表操作 ---

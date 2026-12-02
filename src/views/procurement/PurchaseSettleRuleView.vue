@@ -2,58 +2,68 @@
   <div class="settle-rule-page">
     <div class="filter-card">
       <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
-        <a-row :gutter="[12, 8]" style="width: 100%">
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="规则名称">
-              <a-input v-model:value="filters.name" allow-clear placeholder="请输入" size="small" />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="业务场景">
-              <a-select
-                v-model:value="filters.bizScene"
-                allow-clear
-                placeholder="请选择"
-                size="small"
-                :options="sceneOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="规则层级">
-              <a-select
-                v-model:value="filters.ruleScope"
-                allow-clear
-                placeholder="请选择"
-                size="small"
-                :options="scopeOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="状态">
-              <a-select
-                v-model:value="filters.enabled"
-                allow-clear
-                placeholder="请选择"
-                size="small"
-                :options="enabledOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="8">
-            <a-form-item class="filter-actions-item">
-              <a-space>
-                <a-button type="primary" size="small" @click="handleSearch">
-                  <SearchOutlined />
-                  搜索
-                </a-button>
-                <a-button size="small" @click="handleReset">清空</a-button>
-              </a-space>
-            </a-form-item>
-          </a-col>
-        </a-row>
+        <ListFilterBar
+          :field-count="visibleFilterCount"
+          show-filter-setting
+          search-text="搜索"
+          reset-text="清空"
+          @search="handleSearch"
+          @reset="handleReset"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="visibleFilterKeys">
+            <template #name>
+              <a-form-item label="规则名称">
+                <a-input
+                  v-model:value="filters.name"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #bizScene>
+              <a-form-item label="业务场景">
+                <a-select
+                  v-model:value="filters.bizScene"
+                  allow-clear
+                  placeholder="请选择"
+                  size="small"
+                  :options="sceneOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #ruleScope>
+              <a-form-item label="规则层级">
+                <a-select
+                  v-model:value="filters.ruleScope"
+                  allow-clear
+                  placeholder="请选择"
+                  size="small"
+                  :options="scopeOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #enabled>
+              <a-form-item label="状态">
+                <a-select
+                  v-model:value="filters.enabled"
+                  allow-clear
+                  placeholder="请选择"
+                  size="small"
+                  :options="enabledOpts"
+                />
+              </a-form-item>
+            </template>
+          </ListFilterFields>
+        </ListFilterBar>
       </a-form>
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <div class="toolbar-row">
@@ -195,7 +205,11 @@ export default { name: 'PurchaseSettleRuleView' }
 <script setup>
 import { computed, reactive, ref } from 'vue'
 import { message, Modal } from 'ant-design-vue'
-import { PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons-vue'
+import { PlusOutlined, ReloadOutlined } from '@ant-design/icons-vue'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 import {
   purchaseSettleRuleState,
   setPurchaseSettleRuleEnabled,
@@ -221,6 +235,25 @@ const filters = reactive({
   bizScene: undefined,
   ruleScope: undefined,
 })
+
+/** 采购对账规则列表：条件显隐与清空约定 */
+const filterFieldDefs = [
+  { key: 'name', label: '规则名称', clearTo: '' },
+  { key: 'bizScene', label: '业务场景', clearTo: undefined },
+  { key: 'ruleScope', label: '规则层级', clearTo: undefined },
+  { key: 'enabled', label: '状态', clearTo: undefined },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('purchase-settle-rule-filter-v1', filterFieldDefs, { filters })
+
 const applied = reactive({ ...filters })
 const pagination = reactive({ current: 1, pageSize: 10 })
 const formOpen = ref(false)

@@ -2,53 +2,77 @@
   <div class="location-page">
     <div class="filter-card">
       <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
-        <ListFilterBar :field-count="5" @search="handleSearch" @reset="handleReset">
-          <a-form-item label="所属仓库">
-            <a-select
-              v-model:value="filters.warehouseId"
-              allow-clear
-              size="small"
-              placeholder="全部仓库"
-              :options="warehouseOpts"
-            />
-          </a-form-item>
-          <a-form-item label="货位编码">
-            <a-input
-              v-model:value="filters.code"
-              allow-clear
-              size="small"
-              placeholder="请输入货位编码"
-            />
-          </a-form-item>
-          <a-form-item label="库区">
-            <a-select
-              v-model:value="filters.zone"
-              allow-clear
-              size="small"
-              placeholder="全部"
-              :options="zoneOpts"
-            />
-          </a-form-item>
-          <a-form-item label="货位类型">
-            <a-select
-              v-model:value="filters.locationType"
-              allow-clear
-              size="small"
-              placeholder="全部"
-              :options="typeOpts"
-            />
-          </a-form-item>
-          <a-form-item label="占用状态">
-            <a-select
-              v-model:value="filters.occupyStatus"
-              allow-clear
-              size="small"
-              placeholder="全部"
-              :options="occupyOpts"
-            />
-          </a-form-item>
+        <ListFilterBar
+          :field-count="visibleFilterCount"
+          show-filter-setting
+          @search="handleSearch"
+          @reset="handleReset"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="visibleFilterKeys">
+            <template #warehouseId>
+              <a-form-item label="所属仓库">
+                <a-select
+                  v-model:value="filters.warehouseId"
+                  allow-clear
+                  size="small"
+                  placeholder="全部仓库"
+                  :options="warehouseOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #code>
+              <a-form-item label="货位编码">
+                <a-input
+                  v-model:value="filters.code"
+                  allow-clear
+                  size="small"
+                  placeholder="请输入货位编码"
+                />
+              </a-form-item>
+            </template>
+            <template #zone>
+              <a-form-item label="库区">
+                <a-select
+                  v-model:value="filters.zone"
+                  allow-clear
+                  size="small"
+                  placeholder="全部"
+                  :options="zoneOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #locationType>
+              <a-form-item label="货位类型">
+                <a-select
+                  v-model:value="filters.locationType"
+                  allow-clear
+                  size="small"
+                  placeholder="全部"
+                  :options="typeOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #occupyStatus>
+              <a-form-item label="占用状态">
+                <a-select
+                  v-model:value="filters.occupyStatus"
+                  allow-clear
+                  size="small"
+                  placeholder="全部"
+                  :options="occupyOpts"
+                />
+              </a-form-item>
+            </template>
+          </ListFilterFields>
         </ListFilterBar>
       </a-form>
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <div class="list-panel">
@@ -157,6 +181,9 @@ import { useRoute, useRouter } from 'vue-router'
 import { Modal, message } from 'ant-design-vue'
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons-vue'
 import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 import WarehouseLocationFormModal from './components/WarehouseLocationFormModal.vue'
 import WarehouseLocationBatchModal from './components/WarehouseLocationBatchModal.vue'
 import { getWarehouseSelectOptions, warehouseState } from '@/store/warehouseStore'
@@ -187,6 +214,26 @@ const filters = reactive({
   locationType: undefined,
   occupyStatus: undefined,
 })
+
+/** 货位列表搜索条件元数据 */
+const filterFieldDefs = [
+  { key: 'warehouseId', label: '所属仓库', defaultVisible: true, clearTo: undefined },
+  { key: 'code', label: '货位编码', defaultVisible: true, clearTo: '' },
+  { key: 'zone', label: '库区', defaultVisible: true, clearTo: undefined },
+  { key: 'locationType', label: '货位类型', defaultVisible: true, clearTo: undefined },
+  { key: 'occupyStatus', label: '占用状态', defaultVisible: true, clearTo: undefined },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('warehouse-location-list-filter-v1', filterFieldDefs, { filters })
+
 const applied = reactive({ ...filters })
 const pagination = reactive({ current: 1, pageSize: 10 })
 const modalOpen = ref(false)

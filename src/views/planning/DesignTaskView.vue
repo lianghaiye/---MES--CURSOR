@@ -2,85 +2,90 @@
   <div class="design-task-page">
     <div class="filter-card">
       <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
-        <a-row :gutter="[12, 8]" style="width: 100%">
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="状态">
-              <a-select
-                v-model:value="filters.status"
-                allow-clear
-                placeholder="全部"
-                size="small"
-                style="width: 100%"
-                :options="statusOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="设计任务编号">
-              <a-input
-                v-model:value="filters.taskNo"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="紧急度">
-              <a-select
-                v-model:value="filters.urgency"
-                allow-clear
-                placeholder="全部"
-                size="small"
-                style="width: 100%"
-                :options="urgencyOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="客户名称">
-              <a-input
-                v-model:value="filters.customerName"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="8">
-            <a-form-item label="订单日期">
-              <a-range-picker
-                v-model:value="filters.orderDateRange"
-                size="small"
-                style="width: 100%"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="订单类型">
-              <a-select
-                v-model:value="filters.orderType"
-                allow-clear
-                placeholder="全部"
-                size="small"
-                style="width: 100%"
-                :options="orderTypeOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item class="filter-actions-item">
-              <a-space>
-                <a-button type="primary" size="small" @click="handleSearch">
-                  <SearchOutlined />
-                  搜索
-                </a-button>
-                <a-button size="small" @click="handleReset">清空</a-button>
-              </a-space>
-            </a-form-item>
-          </a-col>
-        </a-row>
+        <ListFilterBar
+          :field-count="visibleFilterCount"
+          show-filter-setting
+          search-text="搜索"
+          reset-text="清空"
+          @search="handleSearch"
+          @reset="handleReset"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="visibleFilterKeys">
+            <template #status>
+              <a-form-item label="状态">
+                <a-select
+                  v-model:value="filters.status"
+                  allow-clear
+                  placeholder="全部"
+                  size="small"
+                  style="width: 100%"
+                  :options="statusOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #taskNo>
+              <a-form-item label="设计任务编号">
+                <a-input
+                  v-model:value="filters.taskNo"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #urgency>
+              <a-form-item label="紧急度">
+                <a-select
+                  v-model:value="filters.urgency"
+                  allow-clear
+                  placeholder="全部"
+                  size="small"
+                  style="width: 100%"
+                  :options="urgencyOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #customerName>
+              <a-form-item label="客户名称">
+                <a-input
+                  v-model:value="filters.customerName"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #orderDateRange>
+              <a-form-item label="订单日期">
+                <a-range-picker
+                  v-model:value="filters.orderDateRange"
+                  size="small"
+                  style="width: 100%"
+                />
+              </a-form-item>
+            </template>
+            <template #orderType>
+              <a-form-item label="订单类型">
+                <a-select
+                  v-model:value="filters.orderType"
+                  allow-clear
+                  placeholder="全部"
+                  size="small"
+                  style="width: 100%"
+                  :options="orderTypeOpts"
+                />
+              </a-form-item>
+            </template>
+          </ListFilterFields>
+        </ListFilterBar>
       </a-form>
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <div class="toolbar-row">
@@ -214,13 +219,11 @@ export default { name: 'DesignTaskView' }
 import { computed, h, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Checkbox, Modal, message } from 'ant-design-vue'
-import {
-  SearchOutlined,
-  CheckOutlined,
-  RollbackOutlined,
-  PlusOutlined,
-  ReloadOutlined,
-} from '@ant-design/icons-vue'
+import { CheckOutlined, RollbackOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons-vue'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 import TableColumnSettingButton from '@/components/TableColumnSettingButton.vue'
 import TableColumnSettingDrawer from '@/components/TableColumnSettingDrawer.vue'
 import { useTableColumnSettings } from '@/composables/useTableColumnSettings'
@@ -252,9 +255,28 @@ const filters = reactive({
   taskNo: '',
   urgency: undefined,
   customerName: '',
-  orderDateRange: undefined,
+  orderDateRange: null,
   orderType: undefined,
 })
+
+const filterFieldDefs = [
+  { key: 'status', label: '状态', clearTo: undefined },
+  { key: 'taskNo', label: '设计任务编号', clearTo: '' },
+  { key: 'urgency', label: '紧急度', clearTo: undefined },
+  { key: 'customerName', label: '客户名称', clearTo: '' },
+  { key: 'orderDateRange', label: '订单日期', clearTo: null },
+  { key: 'orderType', label: '订单类型', clearTo: undefined },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('design-task-filter-v1', filterFieldDefs, { filters })
 
 const pagination = reactive({ current: 1, pageSize: 20 })
 const selectedRowKeys = ref([])
@@ -343,7 +365,7 @@ function handleReset() {
   filters.taskNo = ''
   filters.urgency = undefined
   filters.customerName = ''
-  filters.orderDateRange = undefined
+  filters.orderDateRange = null
   filters.orderType = undefined
   handleSearch()
 }

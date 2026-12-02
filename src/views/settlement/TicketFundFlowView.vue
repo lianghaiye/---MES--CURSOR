@@ -18,50 +18,53 @@
 
     <div class="filter-card">
       <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
-        <a-row :gutter="[12, 8]" style="width: 100%" align="middle">
-          <a-col :xs="24" :sm="12" :md="5">
-            <a-form-item :label="partnerLabel">
-              <a-input
-                v-model:value="filters.partner"
-                allow-clear
-                size="small"
-                :placeholder="isArTab ? '客户名称' : '供应商名称'"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="业务日期">
-              <a-range-picker
-                v-model:value="filters.dateRange"
-                size="small"
-                style="width: 100%"
-                value-format="YYYY-MM-DD"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="5">
-            <a-form-item :label="docLabel">
-              <a-input
-                v-model:value="filters.docNo"
-                allow-clear
-                size="small"
-                :placeholder="docPlaceholder"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="4">
-            <a-form-item class="filter-actions-item">
-              <a-space>
-                <a-button type="primary" size="small" @click="applyFilters">
-                  <SearchOutlined />
-                  搜索
-                </a-button>
-                <a-button size="small" @click="resetFilters">清空</a-button>
-              </a-space>
-            </a-form-item>
-          </a-col>
-        </a-row>
+        <ListFilterBar
+          :field-count="visibleFilterCount"
+          show-filter-setting
+          @search="applyFilters"
+          @reset="resetFilters"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="visibleFilterKeys">
+            <template #partner>
+              <a-form-item :label="partnerLabel">
+                <a-input
+                  v-model:value="filters.partner"
+                  allow-clear
+                  size="small"
+                  :placeholder="isArTab ? '客户名称' : '供应商名称'"
+                />
+              </a-form-item>
+            </template>
+            <template #dateRange>
+              <a-form-item label="业务日期">
+                <a-range-picker
+                  v-model:value="filters.dateRange"
+                  size="small"
+                  style="width: 100%"
+                  value-format="YYYY-MM-DD"
+                />
+              </a-form-item>
+            </template>
+            <template #docNo>
+              <a-form-item :label="docLabel">
+                <a-input
+                  v-model:value="filters.docNo"
+                  allow-clear
+                  size="small"
+                  :placeholder="docPlaceholder"
+                />
+              </a-form-item>
+            </template>
+          </ListFilterFields>
+        </ListFilterBar>
       </a-form>
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <div class="table-card">
@@ -177,6 +180,10 @@ import {
 } from '@/utils/ticketFundFlow'
 import { formatMoney as formatMoneyBase } from '@/utils/numberFormat'
 import { useTabs } from '@/composables/useTabs'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 
 defineOptions({ name: 'TicketFundFlowView' })
 
@@ -189,6 +196,23 @@ const filters = reactive({
   docNo: '',
   dateRange: null,
 })
+
+const filterFieldDefs = [
+  { key: 'partner', label: '往来单位', clearTo: '' },
+  { key: 'dateRange', label: '业务日期', clearTo: null },
+  { key: 'docNo', label: '单号', clearTo: '' },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('ticket-fund-flow-filter-v1', filterFieldDefs, { filters })
+
 const applied = reactive({
   partner: '',
   docNo: '',

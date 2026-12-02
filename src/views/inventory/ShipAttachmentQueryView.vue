@@ -10,69 +10,74 @@
     <template v-if="mode === 'delivery'">
       <div class="filter-card">
         <a-form :model="deliveryFilters" layout="inline" class="filter-form horizontal-form">
-          <a-row :gutter="[12, 8]" style="width: 100%">
-            <a-col :xs="24" :sm="12" :md="6">
-              <a-form-item label="发货单号">
-                <a-input
-                  v-model:value="deliveryFilters.deliveryCode"
-                  allow-clear
-                  size="small"
-                  placeholder="请输入"
-                />
-              </a-form-item>
-            </a-col>
-            <a-col :xs="24" :sm="12" :md="6">
-              <a-form-item label="客户">
-                <a-select
-                  v-model:value="deliveryFilters.customerName"
-                  allow-clear
-                  size="small"
-                  placeholder="请选择"
-                  :options="customerOpts"
-                />
-              </a-form-item>
-            </a-col>
-            <a-col :xs="24" :sm="12" :md="6">
-              <a-form-item label="产品">
-                <a-input
-                  v-model:value="deliveryFilters.productKeyword"
-                  allow-clear
-                  size="small"
-                  placeholder="名称/编码"
-                />
-              </a-form-item>
-            </a-col>
-            <a-col :xs="24" :sm="12" :md="6">
-              <a-form-item label="发货状态">
-                <a-select
-                  v-model:value="deliveryFilters.deliveryStatus"
-                  allow-clear
-                  size="small"
-                  placeholder="请选择"
-                  :options="deliveryStatusOpts"
-                />
-              </a-form-item>
-            </a-col>
-            <a-col :xs="24" :sm="12" :md="8">
-              <a-form-item>
-                <a-checkbox v-model:checked="deliveryFilters.onlyWithAttachments">
-                  仅看已纳入附件
-                </a-checkbox>
-              </a-form-item>
-            </a-col>
-            <a-col :xs="24" :sm="12" :md="8">
-              <a-form-item class="filter-actions-item">
-                <a-space>
-                  <a-button type="primary" size="small" @click="searchDelivery">
-                    <SearchOutlined />
-                    搜索
-                  </a-button>
-                  <a-button size="small" @click="resetDelivery">清空</a-button>
-                </a-space>
-              </a-form-item>
-            </a-col>
-          </a-row>
+          <ListFilterBar
+            :field-count="visibleFilterCount"
+            show-filter-setting
+            search-text="搜索"
+            reset-text="清空"
+            @search="searchDelivery"
+            @reset="resetDelivery"
+            @open-filter-setting="openFilterSetting"
+          >
+            <ListFilterFields :keys="visibleFilterKeys">
+              <template #deliveryCode>
+                <a-form-item label="发货单号">
+                  <a-input
+                    v-model:value="deliveryFilters.deliveryCode"
+                    allow-clear
+                    size="small"
+                    placeholder="请输入"
+                  />
+                </a-form-item>
+              </template>
+              <template #customerName>
+                <a-form-item label="客户">
+                  <a-select
+                    v-model:value="deliveryFilters.customerName"
+                    allow-clear
+                    size="small"
+                    placeholder="请选择"
+                    :options="customerOpts"
+                  />
+                </a-form-item>
+              </template>
+              <template #productKeyword>
+                <a-form-item label="产品">
+                  <a-input
+                    v-model:value="deliveryFilters.productKeyword"
+                    allow-clear
+                    size="small"
+                    placeholder="名称/编码"
+                  />
+                </a-form-item>
+              </template>
+              <template #deliveryStatus>
+                <a-form-item label="发货状态">
+                  <a-select
+                    v-model:value="deliveryFilters.deliveryStatus"
+                    allow-clear
+                    size="small"
+                    placeholder="请选择"
+                    :options="deliveryStatusOpts"
+                  />
+                </a-form-item>
+              </template>
+              <template #onlyWithAttachments>
+                <a-form-item>
+                  <a-checkbox v-model:checked="deliveryFilters.onlyWithAttachments">
+                    仅看已纳入附件
+                  </a-checkbox>
+                </a-form-item>
+              </template>
+            </ListFilterFields>
+          </ListFilterBar>
         </a-form>
+        <ListFilterSettingModal
+          v-model:open="filterSettingOpen"
+          :settings="filterSettings"
+          :default-settings="defaultFilterSettings"
+          @apply="applyFilterSettings"
+        />
       </div>
 
       <div class="table-card">
@@ -272,6 +277,10 @@ import { useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import { SearchOutlined } from '@ant-design/icons-vue'
 import { useTabs } from '@/composables/useTabs'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 import { deliveryOrderState } from '@/store/deliveryOrderStore'
 import {
   DELIVERY_STATUS_OPTIONS,
@@ -306,6 +315,28 @@ const deliveryFilters = reactive({
   deliveryStatus: undefined,
   onlyWithAttachments: false,
 })
+
+/** 按发货单查询：条件显隐（按产品 Tab 无列表筛选，不配条件设置） */
+const filterFieldDefs = [
+  { key: 'deliveryCode', label: '发货单号', clearTo: '' },
+  { key: 'customerName', label: '客户', clearTo: undefined },
+  { key: 'productKeyword', label: '产品', clearTo: '' },
+  { key: 'deliveryStatus', label: '发货状态', clearTo: undefined },
+  { key: 'onlyWithAttachments', label: '仅看已纳入附件', clearTo: false },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('ship-attachment-query-filter-v1', filterFieldDefs, {
+  filters: deliveryFilters,
+})
+
 const appliedDeliveryFilters = ref({ ...deliveryFilters })
 const deliveryPager = reactive({ current: 1, pageSize: 10 })
 

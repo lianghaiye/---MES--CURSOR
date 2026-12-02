@@ -2,114 +2,119 @@
   <div class="sales-contract-page list-page">
     <div class="filter-card">
       <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
-        <a-row :gutter="[12, 8]" style="width: 100%">
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="合同状态">
-              <a-select
-                v-model:value="filters.status"
-                allow-clear
-                placeholder="请选择"
-                size="small"
-                :options="contractStatusOptions"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="签署状态">
-              <a-select
-                v-model:value="filters.signStatus"
-                allow-clear
-                placeholder="请选择"
-                size="small"
-                :options="contractSignStatusOptions"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="合同类型">
-              <a-select
-                v-model:value="filters.contractType"
-                allow-clear
-                placeholder="请选择"
-                size="small"
-                :options="contractTypeOptions"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="合同编号">
-              <a-input
-                v-model:value="filters.contractNo"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="合同名称">
-              <a-input
-                v-model:value="filters.contractName"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item :label="partyFilterLabel">
-              <a-input
-                v-model:value="filters.partyName"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="业务员">
-              <a-select
-                v-model:value="filters.salesperson"
-                allow-clear
-                show-search
-                placeholder="请选择"
-                size="small"
-                :options="salespersonOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="创建人">
-              <a-input
-                v-model:value="filters.creator"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="创建时间">
-              <a-range-picker
-                v-model:value="filters.createdRange"
-                size="small"
-                style="width: 100%"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="10">
-            <a-form-item class="filter-actions-item">
-              <a-space>
-                <a-button type="primary" size="small" @click="handleSearch">
-                  <SearchOutlined />
-                  搜索
-                </a-button>
-                <a-button size="small" @click="handleReset">清空</a-button>
-              </a-space>
-            </a-form-item>
-          </a-col>
-        </a-row>
+        <ListFilterBar
+          :field-count="visibleFilterCount"
+          show-filter-setting
+          search-text="搜索"
+          reset-text="清空"
+          @search="handleSearch"
+          @reset="handleReset"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="visibleFilterKeys">
+            <template #status>
+              <a-form-item label="合同状态">
+                <a-select
+                  v-model:value="filters.status"
+                  allow-clear
+                  placeholder="请选择"
+                  size="small"
+                  :options="contractStatusOptions"
+                />
+              </a-form-item>
+            </template>
+            <template #signStatus>
+              <a-form-item label="签署状态">
+                <a-select
+                  v-model:value="filters.signStatus"
+                  allow-clear
+                  placeholder="请选择"
+                  size="small"
+                  :options="contractSignStatusOptions"
+                />
+              </a-form-item>
+            </template>
+            <template #contractType>
+              <a-form-item label="合同类型">
+                <a-select
+                  v-model:value="filters.contractType"
+                  allow-clear
+                  placeholder="请选择"
+                  size="small"
+                  :options="contractTypeOptions"
+                />
+              </a-form-item>
+            </template>
+            <template #contractNo>
+              <a-form-item label="合同编号">
+                <a-input
+                  v-model:value="filters.contractNo"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #contractName>
+              <a-form-item label="合同名称">
+                <a-input
+                  v-model:value="filters.contractName"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #partyName>
+              <a-form-item :label="partyFilterLabel">
+                <a-input
+                  v-model:value="filters.partyName"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #salesperson>
+              <a-form-item label="业务员">
+                <a-select
+                  v-model:value="filters.salesperson"
+                  allow-clear
+                  show-search
+                  placeholder="请选择"
+                  size="small"
+                  :options="salespersonOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #creator>
+              <a-form-item label="创建人">
+                <a-input
+                  v-model:value="filters.creator"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #createdRange>
+              <a-form-item label="创建时间">
+                <a-range-picker
+                  v-model:value="filters.createdRange"
+                  size="small"
+                  style="width: 100%"
+                />
+              </a-form-item>
+            </template>
+          </ListFilterFields>
+        </ListFilterBar>
       </a-form>
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <div class="toolbar-row">
@@ -346,6 +351,10 @@ import {
 import { findCreatePageByListPath } from '@/config/createPages'
 import { openCreateTab } from '@/utils/openCreateTab'
 import { useTabs } from '@/composables/useTabs'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 import SalesContractFormModal from './components/SalesContractFormModal.vue'
 import SalesContractSignModal from './components/SalesContractSignModal.vue'
 import ContractPaymentNodePresetModal from './components/ContractPaymentNodePresetModal.vue'
@@ -381,6 +390,30 @@ const filters = reactive({
   creator: '',
   createdRange: null,
 })
+
+/** 搜索条件元数据：相对方标签随 Tab 变化，弹窗内固定「相对方」 */
+const filterFieldDefs = [
+  { key: 'status', label: '合同状态', defaultVisible: true, clearTo: undefined },
+  { key: 'signStatus', label: '签署状态', defaultVisible: true, clearTo: undefined },
+  { key: 'contractType', label: '合同类型', defaultVisible: true, clearTo: undefined },
+  { key: 'contractNo', label: '合同编号', defaultVisible: true, clearTo: '' },
+  { key: 'contractName', label: '合同名称', defaultVisible: true, clearTo: '' },
+  { key: 'partyName', label: '相对方', defaultVisible: true, clearTo: '' },
+  { key: 'salesperson', label: '业务员', defaultVisible: true, clearTo: undefined },
+  { key: 'creator', label: '创建人', defaultVisible: true, clearTo: '' },
+  { key: 'createdRange', label: '创建时间', defaultVisible: true, clearTo: null },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('sales-contract-filter-v1', filterFieldDefs, { filters })
+
 const appliedFilters = ref({
   ...filters,
   createdRange: null,

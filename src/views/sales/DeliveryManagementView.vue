@@ -4,83 +4,88 @@
 
     <div class="filter-card">
       <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
-        <a-row :gutter="[12, 8]" style="width: 100%">
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="发货单号">
-              <a-input
-                v-model:value="filters.deliveryCode"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="源单号">
-              <a-input
-                v-model:value="filters.sourceOrderNo"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="客户名称">
-              <a-select
-                v-model:value="filters.customerName"
-                allow-clear
-                placeholder="请选择"
-                size="small"
-                :options="customerOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="业务员">
-              <a-select
-                v-model:value="filters.salesperson"
-                allow-clear
-                show-search
-                placeholder="请选择"
-                size="small"
-                :options="salespersonOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="发货状态">
-              <a-select
-                v-model:value="filters.deliveryStatus"
-                allow-clear
-                placeholder="请选择"
-                size="small"
-                :options="deliveryStatusOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="8">
-            <a-form-item label="单据日期">
-              <a-range-picker
-                v-model:value="filters.documentDateRange"
-                size="small"
-                style="width: 100%"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="10">
-            <a-form-item class="filter-actions-item">
-              <a-space>
-                <a-button type="primary" size="small" @click="handleSearch">
-                  <SearchOutlined />
-                  搜索
-                </a-button>
-                <a-button size="small" @click="handleReset">清空</a-button>
-              </a-space>
-            </a-form-item>
-          </a-col>
-        </a-row>
+        <ListFilterBar
+          :field-count="visibleFilterCount"
+          show-filter-setting
+          search-text="搜索"
+          reset-text="清空"
+          @search="handleSearch"
+          @reset="handleReset"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="visibleFilterKeys">
+            <template #deliveryCode>
+              <a-form-item label="发货单号">
+                <a-input
+                  v-model:value="filters.deliveryCode"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #sourceOrderNo>
+              <a-form-item label="源单号">
+                <a-input
+                  v-model:value="filters.sourceOrderNo"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #customerName>
+              <a-form-item label="客户名称">
+                <a-select
+                  v-model:value="filters.customerName"
+                  allow-clear
+                  placeholder="请选择"
+                  size="small"
+                  :options="customerOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #salesperson>
+              <a-form-item label="业务员">
+                <a-select
+                  v-model:value="filters.salesperson"
+                  allow-clear
+                  show-search
+                  placeholder="请选择"
+                  size="small"
+                  :options="salespersonOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #deliveryStatus>
+              <a-form-item label="发货状态">
+                <a-select
+                  v-model:value="filters.deliveryStatus"
+                  allow-clear
+                  placeholder="请选择"
+                  size="small"
+                  :options="deliveryStatusOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #documentDateRange>
+              <a-form-item label="单据日期">
+                <a-range-picker
+                  v-model:value="filters.documentDateRange"
+                  size="small"
+                  style="width: 100%"
+                />
+              </a-form-item>
+            </template>
+          </ListFilterFields>
+        </ListFilterBar>
       </a-form>
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <div class="toolbar-row">
@@ -303,6 +308,10 @@ import { useListExport } from '@/composables/useListExport'
 import { deliveryExportFields } from '@/utils/exportFields/deliveryExport'
 import { openCreateTab } from '@/utils/openCreateTab'
 import { findCreatePageByListPath } from '@/config/createPages'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 
 const router = useRouter()
 const { openTab } = useTabs()
@@ -317,6 +326,26 @@ const filters = reactive({
   deliveryStatus: undefined,
   documentDateRange: null,
 })
+
+const filterFieldDefs = [
+  { key: 'deliveryCode', label: '发货单号', clearTo: '' },
+  { key: 'sourceOrderNo', label: '源单号', clearTo: '' },
+  { key: 'customerName', label: '客户名称', clearTo: undefined },
+  { key: 'salesperson', label: '业务员', clearTo: undefined },
+  { key: 'deliveryStatus', label: '发货状态', clearTo: undefined },
+  { key: 'documentDateRange', label: '单据日期', clearTo: null },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('delivery-mgmt-filter-v1', filterFieldDefs, { filters })
+
 const appliedFilters = ref({ ...filters })
 const pagination = reactive({ current: 1, pageSize: 10 })
 const selectedRowKeys = ref([])

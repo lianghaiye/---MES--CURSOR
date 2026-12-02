@@ -31,140 +31,145 @@
 
     <div class="filter-card">
       <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
-        <a-row :gutter="[12, 8]" style="width: 100%">
-          <a-col v-if="activeTab === 'arrived'" :xs="24" :sm="12" :md="8">
-            <a-form-item label="到货时段">
-              <a-radio-group
-                v-model:value="filters.rangeDays"
-                size="small"
-                button-style="solid"
-                @change="onRangeDaysChange"
-              >
-                <a-radio-button
-                  v-for="opt in arrivedRangeOptions"
-                  :key="opt.value"
-                  :value="opt.value"
+        <ListFilterBar
+          :field-count="tabVisibleFilterCount"
+          show-filter-setting
+          search-text="搜索"
+          reset-text="清空"
+          @search="handleSearch"
+          @reset="handleReset"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="tabVisibleFilterKeys">
+            <template #rangeDays>
+              <a-form-item label="到货时段">
+                <a-radio-group
+                  v-model:value="filters.rangeDays"
+                  size="small"
+                  button-style="solid"
+                  @change="onRangeDaysChange"
                 >
-                  {{ opt.label }}
-                </a-radio-button>
-              </a-radio-group>
-            </a-form-item>
-          </a-col>
-          <a-col v-if="activeTab === 'by-sales-order'" :xs="24" :sm="12" :md="8">
-            <a-form-item label="销售订单号">
-              <a-input
-                v-model:value="filters.salesOrderNo"
-                allow-clear
-                placeholder="空=未完成采购关联销售单全量；可填单号过滤"
-                size="small"
-                @keydown.enter="handleSearch"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="供应商">
-              <a-input
-                v-model:value="filters.supplier"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="单号">
-              <a-input
-                v-model:value="filters.docNo"
-                allow-clear
-                placeholder="采购/入库/质检单号"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="物料信息">
-              <a-input
-                v-model:value="filters.itemInfo"
-                allow-clear
-                placeholder="名称或编码"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="收货仓库">
-              <a-input
-                v-model:value="filters.warehouse"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="入库状态">
-              <a-select
-                v-model:value="filters.inboundStatus"
-                allow-clear
-                placeholder="请选择"
-                size="small"
-                :options="inboundStatusOptions"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="质检状态">
-              <a-select
-                v-model:value="filters.qcStatus"
-                allow-clear
-                placeholder="请选择"
-                size="small"
-                :options="qcStatusOptions"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="质检结果">
-              <a-select
-                v-model:value="filters.qcResult"
-                allow-clear
-                placeholder="请选择"
-                size="small"
-                :options="qcResultOptions"
-                show-search
-                :filter-option="filterSelectOption"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col v-if="activeTab === 'expected'" :xs="24" :sm="12" :md="6">
-            <a-form-item label="到货状态">
-              <a-select
-                v-model:value="filters.status"
-                allow-clear
-                placeholder="请选择"
-                size="small"
-                :options="expectedStatusOptions"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col v-if="activeTab === 'expected'" :xs="24" :sm="12" :md="6">
-            <a-form-item label="仅逾期">
-              <a-checkbox v-model:checked="filters.overdueOnly">只看已逾期</a-checkbox>
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="8">
-            <a-form-item class="filter-actions-item">
-              <a-space>
-                <a-button type="primary" size="small" @click="handleSearch">
-                  <SearchOutlined />
-                  搜索
-                </a-button>
-                <a-button size="small" @click="handleReset">清空</a-button>
-              </a-space>
-            </a-form-item>
-          </a-col>
-        </a-row>
+                  <a-radio-button
+                    v-for="opt in arrivedRangeOptions"
+                    :key="opt.value"
+                    :value="opt.value"
+                  >
+                    {{ opt.label }}
+                  </a-radio-button>
+                </a-radio-group>
+              </a-form-item>
+            </template>
+            <template #salesOrderNo>
+              <a-form-item label="销售订单号">
+                <a-input
+                  v-model:value="filters.salesOrderNo"
+                  allow-clear
+                  placeholder="空=未完成采购关联销售单全量；可填单号过滤"
+                  size="small"
+                  @keydown.enter="handleSearch"
+                />
+              </a-form-item>
+            </template>
+            <template #supplier>
+              <a-form-item label="供应商">
+                <a-input
+                  v-model:value="filters.supplier"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #docNo>
+              <a-form-item label="单号">
+                <a-input
+                  v-model:value="filters.docNo"
+                  allow-clear
+                  placeholder="采购/入库/质检单号"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #itemInfo>
+              <a-form-item label="物料信息">
+                <a-input
+                  v-model:value="filters.itemInfo"
+                  allow-clear
+                  placeholder="名称或编码"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #warehouse>
+              <a-form-item label="收货仓库">
+                <a-input
+                  v-model:value="filters.warehouse"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #inboundStatus>
+              <a-form-item label="入库状态">
+                <a-select
+                  v-model:value="filters.inboundStatus"
+                  allow-clear
+                  placeholder="请选择"
+                  size="small"
+                  :options="inboundStatusOptions"
+                />
+              </a-form-item>
+            </template>
+            <template #qcStatus>
+              <a-form-item label="质检状态">
+                <a-select
+                  v-model:value="filters.qcStatus"
+                  allow-clear
+                  placeholder="请选择"
+                  size="small"
+                  :options="qcStatusOptions"
+                />
+              </a-form-item>
+            </template>
+            <template #qcResult>
+              <a-form-item label="质检结果">
+                <a-select
+                  v-model:value="filters.qcResult"
+                  allow-clear
+                  placeholder="请选择"
+                  size="small"
+                  :options="qcResultOptions"
+                  show-search
+                  :filter-option="filterSelectOption"
+                />
+              </a-form-item>
+            </template>
+            <template #status>
+              <a-form-item label="到货状态">
+                <a-select
+                  v-model:value="filters.status"
+                  allow-clear
+                  placeholder="请选择"
+                  size="small"
+                  :options="expectedStatusOptions"
+                />
+              </a-form-item>
+            </template>
+            <template #overdueOnly>
+              <a-form-item label="仅逾期">
+                <a-checkbox v-model:checked="filters.overdueOnly">只看已逾期</a-checkbox>
+              </a-form-item>
+            </template>
+          </ListFilterFields>
+        </ListFilterBar>
       </a-form>
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <a-alert type="info" show-icon class="selection-bar" :banner="false">
@@ -328,6 +333,10 @@ import {
 } from '@/utils/arrivalTracking'
 import { keyPartArrivalState } from '@/store/keyPartArrivalStore'
 import { purchaseOrderState } from '@/store/purchaseOrderStore'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 
 const route = useRoute()
 const router = useRouter()
@@ -353,6 +362,42 @@ const filters = reactive({
   // 默认空：未完成采购关联的销售订单全量；填单号再收窄
   salesOrderNo: '',
 })
+
+/** 三 Tab 共用一套配置；渲染时再按当前 Tab 过滤专属字段，避免空槽位撑高 field-count */
+const filterFieldDefs = [
+  { key: 'rangeDays', label: '到货时段', clearTo: DEFAULT_ARRIVED_RANGE_DAYS },
+  { key: 'salesOrderNo', label: '销售订单号', clearTo: '' },
+  { key: 'supplier', label: '供应商', clearTo: '' },
+  { key: 'docNo', label: '单号', clearTo: '' },
+  { key: 'itemInfo', label: '物料信息', clearTo: '' },
+  { key: 'warehouse', label: '收货仓库', clearTo: '' },
+  { key: 'inboundStatus', label: '入库状态', clearTo: undefined },
+  { key: 'qcStatus', label: '质检状态', clearTo: undefined },
+  { key: 'qcResult', label: '质检结果', clearTo: undefined },
+  { key: 'status', label: '到货状态', clearTo: undefined },
+  { key: 'overdueOnly', label: '仅逾期', clearTo: false },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('arrival-tracking-filter-v1', filterFieldDefs, { filters })
+
+/** 当前 Tab 实际应渲染的条件 key（配置可见 ∩ Tab 可用） */
+const tabVisibleFilterKeys = computed(() =>
+  visibleFilterKeys.value.filter((key) => {
+    if (key === 'rangeDays') return activeTab.value === 'arrived'
+    if (key === 'salesOrderNo') return activeTab.value === 'by-sales-order'
+    if (key === 'status' || key === 'overdueOnly') return activeTab.value === 'expected'
+    return true
+  }),
+)
+const tabVisibleFilterCount = computed(() => tabVisibleFilterKeys.value.length)
+
 const applied = reactive({ ...filters })
 
 const pageState = reactive({

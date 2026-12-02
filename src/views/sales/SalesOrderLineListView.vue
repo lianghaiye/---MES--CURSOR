@@ -2,146 +2,146 @@
   <div class="sales-line-page">
     <div class="filter-card">
       <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
-        <a-row :gutter="[12, 8]" style="width: 100%">
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="销售单号">
-              <a-input
-                v-model:value="filters.orderNo"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="客户名称">
-              <a-select
-                v-model:value="filters.customerName"
-                allow-clear
-                placeholder="请选择"
-                size="small"
-                :options="customerOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="产品名称">
-              <a-input
-                v-model:value="filters.productName"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="产品编码">
-              <a-input
-                v-model:value="filters.productCode"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="业务员">
-              <a-select
-                v-model:value="filters.salesperson"
-                allow-clear
-                placeholder="请选择"
-                size="small"
-                show-search
-                :options="salespersonOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="订单状态">
-              <a-select
-                v-model:value="filters.progressStatus"
-                allow-clear
-                placeholder="请选择"
-                size="small"
-                :options="progressStatusOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="行发货状态">
-              <a-select
-                v-model:value="filters.lineDeliveryStatus"
-                allow-clear
-                placeholder="请选择"
-                size="small"
-                :options="lineDeliveryStatusOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="业务类型">
-              <a-select
-                v-model:value="filters.businessType"
-                allow-clear
-                placeholder="请选择"
-                size="small"
-                :options="businessTypeOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="交付方式">
-              <a-select
-                v-model:value="filters.deliveryMode"
-                allow-clear
-                placeholder="请选择"
-                size="small"
-                :options="deliveryModeOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="交货日期">
-              <a-range-picker
-                v-model:value="filters.deliveryDateRange"
-                size="small"
-                style="width: 100%"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="SN 码">
-              <a-input
-                v-model:value="filters.snCode"
-                allow-clear
-                placeholder="完整 SN 或片段"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label=" ">
-              <a-space :size="12">
+        <ListFilterBar
+          :field-count="visibleFilterCount"
+          show-filter-setting
+          search-text="搜索"
+          reset-text="重置"
+          @search="handleSearch"
+          @reset="handleReset"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="visibleFilterKeys">
+            <template #orderNo>
+              <a-form-item label="销售单号">
+                <a-input
+                  v-model:value="filters.orderNo"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #customerName>
+              <a-form-item label="客户名称">
+                <a-select
+                  v-model:value="filters.customerName"
+                  allow-clear
+                  placeholder="请选择"
+                  size="small"
+                  :options="customerOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #productName>
+              <a-form-item label="产品名称">
+                <a-input
+                  v-model:value="filters.productName"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #productCode>
+              <a-form-item label="产品编码">
+                <a-input
+                  v-model:value="filters.productCode"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #salesperson>
+              <a-form-item label="业务员">
+                <a-select
+                  v-model:value="filters.salesperson"
+                  allow-clear
+                  placeholder="请选择"
+                  size="small"
+                  show-search
+                  :options="salespersonOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #progressStatus>
+              <a-form-item label="订单状态">
+                <a-select
+                  v-model:value="filters.progressStatus"
+                  allow-clear
+                  placeholder="请选择"
+                  size="small"
+                  :options="progressStatusOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #lineDeliveryStatus>
+              <a-form-item label="行发货状态">
+                <a-select
+                  v-model:value="filters.lineDeliveryStatus"
+                  allow-clear
+                  placeholder="请选择"
+                  size="small"
+                  :options="lineDeliveryStatusOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #businessType>
+              <a-form-item label="业务类型">
+                <a-select
+                  v-model:value="filters.businessType"
+                  allow-clear
+                  placeholder="请选择"
+                  size="small"
+                  :options="businessTypeOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #deliveryMode>
+              <a-form-item label="交付方式">
+                <a-select
+                  v-model:value="filters.deliveryMode"
+                  allow-clear
+                  placeholder="请选择"
+                  size="small"
+                  :options="deliveryModeOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #deliveryDateRange>
+              <a-form-item label="交货日期">
+                <a-range-picker
+                  v-model:value="filters.deliveryDateRange"
+                  size="small"
+                  style="width: 100%"
+                />
+              </a-form-item>
+            </template>
+            <template #snCode>
+              <a-form-item label="SN 码">
+                <a-input
+                  v-model:value="filters.snCode"
+                  allow-clear
+                  placeholder="完整 SN 或片段"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #snFuzzy>
+              <a-form-item label="模糊匹配">
                 <a-checkbox v-model:checked="filters.snFuzzy">模糊匹配</a-checkbox>
-              </a-space>
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item class="filter-actions-item" label=" ">
-              <a-space :size="8">
-                <a-button type="primary" size="small" @click="handleSearch">
-                  <SearchOutlined />
-                  搜索
-                </a-button>
-                <a-button size="small" @click="handleReset">
-                  <ReloadOutlined />
-                  重置
-                </a-button>
-              </a-space>
-            </a-form-item>
-          </a-col>
-        </a-row>
+              </a-form-item>
+            </template>
+          </ListFilterFields>
+        </ListFilterBar>
       </a-form>
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <div class="toolbar-row list-action-card">
@@ -347,6 +347,10 @@ import { salesOrderLineExportFields } from '@/utils/exportFields/salesOrderLineE
 import { salesDeliveryStatusColor, salesOrderStatusColor } from '@/utils/salesOrderStatus'
 import { lookupSalesBySn, summarizeLineLabels } from '@/utils/salesSnLookup'
 import { summarizeLineShipInfo } from '@/utils/salesLineShipInfo'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 
 const router = useRouter()
 const { openTab } = useTabs()
@@ -365,6 +369,33 @@ const filters = reactive({
   snCode: '',
   snFuzzy: false,
 })
+
+/** 搜索条件元数据：含 SN 模糊勾选，隐藏时恢复为未勾选 */
+const filterFieldDefs = [
+  { key: 'orderNo', label: '销售单号', clearTo: '' },
+  { key: 'customerName', label: '客户名称', clearTo: undefined },
+  { key: 'productName', label: '产品名称', clearTo: '' },
+  { key: 'productCode', label: '产品编码', clearTo: '' },
+  { key: 'salesperson', label: '业务员', clearTo: undefined },
+  { key: 'progressStatus', label: '订单状态', clearTo: undefined },
+  { key: 'lineDeliveryStatus', label: '行发货状态', clearTo: undefined },
+  { key: 'businessType', label: '业务类型', clearTo: undefined },
+  { key: 'deliveryMode', label: '交付方式', clearTo: undefined },
+  { key: 'deliveryDateRange', label: '交货日期', clearTo: null },
+  { key: 'snCode', label: 'SN 码', clearTo: '' },
+  { key: 'snFuzzy', label: '模糊匹配', clearTo: false },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('sales-order-line-filter-v1', filterFieldDefs, { filters })
+
 const appliedFilters = ref({ ...filters, snMatchedLineIds: null })
 const snMatchedLabelCodes = ref([])
 const snDrawerOpen = ref(false)

@@ -262,6 +262,23 @@ export function cloneOutsourcingOrders() {
   }))
 }
 
+/** 明细行文本是否包含关键字（忽略大小写；空关键字视为通过） */
+function lineTextIncludes(line, fields, keyword) {
+  const kw = String(keyword || '')
+    .trim()
+    .toLowerCase()
+  if (!kw) return true
+  return fields.some((key) =>
+    String(line?.[key] || '')
+      .toLowerCase()
+      .includes(kw),
+  )
+}
+
+/**
+ * 外协订单列表筛选。
+ * 产品名称/编号/规格/材质：订单下至少一条明细同时满足已填条件（对齐采购订单）。
+ */
 export function filterOutsourcingOrders(list, filters = {}) {
   const status = filters.status
   const orderNo = String(filters.orderNo || '').trim()
@@ -275,6 +292,11 @@ export function filterOutsourcingOrders(list, filters = {}) {
   const operator = filters.operator
   const outsourceMode = filters.outsourceMode
   const range = filters.createdAtRange
+  const productName = String(filters.productName || '').trim()
+  const productCode = String(filters.productCode || '').trim()
+  const specModel = String(filters.specModel || '').trim()
+  const material = String(filters.material || '').trim()
+  const hasLineFilter = Boolean(productName || productCode || specModel || material)
 
   return (list || []).filter((row) => {
     if (status && row.status !== status) return false
@@ -304,6 +326,18 @@ export function filterOutsourcingOrders(list, filters = {}) {
       const end = dayjs(range[1]).endOf('day')
       const created = dayjs(row.createdAt)
       if (!created.isValid() || created.isBefore(start) || created.isAfter(end)) return false
+    }
+    // 产品类条件：至少一条明细同时满足已填条件（兼容 product*/item* 字段名）
+    if (hasLineFilter) {
+      const lines = row.lineItems || []
+      const hit = lines.some(
+        (line) =>
+          lineTextIncludes(line, ['itemName', 'productName'], productName) &&
+          lineTextIncludes(line, ['itemCode', 'productCode'], productCode) &&
+          lineTextIncludes(line, ['specModel'], specModel) &&
+          lineTextIncludes(line, ['material'], material),
+      )
+      if (!hit) return false
     }
     return true
   })

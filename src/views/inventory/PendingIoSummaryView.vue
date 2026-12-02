@@ -59,53 +59,58 @@
 
     <div class="filter-card">
       <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
-        <a-row :gutter="[12, 8]" style="width: 100%">
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="物品编码">
-              <a-input
-                v-model:value="filters.itemCode"
-                allow-clear
-                size="small"
-                placeholder="请输入"
-                @press-enter="handleSearch"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="物品名称">
-              <a-input
-                v-model:value="filters.itemName"
-                allow-clear
-                size="small"
-                placeholder="请输入"
-                @press-enter="handleSearch"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="仓库">
-              <a-select
-                v-model:value="filters.warehouse"
-                allow-clear
-                size="small"
-                placeholder="请选择"
-                :options="warehouseOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item class="filter-actions-item">
-              <a-space>
-                <a-button type="primary" size="small" @click="handleSearch">
-                  <SearchOutlined />
-                  搜索
-                </a-button>
-                <a-button size="small" @click="handleReset">清空</a-button>
-              </a-space>
-            </a-form-item>
-          </a-col>
-        </a-row>
+        <ListFilterBar
+          :field-count="visibleFilterCount"
+          show-filter-setting
+          search-text="搜索"
+          reset-text="清空"
+          @search="handleSearch"
+          @reset="handleReset"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="visibleFilterKeys">
+            <template #itemCode>
+              <a-form-item label="物品编码">
+                <a-input
+                  v-model:value="filters.itemCode"
+                  allow-clear
+                  size="small"
+                  placeholder="请输入"
+                  @press-enter="handleSearch"
+                />
+              </a-form-item>
+            </template>
+            <template #itemName>
+              <a-form-item label="物品名称">
+                <a-input
+                  v-model:value="filters.itemName"
+                  allow-clear
+                  size="small"
+                  placeholder="请输入"
+                  @press-enter="handleSearch"
+                />
+              </a-form-item>
+            </template>
+            <template #warehouse>
+              <a-form-item label="仓库">
+                <a-select
+                  v-model:value="filters.warehouse"
+                  allow-clear
+                  size="small"
+                  placeholder="请选择"
+                  :options="warehouseOpts"
+                />
+              </a-form-item>
+            </template>
+          </ListFilterFields>
+        </ListFilterBar>
       </a-form>
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <div class="table-card">
@@ -183,7 +188,10 @@ export default { name: 'PendingIoSummaryView' }
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { SearchOutlined } from '@ant-design/icons-vue'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 import { inboundStatusColor } from '@/mock/inboundOptions'
 import { outboundStatusColor } from '@/mock/outboundOptions'
 import { inboundOrderState } from '@/store/inboundOrderStore'
@@ -213,6 +221,24 @@ const filters = reactive({
   itemName: '',
   warehouse: undefined,
 })
+
+/** 待入/待出 Tab 共用一套搜索条件配置 */
+const filterFieldDefs = [
+  { key: 'itemCode', label: '物品编码', clearTo: '' },
+  { key: 'itemName', label: '物品名称', clearTo: '' },
+  { key: 'warehouse', label: '仓库', clearTo: undefined },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('pending-io-summary-filter-v1', filterFieldDefs, { filters })
+
 /** 点搜索后同时作用到四个指标和当前列表 */
 const appliedFilters = ref({ itemCode: '', itemName: '', warehouse: '' })
 const pager = reactive({ current: 1, pageSize: 10 })

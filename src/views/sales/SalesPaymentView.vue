@@ -4,61 +4,64 @@
 
     <div class="filter-card">
       <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
-        <a-row :gutter="[12, 8]" style="width: 100%">
-          <a-col :xs="24" :sm="12" :md="5">
-            <a-form-item label="回款状态">
-              <a-select
-                v-model:value="filters.paymentStatus"
-                allow-clear
-                placeholder="请选择"
-                size="small"
-                :options="contractPaymentStatusOptions"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="5">
-            <a-form-item label="客户名称">
-              <a-input
-                v-model:value="filters.customerName"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="5">
-            <a-form-item :label="docNoFilterLabel">
-              <a-input
-                v-model:value="filters.contractNo"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col v-if="listTab !== 'order'" :xs="24" :sm="12" :md="5">
-            <a-form-item label="合同名称">
-              <a-input
-                v-model:value="filters.contractName"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="4">
-            <a-form-item class="filter-actions-item">
-              <a-space>
-                <a-button type="primary" size="small" @click="handleSearch">
-                  <SearchOutlined />
-                  搜索
-                </a-button>
-                <a-button size="small" @click="handleReset">清空</a-button>
-              </a-space>
-            </a-form-item>
-          </a-col>
-        </a-row>
+        <ListFilterBar
+          :field-count="tabVisibleFilterCount"
+          show-filter-setting
+          @search="handleSearch"
+          @reset="handleReset"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="tabVisibleFilterKeys">
+            <template #paymentStatus>
+              <a-form-item label="回款状态">
+                <a-select
+                  v-model:value="filters.paymentStatus"
+                  allow-clear
+                  placeholder="请选择"
+                  size="small"
+                  :options="contractPaymentStatusOptions"
+                />
+              </a-form-item>
+            </template>
+            <template #customerName>
+              <a-form-item label="客户名称">
+                <a-input
+                  v-model:value="filters.customerName"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #contractNo>
+              <a-form-item :label="docNoFilterLabel">
+                <a-input
+                  v-model:value="filters.contractNo"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #contractName>
+              <a-form-item label="合同名称">
+                <a-input
+                  v-model:value="filters.contractName"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+          </ListFilterFields>
+        </ListFilterBar>
       </a-form>
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <div class="toolbar-row">
@@ -420,6 +423,10 @@ import {
   isPaymentLinkBoth,
   isPaymentLinkOrderMode,
 } from '@/store/functionParamStore'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 
 defineOptions({ name: 'SalesPaymentView' })
 
@@ -433,10 +440,36 @@ const filters = reactive({
   /** month = 仅本月到期未收 */
   due: undefined,
 })
+
+const filterFieldDefs = [
+  { key: 'paymentStatus', label: '回款状态', clearTo: undefined },
+  { key: 'customerName', label: '客户名称', clearTo: '' },
+  { key: 'contractNo', label: '单号', clearTo: '' },
+  { key: 'contractName', label: '合同名称', clearTo: '' },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('sales-payment-filter-v1', filterFieldDefs, { filters })
+
 const appliedFilters = ref({ ...filters })
 const pagination = reactive({ current: 1, pageSize: 10 })
 const tick = ref(0)
 const listTab = ref('all')
+
+/** 订单维度 Tab 不展示「合同名称」槽位 */
+const tabVisibleFilterKeys = computed(() =>
+  visibleFilterKeys.value.filter((key) => {
+    if (key === 'contractName') return listTab.value !== 'order'
+    return true
+  }),
+)
+const tabVisibleFilterCount = computed(() => tabVisibleFilterKeys.value.length)
 
 const paymentLinkMode = computed(() => {
   void functionParamState.params.paymentLinkMode

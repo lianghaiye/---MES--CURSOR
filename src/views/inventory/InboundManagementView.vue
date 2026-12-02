@@ -2,104 +2,109 @@
   <div class="inbound-page list-page">
     <div class="filter-card">
       <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
-        <a-row :gutter="[12, 8]" style="width: 100%">
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="状态">
-              <a-select
-                v-model:value="filters.status"
-                allow-clear
-                placeholder="请选择 状态"
-                size="small"
-                :options="statusOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="入库单号">
-              <a-input
-                v-model:value="filters.docNo"
-                allow-clear
-                placeholder="请输入 入库单号"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="入库类型">
-              <a-select
-                v-model:value="filters.inboundType"
-                allow-clear
-                placeholder="请选择 入库类型"
-                size="small"
-                :options="inboundTypeOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="入库仓库">
-              <a-select
-                v-model:value="filters.warehouse"
-                allow-clear
-                placeholder="请选择 入库仓库"
-                size="small"
-                :options="warehouseOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="入库时间">
-              <a-range-picker
-                v-model:value="filters.inboundDateRange"
-                size="small"
-                style="width: 100%"
-                :placeholder="['开始日期', '结束日期']"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="申请部门">
-              <a-select
-                v-model:value="filters.requisitionDept"
-                allow-clear
-                placeholder="请选择 申请部门"
-                size="small"
-                :options="requisitionDeptOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="源单编号">
-              <a-input
-                v-model:value="filters.sourceOrderNo"
-                allow-clear
-                placeholder="请输入 源单编号"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="销售单号">
-              <a-input
-                v-model:value="filters.salesOrderNo"
-                allow-clear
-                placeholder="请输入 销售单号"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="8">
-            <a-form-item class="filter-actions-item">
-              <a-space>
-                <a-button type="primary" size="small" @click="handleSearch">
-                  <SearchOutlined />
-                  搜索
-                </a-button>
-                <a-button size="small" @click="handleReset">清空</a-button>
-              </a-space>
-            </a-form-item>
-          </a-col>
-        </a-row>
+        <ListFilterBar
+          :field-count="visibleFilterCount"
+          show-filter-setting
+          search-text="搜索"
+          reset-text="清空"
+          @search="handleSearch"
+          @reset="handleReset"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="visibleFilterKeys">
+            <template #status>
+              <a-form-item label="状态">
+                <a-select
+                  v-model:value="filters.status"
+                  allow-clear
+                  placeholder="请选择 状态"
+                  size="small"
+                  :options="statusOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #docNo>
+              <a-form-item label="入库单号">
+                <a-input
+                  v-model:value="filters.docNo"
+                  allow-clear
+                  placeholder="请输入 入库单号"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #inboundType>
+              <a-form-item label="入库类型">
+                <a-select
+                  v-model:value="filters.inboundType"
+                  allow-clear
+                  placeholder="请选择 入库类型"
+                  size="small"
+                  :options="inboundTypeOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #warehouse>
+              <a-form-item label="入库仓库">
+                <a-select
+                  v-model:value="filters.warehouse"
+                  allow-clear
+                  placeholder="请选择 入库仓库"
+                  size="small"
+                  :options="warehouseOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #inboundDateRange>
+              <a-form-item label="入库时间">
+                <a-range-picker
+                  v-model:value="filters.inboundDateRange"
+                  size="small"
+                  style="width: 100%"
+                  :placeholder="['开始日期', '结束日期']"
+                />
+              </a-form-item>
+            </template>
+            <template #requisitionDept>
+              <a-form-item label="申请部门">
+                <a-select
+                  v-model:value="filters.requisitionDept"
+                  allow-clear
+                  placeholder="请选择 申请部门"
+                  size="small"
+                  :options="requisitionDeptOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #sourceOrderNo>
+              <a-form-item label="源单编号">
+                <a-input
+                  v-model:value="filters.sourceOrderNo"
+                  allow-clear
+                  placeholder="请输入 源单编号"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #salesOrderNo>
+              <a-form-item label="销售单号">
+                <a-input
+                  v-model:value="filters.salesOrderNo"
+                  allow-clear
+                  placeholder="请输入 销售单号"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+          </ListFilterFields>
+        </ListFilterBar>
       </a-form>
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <!-- 卡片视图：搜索下方独立操作条 -->
@@ -503,6 +508,10 @@ import { findSalesOrderByOrderNo } from '@/store/salesOrderStore'
 import InboundOrderDetailPanel from './components/InboundOrderDetailPanel.vue'
 import InboundRefuseModal from './components/InboundRefuseModal.vue'
 import InboundOrderPrintModal from './components/InboundOrderPrintModal.vue'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 
 const LAYOUT_STORAGE_KEY = 'i_doms_inbound_layout'
 
@@ -523,6 +532,28 @@ const filters = reactive({
   salesOrderNo: '',
   status: undefined,
 })
+
+const filterFieldDefs = [
+  { key: 'status', label: '状态', clearTo: undefined },
+  { key: 'docNo', label: '入库单号', clearTo: '' },
+  { key: 'inboundType', label: '入库类型', clearTo: undefined },
+  { key: 'warehouse', label: '入库仓库', clearTo: undefined },
+  { key: 'inboundDateRange', label: '入库时间', clearTo: null },
+  { key: 'requisitionDept', label: '申请部门', clearTo: undefined },
+  { key: 'sourceOrderNo', label: '源单编号', clearTo: '' },
+  { key: 'salesOrderNo', label: '销售单号', clearTo: '' },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('inbound-mgmt-filter-v1', filterFieldDefs, { filters })
+
 const appliedFilters = ref({ ...filters, inboundDateRange: null })
 const selectedRowKeys = ref([])
 const pagination = reactive({ current: 1, pageSize: 10 })

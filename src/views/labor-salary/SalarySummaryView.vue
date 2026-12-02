@@ -1,48 +1,48 @@
 <template>
   <div class="salary-summary-page">
     <div class="filter-card">
-      <a-form layout="inline" class="filter-form horizontal-form">
-        <a-row :gutter="[12, 8]" style="width: 100%">
-          <a-col :xs="24" :sm="12" :md="8">
-            <a-form-item label="统计时间">
-              <a-range-picker
-                v-model:value="dateRangeValue"
-                size="small"
-                style="width: 100%"
-                :placeholder="['开始日期', '结束日期']"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="员工姓名">
-              <a-select
-                v-model:value="filters.employeeName"
-                allow-clear
-                show-search
-                size="small"
-                placeholder="请选择 员工姓名"
-                :options="employeeOptions"
-                :filter-option="filterEmployee"
-                style="width: 100%"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item class="filter-actions-item">
-              <a-space>
-                <a-button type="primary" size="small" @click="handleSearch">
-                  <SearchOutlined />
-                  搜索
-                </a-button>
-                <a-button size="small" @click="handleReset">
-                  <ClearOutlined />
-                  清空
-                </a-button>
-              </a-space>
-            </a-form-item>
-          </a-col>
-        </a-row>
+      <a-form layout="inline" class="filter-form horizontal-form" :model="filters">
+        <ListFilterBar
+          :field-count="visibleFilterCount"
+          show-filter-setting
+          @search="handleSearch"
+          @reset="handleReset"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="visibleFilterKeys">
+            <template #dateRange>
+              <a-form-item label="统计时间">
+                <a-range-picker
+                  v-model:value="dateRangeValue"
+                  size="small"
+                  style="width: 100%"
+                  :placeholder="['开始日期', '结束日期']"
+                />
+              </a-form-item>
+            </template>
+            <template #employeeName>
+              <a-form-item label="员工姓名">
+                <a-select
+                  v-model:value="filters.employeeName"
+                  allow-clear
+                  show-search
+                  size="small"
+                  placeholder="请选择 员工姓名"
+                  :options="employeeOptions"
+                  :filter-option="filterEmployee"
+                  style="width: 100%"
+                />
+              </a-form-item>
+            </template>
+          </ListFilterFields>
+        </ListFilterBar>
       </a-form>
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <div class="toolbar-row">
@@ -141,7 +141,11 @@ export default { name: 'SalarySummaryView' }
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import dayjs from 'dayjs'
-import { ClearOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons-vue'
+import { ReloadOutlined } from '@ant-design/icons-vue'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 import { employeeNameOptions } from '@/utils/employeeProfileResolver'
 import { querySalaryStats } from '@/utils/salaryStatsAggregate'
 import { reloadProcessReports } from '@/store/processReportStore'
@@ -170,6 +174,32 @@ const filters = reactive({
   endDate: defaultMonth.endDate,
   employeeName: undefined,
 })
+
+/** 工资汇总：统计时间用 startDate/endDate，筛选项展示为 dateRange */
+const filterFieldDefs = [
+  { key: 'dateRange', label: '统计时间', defaultVisible: true, clearTo: null, skipClear: true },
+  { key: 'employeeName', label: '员工姓名', defaultVisible: true, clearTo: undefined },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings: applyFilterSettingsInner,
+  openFilterSetting,
+} = useListFilterSettings('salary-summary-filter-v1', filterFieldDefs, { filters })
+
+/** 虚拟 dateRange 隐藏时清掉真实 startDate/endDate，避免看不见仍在筛 */
+function applyFilterSettings(next) {
+  applyFilterSettingsInner(next)
+  const dateHidden = filterSettings.value.some((s) => s.key === 'dateRange' && s.hidden)
+  if (dateHidden) {
+    filters.startDate = ''
+    filters.endDate = ''
+  }
+}
 
 const appliedFilters = ref({
   startDate: defaultMonth.startDate,

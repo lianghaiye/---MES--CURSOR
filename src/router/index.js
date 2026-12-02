@@ -87,6 +87,12 @@ const routes = [
     meta: { title: '外协订单打印预览', standalone: true },
   },
   {
+    path: '/procurement/outsourcing-issue/preview',
+    name: 'procurement-outsourcing-issue-preview',
+    component: () => import('@/views/procurement/OutsourcingIssuePrintPreviewView.vue'),
+    meta: { title: '发料单预览', standalone: true },
+  },
+  {
     path: '/procurement/outsourcing-receipts/preview',
     name: 'procurement-outsourcing-receipt-preview',
     component: () => import('@/views/procurement/OutsourcingReceiptPrintPreviewView.vue'),

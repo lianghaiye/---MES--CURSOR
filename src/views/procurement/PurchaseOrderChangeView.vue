@@ -2,80 +2,85 @@
   <div class="order-change-page list-page">
     <div class="filter-card">
       <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
-        <a-row :gutter="[12, 8]" style="width: 100%">
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="状态">
-              <a-select
-                v-model:value="filters.status"
-                allow-clear
-                placeholder="请选择"
-                size="small"
-                :options="purchasePriceChangeStatusOptions"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="变更单号">
-              <a-input
-                v-model:value="filters.changeNo"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="供应商">
-              <a-input
-                v-model:value="filters.supplierName"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="采购单号">
-              <a-input
-                v-model:value="filters.purchaseOrderNo"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="发起人">
-              <a-input
-                v-model:value="filters.creator"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="发起时间">
-              <a-range-picker
-                v-model:value="filters.createdRange"
-                size="small"
-                style="width: 100%"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="10">
-            <a-form-item class="filter-actions-item">
-              <a-space>
-                <a-button type="primary" size="small" @click="handleSearch">
-                  <SearchOutlined />
-                  搜索
-                </a-button>
-                <a-button size="small" @click="handleReset">清空</a-button>
-              </a-space>
-            </a-form-item>
-          </a-col>
-        </a-row>
+        <ListFilterBar
+          :field-count="visibleFilterCount"
+          show-filter-setting
+          search-text="搜索"
+          reset-text="清空"
+          @search="handleSearch"
+          @reset="handleReset"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="visibleFilterKeys">
+            <template #status>
+              <a-form-item label="状态">
+                <a-select
+                  v-model:value="filters.status"
+                  allow-clear
+                  placeholder="请选择"
+                  size="small"
+                  :options="purchasePriceChangeStatusOptions"
+                />
+              </a-form-item>
+            </template>
+            <template #changeNo>
+              <a-form-item label="变更单号">
+                <a-input
+                  v-model:value="filters.changeNo"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #supplierName>
+              <a-form-item label="供应商">
+                <a-input
+                  v-model:value="filters.supplierName"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #purchaseOrderNo>
+              <a-form-item label="采购单号">
+                <a-input
+                  v-model:value="filters.purchaseOrderNo"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #creator>
+              <a-form-item label="发起人">
+                <a-input
+                  v-model:value="filters.creator"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #createdRange>
+              <a-form-item label="发起时间">
+                <a-range-picker
+                  v-model:value="filters.createdRange"
+                  size="small"
+                  style="width: 100%"
+                />
+              </a-form-item>
+            </template>
+          </ListFilterFields>
+        </ListFilterBar>
       </a-form>
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <div class="toolbar-row">
@@ -197,7 +202,7 @@ import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import dayjs from 'dayjs'
 import { Modal, message } from 'ant-design-vue'
-import { CheckOutlined, PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons-vue'
+import { CheckOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons-vue'
 import {
   cancelPurchasePriceChange,
   getPurchasePriceChangeById,
@@ -217,6 +222,10 @@ import {
 } from '@/utils/purchasePriceChange'
 import { openCreateTab } from '@/utils/openCreateTab'
 import { useTabs } from '@/composables/useTabs'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 
 defineOptions({ name: 'PurchaseOrderChangeView' })
 
@@ -231,6 +240,26 @@ const filters = reactive({
   creator: '',
   createdRange: null,
 })
+
+const filterFieldDefs = [
+  { key: 'status', label: '状态', defaultVisible: true, clearTo: undefined },
+  { key: 'changeNo', label: '变更单号', defaultVisible: true, clearTo: '' },
+  { key: 'supplierName', label: '供应商', defaultVisible: true, clearTo: '' },
+  { key: 'purchaseOrderNo', label: '采购单号', defaultVisible: true, clearTo: '' },
+  { key: 'creator', label: '发起人', defaultVisible: true, clearTo: '' },
+  { key: 'createdRange', label: '发起时间', defaultVisible: true, clearTo: null },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('purchase-order-change-filter-v1', filterFieldDefs, { filters })
+
 const appliedFilters = ref({ ...filters, createdRange: null })
 const pagination = reactive({ current: 1, pageSize: 10 })
 const selectedRowKeys = ref([])

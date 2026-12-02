@@ -47,57 +47,65 @@
 
       <div class="filter-card">
         <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
-          <a-row :gutter="[12, 8]" style="width: 100%">
-            <a-col :xs="24" :sm="12" :md="6">
-              <a-form-item label="物料编码">
-                <a-input
-                  v-model:value="filters.itemCode"
-                  allow-clear
-                  placeholder="请输入"
-                  size="small"
-                />
-              </a-form-item>
-            </a-col>
-            <a-col :xs="24" :sm="12" :md="6">
-              <a-form-item label="物料名称">
-                <a-input
-                  v-model:value="filters.itemName"
-                  allow-clear
-                  placeholder="请输入"
-                  size="small"
-                />
-              </a-form-item>
-            </a-col>
-            <a-col :xs="24" :sm="12" :md="6">
-              <a-form-item label="型号规格">
-                <a-input
-                  v-model:value="filters.specModel"
-                  allow-clear
-                  placeholder="请输入"
-                  size="small"
-                />
-              </a-form-item>
-            </a-col>
-            <a-col :xs="24" :sm="12" :md="6">
-              <a-form-item label="材质">
-                <a-input
-                  v-model:value="filters.material"
-                  allow-clear
-                  placeholder="请输入"
-                  size="small"
-                />
-              </a-form-item>
-            </a-col>
-            <a-col :xs="24" :sm="12" :md="6">
-              <a-form-item class="filter-actions-item">
-                <a-space>
-                  <a-button type="primary" size="small" @click="applyFilter">查询</a-button>
-                  <a-button size="small" @click="resetFilters">重置</a-button>
-                </a-space>
-              </a-form-item>
-            </a-col>
-          </a-row>
+          <ListFilterBar
+            :field-count="visibleFilterCount"
+            show-filter-setting
+            search-text="查询"
+            reset-text="重置"
+            @search="applyFilter"
+            @reset="resetFilters"
+            @open-filter-setting="openFilterSetting"
+          >
+            <ListFilterFields :keys="visibleFilterKeys">
+              <template #itemCode>
+                <a-form-item label="物料编码">
+                  <a-input
+                    v-model:value="filters.itemCode"
+                    allow-clear
+                    placeholder="请输入"
+                    size="small"
+                  />
+                </a-form-item>
+              </template>
+              <template #itemName>
+                <a-form-item label="物料名称">
+                  <a-input
+                    v-model:value="filters.itemName"
+                    allow-clear
+                    placeholder="请输入"
+                    size="small"
+                  />
+                </a-form-item>
+              </template>
+              <template #specModel>
+                <a-form-item label="型号规格">
+                  <a-input
+                    v-model:value="filters.specModel"
+                    allow-clear
+                    placeholder="请输入"
+                    size="small"
+                  />
+                </a-form-item>
+              </template>
+              <template #material>
+                <a-form-item label="材质">
+                  <a-input
+                    v-model:value="filters.material"
+                    allow-clear
+                    placeholder="请输入"
+                    size="small"
+                  />
+                </a-form-item>
+              </template>
+            </ListFilterFields>
+          </ListFilterBar>
         </a-form>
+        <ListFilterSettingModal
+          v-model:open="filterSettingOpen"
+          :settings="filterSettings"
+          :default-settings="defaultFilterSettings"
+          @apply="applyFilterSettings"
+        />
       </div>
 
       <section class="panel">
@@ -222,7 +230,11 @@ export default { name: 'KitSupplyShortageDetailView' }
 </script>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 import { useRoute, useRouter } from 'vue-router'
 import dayjs from 'dayjs'
 import { message } from 'ant-design-vue'
@@ -243,8 +255,26 @@ const router = useRouter()
 const { openTab } = useTabs()
 
 const row = ref(null)
-const filters = ref(createEmptyFilters())
+const filters = reactive(createEmptyFilters())
 const applied = ref(createEmptyFilters())
+
+/** 缺件明细：物料筛选条件显隐 */
+const filterFieldDefs = [
+  { key: 'itemCode', label: '物料编码', clearTo: '' },
+  { key: 'itemName', label: '物料名称', clearTo: '' },
+  { key: 'specModel', label: '型号规格', clearTo: '' },
+  { key: 'material', label: '材质', clearTo: '' },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('kit-supply-shortage-filter-v1', filterFieldDefs, { filters })
 const allocDrawerOpen = ref(false)
 const allocFocus = ref(null)
 const allocSnapshot = ref(null)
@@ -390,11 +420,11 @@ function onAllocChanged() {
 }
 
 function applyFilter() {
-  applied.value = { ...filters.value }
+  applied.value = { ...filters }
 }
 
 function resetFilters() {
-  filters.value = createEmptyFilters()
+  Object.assign(filters, createEmptyFilters())
   applied.value = createEmptyFilters()
 }
 

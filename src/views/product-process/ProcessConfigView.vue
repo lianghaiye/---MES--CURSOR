@@ -2,66 +2,66 @@
   <div class="process-config-page">
     <div class="filter-card">
       <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
-        <a-row :gutter="[12, 8]" style="width: 100%">
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="工序名称">
-              <a-input
-                v-model:value="filters.name"
-                allow-clear
-                size="small"
-                placeholder="请输入 工序名称"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="工序分类">
-              <a-select
-                v-model:value="filters.category"
-                allow-clear
-                size="small"
-                placeholder="请选择 工序分类"
-                :options="categoryOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="资源类型">
-              <a-select
-                v-model:value="filters.resourceType"
-                allow-clear
-                size="small"
-                placeholder="请选择 资源类型"
-                :options="resourceTypeOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="状态">
-              <a-select
-                v-model:value="filters.status"
-                allow-clear
-                size="small"
-                placeholder="请选择 状态"
-                :options="statusOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="8">
-            <a-form-item class="filter-actions-item">
-              <a-space>
-                <a-button type="primary" size="small" @click="handleSearch">
-                  <SearchOutlined />
-                  搜索
-                </a-button>
-                <a-button size="small" @click="handleReset">
-                  <DeleteOutlined />
-                  清空
-                </a-button>
-              </a-space>
-            </a-form-item>
-          </a-col>
-        </a-row>
+        <ListFilterBar
+          :field-count="visibleFilterCount"
+          show-filter-setting
+          @search="handleSearch"
+          @reset="handleReset"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="visibleFilterKeys">
+            <template #name>
+              <a-form-item label="工序名称">
+                <a-input
+                  v-model:value="filters.name"
+                  allow-clear
+                  size="small"
+                  placeholder="请输入 工序名称"
+                />
+              </a-form-item>
+            </template>
+            <template #category>
+              <a-form-item label="工序分类">
+                <a-select
+                  v-model:value="filters.category"
+                  allow-clear
+                  size="small"
+                  placeholder="请选择 工序分类"
+                  :options="categoryOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #resourceType>
+              <a-form-item label="资源类型">
+                <a-select
+                  v-model:value="filters.resourceType"
+                  allow-clear
+                  size="small"
+                  placeholder="请选择 资源类型"
+                  :options="resourceTypeOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #status>
+              <a-form-item label="状态">
+                <a-select
+                  v-model:value="filters.status"
+                  allow-clear
+                  size="small"
+                  placeholder="请选择 状态"
+                  :options="statusOpts"
+                />
+              </a-form-item>
+            </template>
+          </ListFilterFields>
+        </ListFilterBar>
       </a-form>
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <div class="toolbar-row">
@@ -200,6 +200,10 @@ import { getProductionMode, isMinimalReportMode } from '@/store/businessRuleStor
 import ImportExcelModal from '@/components/ImportExcelModal.vue'
 import ImportExportHistoryModal from '@/components/ImportExportHistoryModal.vue'
 import { processRouteBundleImportDef } from '@/utils/importDefs/processRouteBundleImport'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 
 /** 极简模式列表仅展示这些工序操作标签 */
 const MINIMAL_PROCESS_OPERATION_KEYS = new Set([
@@ -220,6 +224,24 @@ const filters = reactive({
   resourceType: undefined,
   status: undefined,
 })
+
+const filterFieldDefs = [
+  { key: 'name', label: '工序名称', clearTo: '' },
+  { key: 'category', label: '工序分类', clearTo: undefined },
+  { key: 'resourceType', label: '资源类型', clearTo: undefined },
+  { key: 'status', label: '状态', clearTo: undefined },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('process-config-filter-v1', filterFieldDefs, { filters })
+
 const applied = reactive({
   name: '',
   category: undefined,

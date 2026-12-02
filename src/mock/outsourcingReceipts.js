@@ -39,6 +39,8 @@ export function createOutsourcingReceipt(partial = {}) {
     qcResult: '',
     inspector: '',
     inspectedAt: '',
+    // 入库时间：首次挂接入库单时写入
+    inboundAt: '',
     receiptStatus: '新建',
     inboundStatus: '待入库',
     remark: '',
@@ -109,6 +111,7 @@ export const mockOutsourcingReceipts = [
     qcResult: '合格',
     inspector: '质检员A',
     inspectedAt: '2026-08-05 15:20',
+    inboundAt: '2026-08-05 17:40',
     receiptStatus: '已完成',
     inboundStatus: '已入库',
     createdAt: '2026-08-05 09:00',
@@ -124,6 +127,7 @@ export const mockOutsourcingReceipts = [
         receiptQty: 10,
         unit: '根',
         receivingWarehouse: '半成品仓',
+        inboundStatus: '已入库',
       },
     ],
   }),
@@ -244,6 +248,7 @@ export const mockOutsourcingReceipts = [
     qcResult: '部分合格',
     inspector: '质检员C',
     inspectedAt: '2026-09-15 14:25',
+    inboundAt: '2026-09-15 15:10',
     receiptStatus: '已完成',
     inboundStatus: '入库中',
     createdAt: '2026-09-15 08:40',
@@ -261,6 +266,7 @@ export const mockOutsourcingReceipts = [
         receiptQty: 15,
         unit: '根',
         receivingWarehouse: '半成品仓',
+        inboundStatus: '入库中',
       },
     ],
   }),
@@ -334,7 +340,32 @@ export function cloneOutsourcingReceipts() {
   return JSON.parse(JSON.stringify(mockOutsourcingReceipts))
 }
 
+/** 明细行文本是否包含关键字（忽略大小写；空关键字视为通过） */
+function lineTextIncludes(line, fields, keyword) {
+  const kw = String(keyword || '')
+    .trim()
+    .toLowerCase()
+  if (!kw) return true
+  return fields.some((key) =>
+    String(line?.[key] || '')
+      .toLowerCase()
+      .includes(kw),
+  )
+}
+
+/**
+ * 外协收货列表筛选（对齐采购收货：含产品四条件 + 入库仓库）。
+ */
 export function filterOutsourcingReceipts(list, filters = {}) {
+  const productName = String(filters.productName || '').trim()
+  const productCode = String(filters.productCode || '').trim()
+  const specModel = String(filters.specModel || '').trim()
+  const material = String(filters.material || '').trim()
+  const receivingWarehouse = String(filters.receivingWarehouse || '').trim()
+  const hasLineFilter = Boolean(
+    productName || productCode || specModel || material || receivingWarehouse,
+  )
+
   return (list || []).filter((item) => {
     if (
       filters.receiptNo &&
@@ -351,8 +382,30 @@ export function filterOutsourcingReceipts(list, filters = {}) {
     if (filters.qcStatus && item.qcStatus !== filters.qcStatus) return false
     if (filters.inboundStatus && item.inboundStatus !== filters.inboundStatus) return false
     if (filters.receiptStatus && item.receiptStatus !== filters.receiptStatus) return false
+    // 产品/仓库：至少一条明细同时满足已填条件
+    if (hasLineFilter) {
+      const lines = item.lineItems || []
+      const hit = lines.some(
+        (line) =>
+          lineTextIncludes(line, ['itemName', 'productName'], productName) &&
+          lineTextIncludes(line, ['itemCode', 'productCode'], productCode) &&
+          lineTextIncludes(line, ['specModel'], specModel) &&
+          lineTextIncludes(line, ['material'], material) &&
+          (!receivingWarehouse || line.receivingWarehouse === receivingWarehouse),
+      )
+      if (!hit) return false
+    }
     return true
   })
+}
+
+/**
+ * 外协收货行入库状态：行上有显式状态用行；否则回退单据头。
+ * （采购收货有更细的 settle 推算；外协本期用轻量规则对齐展示）
+ */
+export function resolveOutsourcingReceiptLineInboundStatus(receipt, line) {
+  if (line?.inboundStatus) return line.inboundStatus
+  return receipt?.inboundStatus || '待入库'
 }
 
 export function generateOutsourcingReceiptNo(receipts = []) {

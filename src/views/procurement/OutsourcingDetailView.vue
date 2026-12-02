@@ -2,114 +2,119 @@
   <div class="outsourcing-detail-page">
     <div class="filter-card">
       <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
-        <a-row :gutter="[12, 8]" style="width: 100%">
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="外协单号">
-              <a-input
-                v-model:value="filters.orderNo"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="供应商">
-              <a-select
-                v-model:value="filters.supplier"
-                allow-clear
-                show-search
-                option-filter-prop="label"
-                placeholder="请选择"
-                size="small"
-                :options="supplierOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="产品名称">
-              <a-input
-                v-model:value="filters.productName"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="规格型号">
-              <a-input
-                v-model:value="filters.specModel"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="材质">
-              <a-input
-                v-model:value="filters.material"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="图号">
-              <a-input
-                v-model:value="filters.drawingNo"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="收货仓库">
-              <a-select
-                v-model:value="filters.receivingWarehouse"
-                allow-clear
-                placeholder="请选择"
-                size="small"
-                :options="warehouseOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="8">
-            <a-form-item label="计划交期">
-              <a-range-picker
-                v-model:value="filters.documentDateRange"
-                size="small"
-                style="width: 100%"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="联系人">
-              <a-select
-                v-model:value="filters.contactPerson"
-                allow-clear
-                placeholder="请选择"
-                size="small"
-                :options="contactPersonOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item class="filter-actions-item">
-              <a-space>
-                <a-button type="primary" size="small" @click="handleSearch">
-                  <SearchOutlined />
-                  搜索
-                </a-button>
-                <a-button size="small" @click="handleReset">清空</a-button>
-              </a-space>
-            </a-form-item>
-          </a-col>
-        </a-row>
+        <ListFilterBar
+          :field-count="visibleFilterCount"
+          show-filter-setting
+          search-text="搜索"
+          reset-text="清空"
+          @search="handleSearch"
+          @reset="handleReset"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="visibleFilterKeys">
+            <template #orderNo>
+              <a-form-item label="外协单号">
+                <a-input
+                  v-model:value="filters.orderNo"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #supplier>
+              <a-form-item label="供应商">
+                <a-select
+                  v-model:value="filters.supplier"
+                  allow-clear
+                  show-search
+                  option-filter-prop="label"
+                  placeholder="请选择"
+                  size="small"
+                  :options="supplierOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #productName>
+              <a-form-item label="产品名称">
+                <a-input
+                  v-model:value="filters.productName"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #specModel>
+              <a-form-item label="规格型号">
+                <a-input
+                  v-model:value="filters.specModel"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #material>
+              <a-form-item label="材质">
+                <a-input
+                  v-model:value="filters.material"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #drawingNo>
+              <a-form-item label="图号">
+                <a-input
+                  v-model:value="filters.drawingNo"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #receivingWarehouse>
+              <a-form-item label="收货仓库">
+                <a-select
+                  v-model:value="filters.receivingWarehouse"
+                  allow-clear
+                  placeholder="请选择"
+                  size="small"
+                  :options="warehouseOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #documentDateRange>
+              <a-form-item label="计划交期">
+                <a-range-picker
+                  v-model:value="filters.documentDateRange"
+                  size="small"
+                  style="width: 100%"
+                />
+              </a-form-item>
+            </template>
+            <template #contactPerson>
+              <a-form-item label="联系人">
+                <a-select
+                  v-model:value="filters.contactPerson"
+                  allow-clear
+                  placeholder="请选择"
+                  size="small"
+                  :options="contactPersonOpts"
+                />
+              </a-form-item>
+            </template>
+          </ListFilterFields>
+        </ListFilterBar>
       </a-form>
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <div class="toolbar-row">
@@ -262,7 +267,11 @@ export default { name: 'OutsourcingDetailView' }
 import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
-import { SearchOutlined, ReloadOutlined, DownOutlined } from '@ant-design/icons-vue'
+import { ReloadOutlined, DownOutlined } from '@ant-design/icons-vue'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 import {
   outsourcingOrderState,
   listOutsourcingOperators,
@@ -305,6 +314,29 @@ const filters = reactive({
   documentDateRange: null,
   contactPerson: undefined,
 })
+
+const filterFieldDefs = [
+  { key: 'orderNo', label: '外协单号', clearTo: '' },
+  { key: 'supplier', label: '供应商', clearTo: undefined },
+  { key: 'productName', label: '产品名称', clearTo: '' },
+  { key: 'specModel', label: '规格型号', clearTo: '' },
+  { key: 'material', label: '材质', clearTo: '' },
+  { key: 'drawingNo', label: '图号', clearTo: '' },
+  { key: 'receivingWarehouse', label: '收货仓库', clearTo: undefined },
+  { key: 'documentDateRange', label: '计划交期', clearTo: null },
+  { key: 'contactPerson', label: '联系人', clearTo: undefined },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('outsourcing-detail-filter-v1', filterFieldDefs, { filters })
+
 const appliedFilters = ref({ ...filters })
 const selectedRowKeys = ref([])
 const pagination = reactive({ current: 1, pageSize: 10 })

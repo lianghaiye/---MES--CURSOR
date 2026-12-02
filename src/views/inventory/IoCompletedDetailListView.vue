@@ -2,106 +2,108 @@
   <div class="io-detail-page">
     <div class="filter-card">
       <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
-        <a-row :gutter="[12, 8]" style="width: 100%">
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item :label="docNoLabel">
-              <a-input
-                v-model:value="filters.docNo"
-                allow-clear
-                size="small"
-                :placeholder="`请输入${docNoLabel}`"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item :label="docTypeLabel">
-              <a-select
-                v-model:value="filters.docType"
-                allow-clear
-                size="small"
-                :placeholder="`请选择${docTypeLabel}`"
-                :options="docTypeOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="物品名称">
-              <a-input
-                v-model:value="filters.itemName"
-                allow-clear
-                size="small"
-                placeholder="请输入物品名称"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="物品编码">
-              <a-input
-                v-model:value="filters.itemCode"
-                allow-clear
-                size="small"
-                placeholder="请输入物品编码"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="物品类型">
-              <a-select
-                v-model:value="filters.itemType"
-                allow-clear
-                size="small"
-                placeholder="请选择物品类型"
-                :options="itemTypeOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="仓库">
-              <a-select
-                v-model:value="filters.warehouse"
-                allow-clear
-                show-search
-                size="small"
-                placeholder="请选择仓库"
-                :options="warehouseOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="条码/批次号">
-              <a-input
-                v-model:value="filters.barcodeBatchNo"
-                allow-clear
-                size="small"
-                placeholder="请输入条码编号/批次号"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="过账日期">
-              <a-range-picker
-                v-model:value="filters.postingDateRange"
-                size="small"
-                style="width: 100%"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item class="filter-actions-item" label=" ">
-              <a-space :size="8">
-                <a-button type="primary" size="small" @click="handleSearch">
-                  <SearchOutlined />
-                  搜索
-                </a-button>
-                <a-button size="small" @click="handleReset">
-                  <ReloadOutlined />
-                  重置
-                </a-button>
-              </a-space>
-            </a-form-item>
-          </a-col>
-        </a-row>
+        <ListFilterBar
+          :field-count="visibleFilterCount"
+          show-filter-setting
+          search-text="搜索"
+          reset-text="重置"
+          @search="handleSearch"
+          @reset="handleReset"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="visibleFilterKeys">
+            <template #docNo>
+              <a-form-item :label="docNoLabel">
+                <a-input
+                  v-model:value="filters.docNo"
+                  allow-clear
+                  size="small"
+                  :placeholder="`请输入${docNoLabel}`"
+                />
+              </a-form-item>
+            </template>
+            <template #docType>
+              <a-form-item :label="docTypeLabel">
+                <a-select
+                  v-model:value="filters.docType"
+                  allow-clear
+                  size="small"
+                  :placeholder="`请选择${docTypeLabel}`"
+                  :options="docTypeOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #itemName>
+              <a-form-item label="物品名称">
+                <a-input
+                  v-model:value="filters.itemName"
+                  allow-clear
+                  size="small"
+                  placeholder="请输入物品名称"
+                />
+              </a-form-item>
+            </template>
+            <template #itemCode>
+              <a-form-item label="物品编码">
+                <a-input
+                  v-model:value="filters.itemCode"
+                  allow-clear
+                  size="small"
+                  placeholder="请输入物品编码"
+                />
+              </a-form-item>
+            </template>
+            <template #itemType>
+              <a-form-item label="物品类型">
+                <a-select
+                  v-model:value="filters.itemType"
+                  allow-clear
+                  size="small"
+                  placeholder="请选择物品类型"
+                  :options="itemTypeOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #warehouse>
+              <a-form-item label="仓库">
+                <a-select
+                  v-model:value="filters.warehouse"
+                  allow-clear
+                  show-search
+                  size="small"
+                  placeholder="请选择仓库"
+                  :options="warehouseOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #barcodeBatchNo>
+              <a-form-item label="条码/批次号">
+                <a-input
+                  v-model:value="filters.barcodeBatchNo"
+                  allow-clear
+                  size="small"
+                  placeholder="请输入条码编号/批次号"
+                />
+              </a-form-item>
+            </template>
+            <template #postingDateRange>
+              <a-form-item label="过账日期">
+                <a-range-picker
+                  v-model:value="filters.postingDateRange"
+                  size="small"
+                  style="width: 100%"
+                />
+              </a-form-item>
+            </template>
+          </ListFilterFields>
+        </ListFilterBar>
       </a-form>
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <div class="toolbar-row list-action-card">
@@ -200,7 +202,11 @@
 <script setup>
 import { computed, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ReloadOutlined, SearchOutlined } from '@ant-design/icons-vue'
+import { ReloadOutlined } from '@ant-design/icons-vue'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 import { useTabs } from '@/composables/useTabs'
 import { useTableColumnSettings } from '@/composables/useTableColumnSettings'
 import { useListExport } from '@/composables/useListExport'
@@ -243,8 +249,31 @@ const filters = reactive({
   itemType: undefined,
   warehouse: undefined,
   barcodeBatchNo: '',
-  postingDateRange: undefined,
+  postingDateRange: null,
 })
+
+/** 入/出库详情共用一套搜索条件配置（路由仅影响列表数据与列标题） */
+const filterFieldDefs = [
+  { key: 'docNo', label: '单号', clearTo: '' },
+  { key: 'docType', label: '单据类型', clearTo: undefined },
+  { key: 'itemName', label: '物品名称', clearTo: '' },
+  { key: 'itemCode', label: '物品编码', clearTo: '' },
+  { key: 'itemType', label: '物品类型', clearTo: undefined },
+  { key: 'warehouse', label: '仓库', clearTo: undefined },
+  { key: 'barcodeBatchNo', label: '条码/批次号', clearTo: '' },
+  { key: 'postingDateRange', label: '过账日期', clearTo: null },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('io-completed-detail-filter-v1', filterFieldDefs, { filters })
+
 const appliedFilters = ref({ ...filters })
 const selectedRowKeys = ref([])
 const pagination = reactive({ current: 1, pageSize: 10 })
@@ -389,7 +418,7 @@ function handleReset() {
     itemType: undefined,
     warehouse: undefined,
     barcodeBatchNo: '',
-    postingDateRange: undefined,
+    postingDateRange: null,
   })
   handleSearch()
 }

@@ -2,65 +2,70 @@
   <div class="transfer-page list-page">
     <div class="filter-card">
       <a-form layout="inline" :model="filters" class="filter-form horizontal-form">
-        <a-row :gutter="[12, 8]" style="width: 100%">
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="调拨单号">
-              <a-input
-                v-model:value="filters.docNo"
-                size="small"
-                allow-clear
-                placeholder="请输入 调拨单号"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="调出仓库">
-              <a-select
-                v-model:value="filters.fromWarehouse"
-                size="small"
-                allow-clear
-                show-search
-                placeholder="请选择 调出仓库"
-                :options="warehouseOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="调入仓库">
-              <a-select
-                v-model:value="filters.toWarehouse"
-                size="small"
-                allow-clear
-                show-search
-                placeholder="请选择 调入仓库"
-                :options="warehouseOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="状态">
-              <a-select
-                v-model:value="filters.status"
-                size="small"
-                allow-clear
-                placeholder="请选择 状态"
-                :options="statusOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item class="filter-actions-item">
-              <a-space>
-                <a-button type="primary" size="small" @click="handleSearch">
-                  <SearchOutlined />
-                  搜索
-                </a-button>
-                <a-button size="small" @click="handleReset">清空</a-button>
-              </a-space>
-            </a-form-item>
-          </a-col>
-        </a-row>
+        <ListFilterBar
+          :field-count="visibleFilterCount"
+          show-filter-setting
+          search-text="搜索"
+          reset-text="清空"
+          @search="handleSearch"
+          @reset="handleReset"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="visibleFilterKeys">
+            <template #docNo>
+              <a-form-item label="调拨单号">
+                <a-input
+                  v-model:value="filters.docNo"
+                  size="small"
+                  allow-clear
+                  placeholder="请输入 调拨单号"
+                />
+              </a-form-item>
+            </template>
+            <template #fromWarehouse>
+              <a-form-item label="调出仓库">
+                <a-select
+                  v-model:value="filters.fromWarehouse"
+                  size="small"
+                  allow-clear
+                  show-search
+                  placeholder="请选择 调出仓库"
+                  :options="warehouseOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #toWarehouse>
+              <a-form-item label="调入仓库">
+                <a-select
+                  v-model:value="filters.toWarehouse"
+                  size="small"
+                  allow-clear
+                  show-search
+                  placeholder="请选择 调入仓库"
+                  :options="warehouseOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #status>
+              <a-form-item label="状态">
+                <a-select
+                  v-model:value="filters.status"
+                  size="small"
+                  allow-clear
+                  placeholder="请选择 状态"
+                  :options="statusOpts"
+                />
+              </a-form-item>
+            </template>
+          </ListFilterFields>
+        </ListFilterBar>
       </a-form>
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <div class="toolbar-row">
@@ -217,6 +222,10 @@ import { findCreatePageByListPath } from '@/config/createPages'
 import { openCreateTab } from '@/utils/openCreateTab'
 import { useTabs } from '@/composables/useTabs'
 import InventoryDocRefuseModal from './components/InventoryDocRefuseModal.vue'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 
 defineOptions({ name: 'TransferManagementView' })
 
@@ -229,6 +238,24 @@ const filters = reactive({
   toWarehouse: undefined,
   status: undefined,
 })
+
+const filterFieldDefs = [
+  { key: 'docNo', label: '调拨单号', clearTo: '' },
+  { key: 'fromWarehouse', label: '调出仓库', clearTo: undefined },
+  { key: 'toWarehouse', label: '调入仓库', clearTo: undefined },
+  { key: 'status', label: '状态', clearTo: undefined },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('transfer-mgmt-filter-v1', filterFieldDefs, { filters })
+
 const appliedFilters = ref({ ...filters })
 const selectedRowKeys = ref([])
 const pagination = reactive({ current: 1, pageSize: 10 })

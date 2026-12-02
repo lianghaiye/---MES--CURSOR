@@ -10,113 +10,118 @@
     <template v-if="viewTab === 'ledger'">
       <div class="filter-card">
         <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
-          <a-row :gutter="[12, 8]" style="width: 100%">
-            <a-col :xs="24" :sm="12" :md="6">
-              <a-form-item label="所属仓库">
-                <a-select
-                  v-model:value="filters.warehouse"
-                  allow-clear
-                  placeholder="请选择"
-                  size="small"
-                  :options="warehouseOpts"
-                />
-              </a-form-item>
-            </a-col>
-            <a-col :xs="24" :sm="12" :md="6">
-              <a-form-item label="类型">
-                <a-select
-                  v-model:value="filters.materialType"
-                  allow-clear
-                  placeholder="请选择"
-                  size="small"
-                  :options="materialTypeOpts"
-                />
-              </a-form-item>
-            </a-col>
-            <a-col :xs="24" :sm="12" :md="6">
-              <a-form-item label="产品编码">
-                <a-input
-                  v-model:value="filters.itemCode"
-                  allow-clear
-                  placeholder="编码 / SKU / 产品族"
-                  size="small"
-                />
-              </a-form-item>
-            </a-col>
-            <a-col :xs="24" :sm="12" :md="6">
-              <a-form-item label="产品名称">
-                <a-input
-                  v-model:value="filters.itemName"
-                  allow-clear
-                  placeholder="请输入"
-                  size="small"
-                />
-              </a-form-item>
-            </a-col>
-            <a-col :xs="24" :sm="12" :md="6">
-              <a-form-item label="规格型号">
-                <a-input
-                  v-model:value="filters.specModel"
-                  allow-clear
-                  placeholder="请输入"
-                  size="small"
-                />
-              </a-form-item>
-            </a-col>
-            <a-col :xs="24" :sm="12" :md="6">
-              <a-form-item label="材质">
-                <a-input
-                  v-model:value="filters.material"
-                  allow-clear
-                  placeholder="请输入"
-                  size="small"
-                />
-              </a-form-item>
-            </a-col>
-            <a-col :xs="24" :sm="12" :md="6">
-              <a-form-item label="图号">
-                <a-input
-                  v-model:value="filters.drawingNo"
-                  allow-clear
-                  placeholder="请输入"
-                  size="small"
-                />
-              </a-form-item>
-            </a-col>
-            <a-col :xs="24" :sm="12" :md="8">
-              <a-form-item label="库存数量">
-                <a-space :size="4">
-                  <a-input-number
-                    v-model:value="filters.stockQtyMin"
+          <ListFilterBar
+            :field-count="tabVisibleFilterCount"
+            show-filter-setting
+            search-text="搜索"
+            reset-text="清空"
+            @search="handleSearch"
+            @reset="handleReset"
+            @open-filter-setting="openFilterSetting"
+          >
+            <ListFilterFields :keys="tabVisibleFilterKeys">
+              <template #warehouse>
+                <a-form-item label="所属仓库">
+                  <a-select
+                    v-model:value="filters.warehouse"
+                    allow-clear
+                    placeholder="请选择"
                     size="small"
-                    placeholder="最小值"
-                    :min="0"
-                    style="width: 100px"
+                    :options="warehouseOpts"
                   />
-                  <span>—</span>
-                  <a-input-number
-                    v-model:value="filters.stockQtyMax"
+                </a-form-item>
+              </template>
+              <template #materialType>
+                <a-form-item label="类型">
+                  <a-select
+                    v-model:value="filters.materialType"
+                    allow-clear
+                    placeholder="请选择"
                     size="small"
-                    placeholder="最大值"
-                    :min="0"
-                    style="width: 100px"
+                    :options="materialTypeOpts"
                   />
-                </a-space>
-              </a-form-item>
-            </a-col>
-            <a-col :xs="24" :sm="12" :md="6">
-              <a-form-item class="filter-actions-item">
-                <a-space>
-                  <a-button type="primary" size="small" @click="handleSearch">
-                    <SearchOutlined />
-                    搜索
-                  </a-button>
-                  <a-button size="small" @click="handleReset">清空</a-button>
-                </a-space>
-              </a-form-item>
-            </a-col>
-          </a-row>
+                </a-form-item>
+              </template>
+              <template #itemCode>
+                <a-form-item label="产品编码">
+                  <a-input
+                    v-model:value="filters.itemCode"
+                    allow-clear
+                    placeholder="编码 / SKU / 产品族"
+                    size="small"
+                  />
+                </a-form-item>
+              </template>
+              <template #itemName>
+                <a-form-item label="产品名称">
+                  <a-input
+                    v-model:value="filters.itemName"
+                    allow-clear
+                    placeholder="请输入"
+                    size="small"
+                  />
+                </a-form-item>
+              </template>
+              <template #specModel>
+                <a-form-item label="规格型号">
+                  <a-input
+                    v-model:value="filters.specModel"
+                    allow-clear
+                    placeholder="请输入"
+                    size="small"
+                  />
+                </a-form-item>
+              </template>
+              <template #material>
+                <a-form-item label="材质">
+                  <a-input
+                    v-model:value="filters.material"
+                    allow-clear
+                    placeholder="请输入"
+                    size="small"
+                  />
+                </a-form-item>
+              </template>
+              <template #drawingNo>
+                <a-form-item label="图号">
+                  <a-input
+                    v-model:value="filters.drawingNo"
+                    allow-clear
+                    placeholder="请输入"
+                    size="small"
+                  />
+                </a-form-item>
+              </template>
+              <template #stockQtyMin>
+                <a-form-item label="库存数量">
+                  <a-space :size="4">
+                    <a-input-number
+                      v-model:value="filters.stockQtyMin"
+                      size="small"
+                      placeholder="最小值"
+                      :min="0"
+                      style="width: 100px"
+                    />
+                    <span>—</span>
+                    <a-input-number
+                      v-model:value="filters.stockQtyMax"
+                      size="small"
+                      placeholder="最大值"
+                      :min="0"
+                      style="width: 100px"
+                    />
+                  </a-space>
+                </a-form-item>
+              </template>
+            </ListFilterFields>
+          </ListFilterBar>
         </a-form>
+        <ListFilterSettingModal
+          v-model:open="filterSettingOpen"
+          :settings="filterSettings"
+          :default-settings="defaultFilterSettings"
+          @apply="applyFilterSettings"
+        />
       </div>
 
       <div class="toolbar-row">
@@ -235,100 +240,108 @@
 
     <template v-else>
       <div class="filter-card">
-        <a-form :model="batchFilters" layout="inline" class="filter-form horizontal-form">
-          <a-row :gutter="[12, 8]" style="width: 100%">
-            <a-col :xs="24" :sm="12" :md="6">
-              <a-form-item label="销售订单号">
-                <a-input
-                  v-model:value="batchFilters.salesOrderNo"
-                  allow-clear
-                  placeholder="按销售单号筛选"
-                  size="small"
-                />
-              </a-form-item>
-            </a-col>
-            <a-col :xs="24" :sm="12" :md="6">
-              <a-form-item label="批次号">
-                <a-input
-                  v-model:value="batchFilters.batchNo"
-                  allow-clear
-                  placeholder="批次号"
-                  size="small"
-                />
-              </a-form-item>
-            </a-col>
-            <a-col :xs="24" :sm="12" :md="6">
-              <a-form-item label="产品编码">
-                <a-input
-                  v-model:value="batchFilters.itemCode"
-                  allow-clear
-                  placeholder="产品编码"
-                  size="small"
-                />
-              </a-form-item>
-            </a-col>
-            <a-col :xs="24" :sm="12" :md="6">
-              <a-form-item label="产品名称">
-                <a-input
-                  v-model:value="batchFilters.itemName"
-                  allow-clear
-                  placeholder="产品名称"
-                  size="small"
-                />
-              </a-form-item>
-            </a-col>
-            <a-col :xs="24" :sm="12" :md="6">
-              <a-form-item label="规格型号">
-                <a-input
-                  v-model:value="batchFilters.specModel"
-                  allow-clear
-                  placeholder="规格型号"
-                  size="small"
-                />
-              </a-form-item>
-            </a-col>
-            <a-col :xs="24" :sm="12" :md="6">
-              <a-form-item label="材质">
-                <a-input
-                  v-model:value="batchFilters.material"
-                  allow-clear
-                  placeholder="材质"
-                  size="small"
-                />
-              </a-form-item>
-            </a-col>
-            <a-col :xs="24" :sm="12" :md="6">
-              <a-form-item label="仓库">
-                <a-select
-                  v-model:value="batchFilters.warehouse"
-                  allow-clear
-                  placeholder="请选择"
-                  size="small"
-                  :options="warehouseOpts"
-                />
-              </a-form-item>
-            </a-col>
-            <a-col :xs="24" :sm="12" :md="6">
-              <a-form-item label="归属">
-                <a-select
-                  v-model:value="batchFilters.ownership"
-                  allow-clear
-                  placeholder="全部"
-                  size="small"
-                  :options="ownershipOpts"
-                />
-              </a-form-item>
-            </a-col>
-            <a-col :xs="24" :sm="12" :md="6">
-              <a-form-item>
-                <a-space>
-                  <a-button type="primary" size="small" @click="handleBatchSearch">搜索</a-button>
-                  <a-button size="small" @click="handleBatchReset">清空</a-button>
-                </a-space>
-              </a-form-item>
-            </a-col>
-          </a-row>
+        <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
+          <ListFilterBar
+            :field-count="tabVisibleFilterCount"
+            show-filter-setting
+            search-text="搜索"
+            reset-text="清空"
+            @search="handleBatchSearch"
+            @reset="handleBatchReset"
+            @open-filter-setting="openFilterSetting"
+          >
+            <ListFilterFields :keys="tabVisibleFilterKeys">
+              <template #salesOrderNo>
+                <a-form-item label="销售订单号">
+                  <a-input
+                    v-model:value="filters.salesOrderNo"
+                    allow-clear
+                    placeholder="按销售单号筛选"
+                    size="small"
+                  />
+                </a-form-item>
+              </template>
+              <template #batchNo>
+                <a-form-item label="批次号">
+                  <a-input
+                    v-model:value="filters.batchNo"
+                    allow-clear
+                    placeholder="批次号"
+                    size="small"
+                  />
+                </a-form-item>
+              </template>
+              <template #itemCode>
+                <a-form-item label="产品编码">
+                  <a-input
+                    v-model:value="filters.itemCode"
+                    allow-clear
+                    placeholder="产品编码"
+                    size="small"
+                  />
+                </a-form-item>
+              </template>
+              <template #itemName>
+                <a-form-item label="产品名称">
+                  <a-input
+                    v-model:value="filters.itemName"
+                    allow-clear
+                    placeholder="产品名称"
+                    size="small"
+                  />
+                </a-form-item>
+              </template>
+              <template #specModel>
+                <a-form-item label="规格型号">
+                  <a-input
+                    v-model:value="filters.specModel"
+                    allow-clear
+                    placeholder="规格型号"
+                    size="small"
+                  />
+                </a-form-item>
+              </template>
+              <template #material>
+                <a-form-item label="材质">
+                  <a-input
+                    v-model:value="filters.material"
+                    allow-clear
+                    placeholder="材质"
+                    size="small"
+                  />
+                </a-form-item>
+              </template>
+              <template #warehouse>
+                <a-form-item label="仓库">
+                  <a-select
+                    v-model:value="filters.warehouse"
+                    allow-clear
+                    placeholder="请选择"
+                    size="small"
+                    :options="warehouseOpts"
+                  />
+                </a-form-item>
+              </template>
+              <template #ownership>
+                <a-form-item label="归属">
+                  <a-select
+                    v-model:value="filters.ownership"
+                    allow-clear
+                    placeholder="全部"
+                    size="small"
+                    :options="ownershipOpts"
+                  />
+                </a-form-item>
+              </template>
+            </ListFilterFields>
+          </ListFilterBar>
         </a-form>
+        <ListFilterSettingModal
+          v-model:open="filterSettingOpen"
+          :settings="filterSettings"
+          :default-settings="defaultFilterSettings"
+          @apply="applyFilterSettings"
+        />
       </div>
       <div class="table-card">
         <a-table
@@ -698,12 +711,7 @@ import { computed, h, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import dayjs from 'dayjs'
 import { message } from 'ant-design-vue'
-import {
-  SearchOutlined,
-  ReloadOutlined,
-  DownOutlined,
-  InfoCircleOutlined,
-} from '@ant-design/icons-vue'
+import { ReloadOutlined, DownOutlined, InfoCircleOutlined } from '@ant-design/icons-vue'
 import { stockState } from '@/store/stockStore'
 import {
   listBatches,
@@ -728,6 +736,10 @@ import {
   salesStockAllocationState,
 } from '@/store/salesStockAllocationStore'
 import { warehouseOptions } from '@/mock/purchaseOrderOptions'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 import TableColumnSettingDrawer from '@/components/TableColumnSettingDrawer.vue'
 import TableColumnSettingButton from '@/components/TableColumnSettingButton.vue'
 import ExportExcelModal from '@/components/ExportExcelModal.vue'
@@ -786,6 +798,7 @@ function demoStockPinRank(itemCode) {
 const route = useRoute()
 const router = useRouter()
 const viewTab = ref('ledger')
+/** 库存台账 / 按批次查询共用 filters，Tab 切换时由 tabVisibleFilterKeys 控制展示 */
 const filters = reactive({
   warehouse: undefined,
   materialType: undefined,
@@ -796,24 +809,70 @@ const filters = reactive({
   drawingNo: '',
   stockQtyMin: undefined,
   stockQtyMax: undefined,
+  salesOrderNo: '',
+  batchNo: '',
+  ownership: undefined,
 })
+
+const filterFieldDefs = [
+  { key: 'warehouse', label: '仓库', clearTo: undefined },
+  { key: 'materialType', label: '类型', clearTo: undefined },
+  { key: 'itemCode', label: '产品编码', clearTo: '' },
+  { key: 'itemName', label: '产品名称', clearTo: '' },
+  { key: 'specModel', label: '规格型号', clearTo: '' },
+  { key: 'material', label: '材质', clearTo: '' },
+  { key: 'drawingNo', label: '图号', clearTo: '' },
+  { key: 'stockQtyMin', label: '库存数量', clearTo: undefined },
+  { key: 'stockQtyMax', label: '库存数量上限', defaultVisible: false, clearTo: undefined },
+  { key: 'salesOrderNo', label: '销售订单号', clearTo: '' },
+  { key: 'batchNo', label: '批次号', clearTo: '' },
+  { key: 'ownership', label: '归属', clearTo: undefined },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('inventory-detail-filter-v1', filterFieldDefs, { filters })
+
+const LEDGER_FILTER_KEYS = new Set([
+  'warehouse',
+  'materialType',
+  'itemCode',
+  'itemName',
+  'specModel',
+  'material',
+  'drawingNo',
+  'stockQtyMin',
+])
+const BATCH_FILTER_KEYS = new Set([
+  'salesOrderNo',
+  'batchNo',
+  'itemCode',
+  'itemName',
+  'specModel',
+  'material',
+  'warehouse',
+  'ownership',
+])
+
+/** 当前视图 Tab 下应渲染的筛选 key */
+const tabVisibleFilterKeys = computed(() => {
+  const allowed = viewTab.value === 'ledger' ? LEDGER_FILTER_KEYS : BATCH_FILTER_KEYS
+  return visibleFilterKeys.value.filter((key) => allowed.has(key))
+})
+const tabVisibleFilterCount = computed(() => tabVisibleFilterKeys.value.length)
+
 const appliedFilters = ref({ ...filters })
 const selectedRowKeys = ref([])
 const pagination = reactive({ current: 1, pageSize: 10 })
 
 const materialTypeOpts = inventoryMaterialTypeOptions.map((v) => ({ label: v, value: v }))
 
-const batchFilters = reactive({
-  salesOrderNo: '',
-  batchNo: '',
-  itemCode: '',
-  itemName: '',
-  specModel: '',
-  material: '',
-  warehouse: undefined,
-  ownership: undefined,
-})
-const appliedBatchFilters = ref({ ...batchFilters })
+const appliedBatchFilters = ref(pickBatchApplied(filters))
 
 const batchDrawerOpen = ref(false)
 const batchDrawerRow = ref(null)
@@ -1736,12 +1795,26 @@ function handleReset() {
   selectedRowKeys.value = []
 }
 
+/** 从共用 filters 摘出批次 Tab 生效字段 */
+function pickBatchApplied(src) {
+  return {
+    salesOrderNo: src.salesOrderNo,
+    batchNo: src.batchNo,
+    itemCode: src.itemCode,
+    itemName: src.itemName,
+    specModel: src.specModel,
+    material: src.material,
+    warehouse: src.warehouse,
+    ownership: src.ownership,
+  }
+}
+
 function handleBatchSearch() {
-  appliedBatchFilters.value = { ...batchFilters }
+  appliedBatchFilters.value = pickBatchApplied(filters)
 }
 
 function handleBatchReset() {
-  Object.assign(batchFilters, {
+  Object.assign(filters, {
     salesOrderNo: '',
     batchNo: '',
     itemCode: '',
@@ -1751,7 +1824,7 @@ function handleBatchReset() {
     warehouse: undefined,
     ownership: undefined,
   })
-  appliedBatchFilters.value = { ...batchFilters }
+  appliedBatchFilters.value = pickBatchApplied(filters)
 }
 
 function openBatchDrawer(record) {
@@ -1830,8 +1903,8 @@ watch(
   (no) => {
     if (!no) return
     viewTab.value = 'batches'
-    batchFilters.salesOrderNo = String(no)
-    appliedBatchFilters.value = { ...batchFilters }
+    filters.salesOrderNo = String(no)
+    appliedBatchFilters.value = pickBatchApplied(filters)
   },
   { immediate: true },
 )

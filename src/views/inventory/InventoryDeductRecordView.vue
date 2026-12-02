@@ -9,63 +9,70 @@
 
     <div class="filter-card">
       <a-form layout="inline" class="filter-form horizontal-form" :model="filters">
-        <a-row :gutter="[12, 8]" style="width: 100%">
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="工单/领料单号">
-              <a-input
-                v-model:value="filters.workOrderNo"
-                allow-clear
-                size="small"
-                placeholder="搜索工单号或领料单号"
-                @press-enter="handleSearch"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="扣减状态">
-              <a-select
-                v-model:value="filters.status"
-                :options="statusOptions"
-                size="small"
-                placeholder="全部"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="仓库">
-              <a-select
-                v-model:value="filters.warehouse"
-                :options="warehouseOptions"
-                size="small"
-                placeholder="全部仓库"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="日期">
-              <a-date-picker
-                v-model:value="filters.date"
-                allow-clear
-                size="small"
-                value-format="YYYY-MM-DD"
-                placeholder="选择日期"
-                style="width: 100%"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item class="filter-actions-item">
-              <a-space :size="8">
-                <a-button type="primary" size="small" @click="handleSearch">
-                  <SearchOutlined />
-                  搜索
-                </a-button>
-                <a-button size="small" @click="handleReset">清空</a-button>
-              </a-space>
-            </a-form-item>
-          </a-col>
-        </a-row>
+        <ListFilterBar
+          :field-count="visibleFilterCount"
+          show-filter-setting
+          search-text="搜索"
+          reset-text="清空"
+          @search="handleSearch"
+          @reset="handleReset"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="visibleFilterKeys">
+            <template #workOrderNo>
+              <a-form-item label="工单/领料单号">
+                <a-input
+                  v-model:value="filters.workOrderNo"
+                  allow-clear
+                  size="small"
+                  placeholder="搜索工单号或领料单号"
+                  @press-enter="handleSearch"
+                />
+              </a-form-item>
+            </template>
+            <template #status>
+              <a-form-item label="扣减状态">
+                <a-select
+                  v-model:value="filters.status"
+                  :options="statusOptions"
+                  allow-clear
+                  size="small"
+                  placeholder="全部"
+                />
+              </a-form-item>
+            </template>
+            <template #warehouse>
+              <a-form-item label="仓库">
+                <a-select
+                  v-model:value="filters.warehouse"
+                  :options="warehouseOptions"
+                  allow-clear
+                  size="small"
+                  placeholder="全部仓库"
+                />
+              </a-form-item>
+            </template>
+            <template #date>
+              <a-form-item label="日期">
+                <a-date-picker
+                  v-model:value="filters.date"
+                  allow-clear
+                  size="small"
+                  value-format="YYYY-MM-DD"
+                  placeholder="选择日期"
+                  style="width: 100%"
+                />
+              </a-form-item>
+            </template>
+          </ListFilterFields>
+        </ListFilterBar>
       </a-form>
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <div class="toolbar-row">
@@ -191,7 +198,7 @@ export default { name: 'InventoryDeductRecordView' }
 import { computed, createVNode, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'
-import { ExclamationCircleOutlined, SearchOutlined } from '@ant-design/icons-vue'
+import { ExclamationCircleOutlined } from '@ant-design/icons-vue'
 import {
   MATERIAL_DEDUCT_STATUS,
   MATERIAL_DEDUCT_STATUS_OPTIONS,
@@ -211,6 +218,10 @@ import { useTabs } from '@/composables/useTabs'
 import { openCreateTab } from '@/utils/openCreateTab'
 import { openInventoryDeductSourceDoc } from '@/utils/openInventoryDeductSourceDoc'
 import ListPeriodStatsPanel from '@/components/ListPeriodStatsPanel.vue'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 import ExportExcelModal from '@/components/ExportExcelModal.vue'
 import { useListExport } from '@/composables/useListExport'
 import {
@@ -225,10 +236,29 @@ const STATUS = MATERIAL_DEDUCT_STATUS
 
 const filters = reactive({
   workOrderNo: '',
-  status: '',
-  warehouse: '',
+  status: undefined,
+  warehouse: undefined,
   date: undefined,
 })
+
+/** 搜索条件元数据：供自定义显隐与隐藏时清空 */
+const filterFieldDefs = [
+  { key: 'workOrderNo', label: '工单/领料单号', clearTo: '' },
+  { key: 'status', label: '扣减状态', clearTo: undefined },
+  { key: 'warehouse', label: '仓库', clearTo: undefined },
+  { key: 'date', label: '日期', clearTo: undefined },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('inventory-deduct-record-filter-v1', filterFieldDefs, { filters })
+
 const appliedFilters = ref({ ...filters })
 
 const pagination = reactive({
@@ -251,7 +281,7 @@ const warehouseOptions = computed(() => {
       })
     }
   })
-  return [{ label: '全部仓库', value: '' }, ...map.values()]
+  return [...map.values()]
 })
 
 const stats = computed(() => materialRequisitionState.stats)
@@ -348,10 +378,12 @@ function handleSearch() {
 }
 
 function handleReset() {
-  filters.workOrderNo = ''
-  filters.status = ''
-  filters.warehouse = ''
-  filters.date = undefined
+  Object.assign(filters, {
+    workOrderNo: '',
+    status: undefined,
+    warehouse: undefined,
+    date: undefined,
+  })
   handleSearch()
 }
 

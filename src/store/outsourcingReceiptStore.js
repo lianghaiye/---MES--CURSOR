@@ -9,7 +9,8 @@ import { persistJson, safeSetItem } from '@/utils/safeStorage'
 
 const STORAGE_KEY = 'i_doms_outsourcing_receipts'
 const SEED_VERSION_KEY = 'i_doms_outsourcing_receipts_seed_v'
-const CURRENT_SEED_VERSION = '5'
+// v6：补 inboundAt(入库时间) 等列表明细字段
+const CURRENT_SEED_VERSION = '6'
 
 const UNFINISHED_QC_STATUSES = new Set(['未质检', '质检中'])
 const UNFINISHED_INBOUND_STATUSES = new Set(['入库中', '部分入库'])
@@ -96,6 +97,8 @@ function normalizeReceipt(row) {
   if (!r.updatedAt) r.updatedAt = r.createdAt || dayjs().format('YYYY-MM-DD HH:mm')
   if (!Array.isArray(r.lineItems)) r.lineItems = []
   if (!r.qcStatus) r.qcStatus = '未质检'
+  if (r.inboundAt == null) r.inboundAt = ''
+  if (r.inspectedAt == null) r.inspectedAt = ''
   return r
 }
 
@@ -166,22 +169,23 @@ export function attachReceiptQcSheet(id, { qcNo, qcStatus = '质检中' } = {}) 
 
 export function attachReceiptInboundOrder(
   id,
-  { inboundOrderNo, inboundOrderId, inboundStatus } = {},
+  { inboundOrderNo, inboundOrderId, inboundStatus, inboundAt } = {},
 ) {
+  const current = getOutsourcingReceiptById(id)
   const patch = {}
   if (inboundOrderNo) patch.inboundOrderNo = inboundOrderNo
   if (inboundOrderId) {
-    const current = getOutsourcingReceiptById(id)
     const ids = new Set(current?.inboundOrderIds || [])
     ids.add(inboundOrderId)
     patch.inboundOrderIds = [...ids]
   }
   if (inboundStatus) patch.inboundStatus = inboundStatus
-  else if (
-    !getOutsourcingReceiptById(id)?.inboundStatus ||
-    getOutsourcingReceiptById(id)?.inboundStatus === '待入库'
-  ) {
+  else if (!current?.inboundStatus || current?.inboundStatus === '待入库') {
     patch.inboundStatus = '入库中'
+  }
+  // 首次挂接入库单时写入入库时间（对齐采购收货）
+  if (!String(current?.inboundAt || '').trim()) {
+    patch.inboundAt = inboundAt || dayjs().format('YYYY-MM-DD HH:mm:ss')
   }
   return updateOutsourcingReceipt(id, patch)
 }

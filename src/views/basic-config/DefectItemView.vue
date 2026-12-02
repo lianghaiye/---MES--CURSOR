@@ -2,43 +2,43 @@
   <div class="defect-item-page">
     <div class="filter-card">
       <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
-        <a-row :gutter="[12, 8]" style="width: 100%">
-          <a-col :xs="24" :sm="12" :md="8">
-            <a-form-item label="不良品项编号">
-              <a-input
-                v-model:value="filters.code"
-                allow-clear
-                size="small"
-                placeholder="请输入不良品项编号"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="8">
-            <a-form-item label="不良品项名称">
-              <a-input
-                v-model:value="filters.name"
-                allow-clear
-                size="small"
-                placeholder="请输入不良品项名称"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="8">
-            <a-form-item class="filter-actions-item">
-              <a-space>
-                <a-button type="primary" size="small" @click="handleSearch">
-                  <SearchOutlined />
-                  查询
-                </a-button>
-                <a-button size="small" @click="handleReset">
-                  <DeleteOutlined />
-                  清空
-                </a-button>
-              </a-space>
-            </a-form-item>
-          </a-col>
-        </a-row>
+        <ListFilterBar
+          :field-count="visibleFilterCount"
+          show-filter-setting
+          @search="handleSearch"
+          @reset="handleReset"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="visibleFilterKeys">
+            <template #code>
+              <a-form-item label="不良品项编号">
+                <a-input
+                  v-model:value="filters.code"
+                  allow-clear
+                  size="small"
+                  placeholder="请输入不良品项编号"
+                />
+              </a-form-item>
+            </template>
+            <template #name>
+              <a-form-item label="不良品项名称">
+                <a-input
+                  v-model:value="filters.name"
+                  allow-clear
+                  size="small"
+                  placeholder="请输入不良品项名称"
+                />
+              </a-form-item>
+            </template>
+          </ListFilterFields>
+        </ListFilterBar>
       </a-form>
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <div class="toolbar-row">
@@ -137,9 +137,12 @@ import {
   ImportOutlined,
   PlusOutlined,
   ReloadOutlined,
-  SearchOutlined,
   SettingOutlined,
 } from '@ant-design/icons-vue'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 import DefectItemFormModal from './components/DefectItemFormModal.vue'
 import CompanyDefectWageSettingsModal from './components/CompanyDefectWageSettingsModal.vue'
 import CompanyDefectWageSettingsPanel from './components/CompanyDefectWageSettingsPanel.vue'
@@ -152,6 +155,23 @@ const router = useRouter()
 const { openTab } = useTabs()
 
 const filters = reactive({ code: '', name: '' })
+
+/** 不良品项列表搜索条件元数据 */
+const filterFieldDefs = [
+  { key: 'code', label: '不良品项编号', defaultVisible: true, clearTo: '' },
+  { key: 'name', label: '不良品项名称', defaultVisible: true, clearTo: '' },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('defect-item-list-filter-v1', filterFieldDefs, { filters })
+
 const applied = reactive({ code: '', name: '' })
 const selectedRowKeys = ref([])
 const modalOpen = ref(false)

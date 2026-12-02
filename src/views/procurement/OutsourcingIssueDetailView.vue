@@ -27,6 +27,7 @@
             />
           </div>
           <a-space :size="8">
+            <a-button size="small" @click="openPrint">打印</a-button>
             <a-button size="small" @click="goBack">返回列表</a-button>
           </a-space>
         </div>
@@ -40,6 +41,8 @@
           </a-tabs>
         </div>
       </div>
+
+      <OutsourcingIssuePrintModal v-model:open="printModalOpen" :record="record" />
 
       <div class="tab-body">
         <template v-if="activeTab === 'basic'">
@@ -97,7 +100,7 @@
                   {{ row.applyQtyText }}
                 </template>
                 <template v-else-if="column.key === 'unitUsage'">
-                  {{ formatQty(row.unitUsage) }}
+                  {{ row.unitUsageText }}
                 </template>
                 <template v-else>
                   {{ row[column.dataIndex] || '—' }}
@@ -149,8 +152,9 @@ export default { name: 'OutsourcingIssueDetailView' }
 <script setup>
 import DetailSectionCard from '@/components/DetailSectionCard.vue'
 import { computed, ref } from 'vue'
+import { message } from 'ant-design-vue'
 import { useRoute, useRouter } from 'vue-router'
-import { formatQty } from '@/utils/numberFormat'
+import { formatQty, formatQtyWithUnit } from '@/utils/numberFormat'
 import { flattenOutsourcingIssueOutboundLines } from '@/mock/outsourcingOrders'
 import {
   createOutboundIssueLineColumns,
@@ -162,10 +166,12 @@ import {
   outsourcingIssueOutboundBadge,
 } from '@/utils/outsourcingIssueApplications'
 import OutsourcingIssueBasicInfoSection from './components/OutsourcingIssueBasicInfoSection.vue'
+import OutsourcingIssuePrintModal from './components/OutsourcingIssuePrintModal.vue'
 
 const route = useRoute()
 const router = useRouter()
 const activeTab = ref('basic')
+const printModalOpen = ref(false)
 
 const record = computed(() => {
   void outsourcingOrderState.orders.length
@@ -256,7 +262,9 @@ const materialRows = computed(() => {
       drawingNo: line.drawingNo || meta.drawingNo || '',
       blankSizeText: line.blankSizeText || meta.blankSizeText || '',
       unitUsage: Number(line.unitUsage) || meta.unitUsage || 0,
-      applyQtyText: unit ? `${formatQty(qty)}${unit}` : formatQty(qty),
+      // 单位用量、申请数量均与单位合并展示，如「1.5 kg」
+      unitUsageText: formatQtyWithUnit(Number(line.unitUsage) || meta.unitUsage || 0, unit),
+      applyQtyText: formatQtyWithUnit(qty, unit),
       shipWarehouse: line.shipWarehouse || issueWh || '',
       remark: line.remark || '',
     }
@@ -312,6 +320,15 @@ const materialScrollX = materialColumns.reduce((s, c) => s + (c.width || 100), 0
 
 function goBack() {
   router.push('/procurement/outsourcing-issue')
+}
+
+/** 打开打印发料单弹窗（对齐领料详情） */
+function openPrint() {
+  if (!record.value) {
+    message.warning('发料申请单不存在，无法打印')
+    return
+  }
+  printModalOpen.value = true
 }
 
 function goOutsourcingOrder() {

@@ -11,51 +11,56 @@
 
     <div class="filter-card">
       <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
-        <a-row :gutter="[12, 8]" style="width: 100%">
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="年份">
-              <a-select
-                v-model:value="filters.year"
-                size="small"
-                style="width: 100%"
-                :options="yearOpts"
-                @change="onYearChange"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="账期">
-              <a-select
-                v-model:value="filters.month"
-                size="small"
-                style="width: 100%"
-                :options="monthOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="供应商">
-              <a-input
-                v-model:value="filters.supplierKeyword"
-                allow-clear
-                size="small"
-                placeholder="名称/编码"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item class="filter-actions-item">
-              <a-space>
-                <a-button type="primary" size="small" @click="handleSearch">
-                  <SearchOutlined />
-                  搜索
-                </a-button>
-                <a-button size="small" @click="handleReset">清空</a-button>
-              </a-space>
-            </a-form-item>
-          </a-col>
-        </a-row>
+        <ListFilterBar
+          :field-count="visibleFilterCount"
+          show-filter-setting
+          search-text="搜索"
+          reset-text="清空"
+          @search="handleSearch"
+          @reset="handleReset"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="visibleFilterKeys">
+            <template #year>
+              <a-form-item label="年份">
+                <a-select
+                  v-model:value="filters.year"
+                  size="small"
+                  style="width: 100%"
+                  :options="yearOpts"
+                  @change="onYearChange"
+                />
+              </a-form-item>
+            </template>
+            <template #month>
+              <a-form-item label="账期">
+                <a-select
+                  v-model:value="filters.month"
+                  size="small"
+                  style="width: 100%"
+                  :options="monthOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #supplierKeyword>
+              <a-form-item label="供应商">
+                <a-input
+                  v-model:value="filters.supplierKeyword"
+                  allow-clear
+                  size="small"
+                  placeholder="名称/编码"
+                />
+              </a-form-item>
+            </template>
+          </ListFilterFields>
+        </ListFilterBar>
       </a-form>
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <div class="toolbar-row">
@@ -286,6 +291,10 @@ import dayjs from 'dayjs'
 import { useRouter } from 'vue-router'
 import { DownOutlined, ReloadOutlined, SearchOutlined, UpOutlined } from '@ant-design/icons-vue'
 import ListPeriodStatsPanel from '@/components/ListPeriodStatsPanel.vue'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 import {
   listSupplierLedgerSummaries,
   listSupplierLedgerEntries,
@@ -304,6 +313,23 @@ const filters = reactive({
   month: dayjs().month() + 1,
   supplierKeyword: '',
 })
+
+/** 搜索条件元数据：账期类字段隐藏时回退到当前年/月 */
+const filterFieldDefs = [
+  { key: 'year', label: '年份', defaultVisible: true, clearTo: dayjs().year() },
+  { key: 'month', label: '账期', defaultVisible: true, clearTo: dayjs().month() + 1 },
+  { key: 'supplierKeyword', label: '供应商', defaultVisible: true, clearTo: '' },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('supplier-ledger-filter-v1', filterFieldDefs, { filters })
 
 const applied = ref({
   year: filters.year,

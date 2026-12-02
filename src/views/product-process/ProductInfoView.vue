@@ -30,114 +30,109 @@
       <div class="main-panel">
         <div class="filter-card">
           <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
-            <a-row :gutter="[12, 8]" style="width: 100%">
-              <a-col :xs="24" :sm="12" :md="8" :lg="4">
-                <a-form-item label="产品编号">
-                  <a-input
-                    v-model:value="filters.code"
-                    allow-clear
-                    size="small"
-                    placeholder="请输入产品编号"
-                  />
-                </a-form-item>
-              </a-col>
-              <a-col :xs="24" :sm="12" :md="8" :lg="4">
-                <a-form-item label="产品名称">
-                  <a-input
-                    v-model:value="filters.name"
-                    allow-clear
-                    size="small"
-                    placeholder="请输入产品名称"
-                  />
-                </a-form-item>
-              </a-col>
-              <a-col :xs="24" :sm="12" :md="8" :lg="4">
-                <a-form-item label="条码类型">
-                  <a-select
-                    v-model:value="filters.barcodeType"
-                    allow-clear
-                    size="small"
-                    placeholder="请选择 条码类型"
-                    :options="barcodeOpts"
-                  />
-                </a-form-item>
-              </a-col>
-              <a-col :xs="24" :sm="12" :md="8" :lg="4">
-                <a-form-item label="类别">
-                  <a-select
-                    v-model:value="filters.categoryKey"
-                    allow-clear
-                    size="small"
-                    placeholder="请选择 类别"
-                    :options="categoryFilterOpts"
-                  />
-                </a-form-item>
-              </a-col>
-              <a-col :xs="24" :sm="12" :md="8" :lg="4">
-                <a-form-item label="规格型号">
-                  <a-input
-                    v-model:value="filters.specModel"
-                    allow-clear
-                    size="small"
-                    placeholder="请输入 规格型号"
-                  />
-                </a-form-item>
-              </a-col>
-              <a-col :xs="24" :sm="12" :md="8" :lg="4">
-                <a-form-item label="材质">
-                  <a-input
-                    v-model:value="filters.material"
-                    allow-clear
-                    size="small"
-                    placeholder="请输入 材质"
-                  />
-                </a-form-item>
-              </a-col>
-              <a-col :xs="24" :sm="12" :md="8" :lg="4">
-                <a-form-item label="图号">
-                  <a-input
-                    v-model:value="filters.drawingNo"
-                    allow-clear
-                    size="small"
-                    placeholder="请输入 图号"
-                  />
-                </a-form-item>
-              </a-col>
-              <a-col :xs="24" :sm="12" :md="8" :lg="4">
-                <a-form-item label="业务类型">
-                  <a-select
-                    v-model:value="filters.businessType"
-                    allow-clear
-                    size="small"
-                    placeholder="请选择 业务类型"
-                    :options="businessTypeFilterOpts"
-                  />
-                </a-form-item>
-              </a-col>
-              <a-col :xs="24" :sm="12" :md="8" :lg="4">
-                <a-form-item label="工作中心">
-                  <a-select
-                    v-model:value="filters.workCenter"
-                    allow-clear
-                    size="small"
-                    placeholder="请选择 工作中心"
-                    :options="workCenterFilterOpts"
-                  />
-                </a-form-item>
-              </a-col>
-              <a-col :xs="24" :sm="12" :md="8" :lg="4">
-                <a-form-item class="filter-actions-item">
-                  <a-space>
-                    <a-button type="primary" size="small" @click="handleSearch">
-                      <SearchOutlined />
-                      搜索
-                    </a-button>
-                    <a-button size="small" @click="handleReset">清空</a-button>
-                  </a-space>
-                </a-form-item>
-              </a-col>
-            </a-row>
+            <ListFilterBar
+              :field-count="visibleFilterCount"
+              show-filter-setting
+              search-text="搜索"
+              reset-text="清空"
+              @search="handleSearch"
+              @reset="handleReset"
+              @open-filter-setting="openFilterSetting"
+            >
+              <ListFilterFields :keys="visibleFilterKeys">
+                <template #code>
+                  <a-form-item label="产品编号">
+                    <a-input
+                      v-model:value="filters.code"
+                      allow-clear
+                      size="small"
+                      placeholder="请输入产品编号"
+                    />
+                  </a-form-item>
+                </template>
+                <template #name>
+                  <a-form-item label="产品名称">
+                    <a-input
+                      v-model:value="filters.name"
+                      allow-clear
+                      size="small"
+                      placeholder="请输入产品名称"
+                    />
+                  </a-form-item>
+                </template>
+                <template #barcodeType>
+                  <a-form-item label="条码类型">
+                    <a-select
+                      v-model:value="filters.barcodeType"
+                      allow-clear
+                      size="small"
+                      placeholder="请选择 条码类型"
+                      :options="barcodeOpts"
+                    />
+                  </a-form-item>
+                </template>
+                <!-- 类别由左侧树筛选，不在搜索条件里重复暴露 -->
+                <template #specModel>
+                  <a-form-item label="规格型号">
+                    <a-input
+                      v-model:value="filters.specModel"
+                      allow-clear
+                      size="small"
+                      placeholder="请输入 规格型号"
+                    />
+                  </a-form-item>
+                </template>
+                <template #material>
+                  <a-form-item label="材质">
+                    <a-input
+                      v-model:value="filters.material"
+                      allow-clear
+                      size="small"
+                      placeholder="请输入 材质"
+                    />
+                  </a-form-item>
+                </template>
+                <template #drawingNo>
+                  <a-form-item label="图号">
+                    <a-input
+                      v-model:value="filters.drawingNo"
+                      allow-clear
+                      size="small"
+                      placeholder="请输入 图号"
+                    />
+                  </a-form-item>
+                </template>
+                <template #businessType>
+                  <a-form-item label="业务类型">
+                    <a-select
+                      v-model:value="filters.businessType"
+                      allow-clear
+                      size="small"
+                      placeholder="请选择 业务类型"
+                      :options="businessTypeFilterOpts"
+                    />
+                  </a-form-item>
+                </template>
+                <template #workCenter>
+                  <a-form-item label="工作中心">
+                    <a-select
+                      v-model:value="filters.workCenter"
+                      allow-clear
+                      size="small"
+                      placeholder="请选择 工作中心"
+                      :options="workCenterFilterOpts"
+                    />
+                  </a-form-item>
+                </template>
+              </ListFilterFields>
+            </ListFilterBar>
           </a-form>
+          <ListFilterSettingModal
+            v-model:open="filterSettingOpen"
+            :settings="filterSettings"
+            :default-settings="defaultFilterSettings"
+            @apply="applyFilterSettings"
+          />
         </div>
 
         <div class="toolbar-row">
@@ -311,11 +306,7 @@ import {
   SyncOutlined,
   PrinterOutlined,
 } from '@ant-design/icons-vue'
-import {
-  productCategoryTree,
-  filterCategoryTree,
-  flattenCategoryNodes,
-} from '@/mock/productCategories'
+import { productCategoryTree, filterCategoryTree } from '@/mock/productCategories'
 import { filterProducts } from '@/mock/productInfo'
 import { barcodeTypeOptions, workCenterOpts } from '@/mock/materialInfoOptions'
 import {
@@ -330,6 +321,10 @@ import ProductLabelPrintModal from './components/ProductLabelPrintModal.vue'
 import MasterInfoRowActions from './components/MasterInfoRowActions.vue'
 import TableColumnSettingDrawer from '@/components/TableColumnSettingDrawer.vue'
 import TableColumnSettingButton from '@/components/TableColumnSettingButton.vue'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 import ExportExcelModal from '@/components/ExportExcelModal.vue'
 import { useTableColumnSettings } from '@/composables/useTableColumnSettings'
 import { useListExport } from '@/composables/useListExport'
@@ -366,6 +361,29 @@ const filters = reactive({
   businessType: undefined,
   workCenter: undefined,
 })
+
+/** 搜索条件元数据；类别走左侧树，不进条件设置 */
+const filterFieldDefs = [
+  { key: 'code', label: '产品编号', defaultVisible: true, clearTo: '' },
+  { key: 'name', label: '产品名称', defaultVisible: true, clearTo: '' },
+  { key: 'barcodeType', label: '条码类型', defaultVisible: true, clearTo: undefined },
+  { key: 'specModel', label: '规格型号', defaultVisible: true, clearTo: '' },
+  { key: 'material', label: '材质', defaultVisible: true, clearTo: '' },
+  { key: 'drawingNo', label: '图号', defaultVisible: true, clearTo: '' },
+  { key: 'businessType', label: '业务类型', defaultVisible: true, clearTo: undefined },
+  { key: 'workCenter', label: '工作中心', defaultVisible: true, clearTo: undefined },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('product-info-filter-v1', filterFieldDefs, { filters })
+
 const appliedFilters = ref({ ...filters })
 const selectedRowKeys = ref([])
 const formModalOpen = ref(false)
@@ -379,19 +397,12 @@ watch(formModalOpen, (open) => {
 })
 const pagination = reactive({ current: 1, pageSize: 10 })
 
-const flatCats = flattenCategoryNodes(productCategoryTree)
-const leafCats = flatCats.filter((c) => !c.children?.length)
-
 const barcodeOpts = barcodeTypeOptions.map((v) => ({ label: v, value: v }))
 const businessTypeFilterOpts = PRODUCT_BUSINESS_TYPE_OPTIONS.map((o) => ({
   label: o.label,
   value: o.key,
 }))
 const workCenterFilterOpts = workCenterOpts
-const categoryFilterOpts = leafCats.map((c) => ({
-  label: `(${c.code}) ${c.title}`,
-  value: c.key,
-}))
 
 function mapTreeNodes(nodes) {
   return nodes.map((node) => ({

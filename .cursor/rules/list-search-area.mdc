@@ -53,28 +53,58 @@ alwaysApply: false
 
 - **位置**：条件 ≥5 时在第二行第 5 列；条件不足 5 时与条件同行第 5 列；宽度 ≈ 1 个条件列宽；与所在行条件**顶部对齐**
 - **结构**（**同一行横排**，不换行）：
-  - **搜索/查询｜清空/重置｜展开 ▾ / 收起 ▴**
-  - 展开/收起仅条件 **≥ 10** 时显示（蓝色文字链 + ▾/▴，对齐工单页）；`flex-wrap: nowrap`，组内右对齐（`justify-content: flex-end`）
+  - **搜索/查询｜清空/重置｜条件设置｜展开 ▾ / 收起 ▴**
+  - **条件设置**：仅齿轮图标（`title` 提示「条件设置」）；打开 **520 弹窗**（非抽屉）自定义条件显隐/排序；详见下文
+  - 展开/收起仅条件 **≥ 10** 时显示（蓝色文字链 + ▾/▴）；`flex-wrap: nowrap`，组内右对齐（`justify-content: flex-end`）
 - 与 `@ListFilterBar.vue` 的 `.list-filter-actions-cell` 一致
+
+## 条件设置（用户自定义显隐 / 排序）
+
+| 项 | 约定 |
+|----|------|
+| 入口 | 查询/重置旁齿轮图标（仅图标） |
+| UI | `ListFilterSettingModal` 中档弹窗 520；**拖拽行**排序 |
+| 生效 | 点确定后生效；取消不改；至少 1 个可见 |
+| 隐藏 | 确定后清空该条件值，不参与查询 |
+| 双视图 | 单据/明细共用同一 storageKey |
+| 原型存储 | `localStorage`：`i_doms_list_filter_${storageKey}` |
+| 正式 | 本地先渲染 + 库合并，跨设备以服务端为准（见设计稿） |
+
+模块：`useListFilterSettings`、`ListFilterFields`、`ListFilterSettingModal`。知识库：`docs/列表搜索条件自定义.md`。
 
 ## 推荐实现
 
-**新页面优先** `@ListFilterBar.vue`：
+**新页面优先** `@ListFilterBar.vue` + 条件设置：
 
 ```vue
 <div class="filter-card">
   <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
-    <ListFilterBar :field-count="N" @search="handleSearch" @reset="handleReset">
-      <a-form-item label="字段名">
-        <a-input v-model:value="filters.xxx" size="small" allow-clear placeholder="请输入" />
-      </a-form-item>
-      <!-- 更多条件… -->
+    <ListFilterBar
+      :field-count="visibleFilterCount"
+      show-filter-setting
+      @search="handleSearch"
+      @reset="handleReset"
+      @open-filter-setting="openFilterSetting"
+    >
+      <ListFilterFields :keys="visibleFilterKeys">
+        <template #xxx>
+          <a-form-item label="字段名">
+            <a-input v-model:value="filters.xxx" size="small" allow-clear placeholder="请输入" />
+          </a-form-item>
+        </template>
+      </ListFilterFields>
     </ListFilterBar>
   </a-form>
+  <ListFilterSettingModal
+    v-model:open="filterSettingOpen"
+    :settings="filterSettings"
+    :default-settings="defaultFilterSettings"
+    @apply="applyFilterSettings"
+  />
 </div>
 ```
 
-参考：`WorkOrderManagementView.vue`、`AssemblyWorkOrderManagementView.vue`
+参考：`WorkOrderManagementView.vue`
 
 ** legacy 页面**：`a-row` + `.filter-actions-item` + 全局样式 / `listFilterEnhance.js`  
 参考：`PurchaseOrderView.vue`；样式见 `src/styles/horizontal-form.less`
@@ -90,5 +120,6 @@ alwaysApply: false
 - [ ] 外层 `.filter-card`（白底 + 描边盒子），form 带 `filter-form horizontal-form`
 - [ ] 控件统一 `size="small"`
 - [ ] 条件 ≥5 时按钮在第二行第 5 列；不足 5 时与条件同行；非条件列表末尾 inline 漂移
-- [ ] `field-count` 或 DOM 计数正确，≤9 无展开按钮
+- [ ] `field-count` 或 DOM 计数正确，≤9 无展开按钮（自定义条件时传**可见数**）
 - [ ] 展开/收起用 class 切换（`is-filter-collapsed`），非销毁 DOM
+- [ ] 列表页提供「条件设置」；隐藏条件确定后清空值

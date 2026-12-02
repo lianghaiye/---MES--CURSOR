@@ -9,7 +9,7 @@ import { persistJson, safeSetItem } from '@/utils/safeStorage'
 
 const STORAGE_KEY = 'i_doms_purchase_receipts'
 const SEED_VERSION_KEY = 'i_doms_purchase_receipts_seed_v'
-const CURRENT_SEED_VERSION = '11'
+const CURRENT_SEED_VERSION = '12'
 
 const UNFINISHED_QC_STATUSES = new Set(['未质检', '质检中'])
 const UNFINISHED_INBOUND_STATUSES = new Set(['入库中', '部分入库'])
@@ -105,6 +105,8 @@ function normalizeReceipt(row) {
   }
   if (!Array.isArray(r.lineItems)) r.lineItems = []
   if (!r.qcStatus) r.qcStatus = '未质检'
+  if (r.inboundAt == null) r.inboundAt = ''
+  if (r.inspectedAt == null) r.inspectedAt = ''
   return r
 }
 
@@ -182,22 +184,23 @@ export function attachReceiptQcSheet(id, { qcNo, qcStatus = '质检中' } = {}) 
  */
 export function attachReceiptInboundOrder(
   id,
-  { inboundOrderNo, inboundOrderId, inboundStatus } = {},
+  { inboundOrderNo, inboundOrderId, inboundStatus, inboundAt } = {},
 ) {
+  const current = getPurchaseReceiptById(id)
   const patch = {}
   if (inboundOrderNo) patch.inboundOrderNo = inboundOrderNo
   if (inboundOrderId) {
-    const current = getPurchaseReceiptById(id)
     const ids = new Set(current?.inboundOrderIds || [])
     ids.add(inboundOrderId)
     patch.inboundOrderIds = [...ids]
   }
   if (inboundStatus) patch.inboundStatus = inboundStatus
-  else if (
-    !getPurchaseReceiptById(id)?.inboundStatus ||
-    getPurchaseReceiptById(id)?.inboundStatus === '待入库'
-  ) {
+  else if (!current?.inboundStatus || current?.inboundStatus === '待入库') {
     patch.inboundStatus = '入库中'
+  }
+  // 首次挂接入库单时落入库时间；已有则保留
+  if (!String(current?.inboundAt || '').trim()) {
+    patch.inboundAt = inboundAt || dayjs().format('YYYY-MM-DD HH:mm:ss')
   }
   return updatePurchaseReceipt(id, patch)
 }

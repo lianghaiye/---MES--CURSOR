@@ -3,42 +3,50 @@
     <LaborHourStatsPanel v-model:period="period" :stats="stats" />
 
     <div class="filter-card">
-      <a-form layout="inline" class="filter-form horizontal-form">
-        <a-row :gutter="[8, 6]" style="width: 100%">
-          <a-col :xs="24" :sm="12" :md="8" :xl="6">
-            <a-form-item label="工单编号">
-              <a-input
-                v-model:value="filters.workOrderCode"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="8" :xl="6">
-            <a-form-item label="工作中心">
-              <a-select
-                v-model:value="filters.workCenter"
-                allow-clear
-                placeholder="请选择"
-                size="small"
-                :options="workCenterOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="8" :xl="8">
-            <a-form-item label="工单日期">
-              <a-range-picker v-model:value="dateRangeValue" size="small" style="width: 100%" />
-            </a-form-item>
-          </a-col>
-          <a-col :span="24">
-            <a-space>
-              <a-button type="primary" size="small" @click="handleSearch">搜索</a-button>
-              <a-button size="small" @click="handleReset">清空</a-button>
-            </a-space>
-          </a-col>
-        </a-row>
+      <a-form layout="inline" class="filter-form horizontal-form" :model="filters">
+        <ListFilterBar
+          :field-count="visibleFilterCount"
+          show-filter-setting
+          @search="handleSearch"
+          @reset="handleReset"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="visibleFilterKeys">
+            <template #workOrderCode>
+              <a-form-item label="工单编号">
+                <a-input
+                  v-model:value="filters.workOrderCode"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #workCenter>
+              <a-form-item label="工作中心">
+                <a-select
+                  v-model:value="filters.workCenter"
+                  allow-clear
+                  placeholder="请选择"
+                  size="small"
+                  :options="workCenterOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #dateRange>
+              <a-form-item label="工单日期">
+                <a-range-picker v-model:value="dateRangeValue" size="small" style="width: 100%" />
+              </a-form-item>
+            </template>
+          </ListFilterFields>
+        </ListFilterBar>
       </a-form>
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <a-table
@@ -80,6 +88,10 @@ import { useRouter } from 'vue-router'
 import { workCenterOptions } from '@/mock/workOrderOptions'
 import { calcPeriodStats, getLaborHourOrders } from '@/store/laborHourStore'
 import LaborHourStatsPanel from './components/LaborHourStatsPanel.vue'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 
 const router = useRouter()
 const period = ref('week')
@@ -89,6 +101,22 @@ const filters = reactive({
   workCenter: undefined,
   dateRange: null,
 })
+
+const filterFieldDefs = [
+  { key: 'workOrderCode', label: '工单编号', clearTo: '' },
+  { key: 'workCenter', label: '工作中心', clearTo: undefined },
+  { key: 'dateRange', label: '工单日期', clearTo: null },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('labor-hour-filter-v1', filterFieldDefs, { filters })
 
 const appliedFilters = ref({ ...filters, period: period.value })
 

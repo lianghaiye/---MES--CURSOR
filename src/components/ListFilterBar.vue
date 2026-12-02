@@ -17,6 +17,17 @@
           <ReloadOutlined />
           {{ resetText }}
         </a-button>
+        <!-- 条件设置：弹窗内自定义显隐/排序，入口固定在查询/重置旁 -->
+        <a-button
+          v-if="showFilterSetting"
+          type="link"
+          size="small"
+          class="list-filter-setting"
+          title="条件设置"
+          @click="emit('open-filter-setting')"
+        >
+          <SettingOutlined />
+        </a-button>
         <a-button
           v-if="collapsible"
           type="link"
@@ -42,21 +53,29 @@ export default { name: 'ListFilterBar' }
 
 <script setup>
 import { computed, nextTick, onMounted, onUpdated, ref } from 'vue'
-import { SearchOutlined, ReloadOutlined, UpOutlined, DownOutlined } from '@ant-design/icons-vue'
+import {
+  SearchOutlined,
+  ReloadOutlined,
+  UpOutlined,
+  DownOutlined,
+  SettingOutlined,
+} from '@ant-design/icons-vue'
 
 const props = defineProps({
   /**
    * 条件数 ≥ 该值时显示展开/收起。
-   * 默认 5：收起态最多展示 4 个条件（第 5 格留给按钮）；≥10 时收起最多 9 个。
+   * 默认 10：对齐 list-search-area（≤9 不展示展开；≥10 收起最多 9 个）。
    */
-  collapseCount: { type: Number, default: 5 },
+  collapseCount: { type: Number, default: 10 },
   searchText: { type: String, default: '查询' },
   resetText: { type: String, default: '重置' },
-  /** 若已知字段数可传入，避免依赖 DOM 计数 */
+  /** 若已知字段数可传入，避免依赖 DOM 计数；自定义条件时传「可见条件数」 */
   fieldCount: { type: Number, default: null },
+  /** 是否显示「条件设置」入口（弹窗自定义显隐/排序） */
+  showFilterSetting: { type: Boolean, default: false },
 })
 
-const emit = defineEmits(['search', 'reset'])
+const emit = defineEmits(['search', 'reset', 'open-filter-setting'])
 
 const fieldsEl = ref(null)
 const measuredCount = ref(0)
@@ -154,7 +173,8 @@ const collapsible = computed(() => effectiveCount.value >= props.collapseCount)
   margin-top: 8px;
 }
 
-.list-filter-toggle {
+.list-filter-toggle,
+.list-filter-setting {
   padding-inline: 4px !important;
   height: auto !important;
   line-height: 1.2 !important;

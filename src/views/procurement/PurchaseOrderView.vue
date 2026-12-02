@@ -3,156 +3,161 @@
     <PurchaseOrderStatsPanel />
     <div class="filter-card">
       <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
-        <a-row :gutter="[12, 8]" style="width: 100%">
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="采购单号">
-              <a-input
-                v-model:value="filters.orderNo"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="供应商">
-              <a-select
-                v-model:value="filters.supplier"
-                allow-clear
-                placeholder="请选择"
-                size="small"
-                show-search
-                :options="supplierOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="产品名称">
-              <a-input
-                v-model:value="filters.productName"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="产品编号">
-              <a-input
-                v-model:value="filters.productCode"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="规格型号">
-              <a-input
-                v-model:value="filters.specModel"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="材质">
-              <a-input
-                v-model:value="filters.material"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="申请单号">
-              <a-input
-                v-model:value="filters.reqNo"
-                allow-clear
-                placeholder="请输入"
-                size="small"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="状态">
-              <a-select
-                v-model:value="filters.status"
-                allow-clear
-                placeholder="请选择"
-                size="small"
-                :options="statusOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="入库状态">
-              <a-select
-                v-model:value="filters.inboundStatus"
-                allow-clear
-                placeholder="请选择"
-                size="small"
-                :options="inboundStatusOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="订单来源">
-              <a-select
-                v-model:value="filters.orderSource"
-                allow-clear
-                placeholder="请选择"
-                size="small"
-                :options="sourceOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="逾期状态">
-              <a-select
-                v-model:value="filters.overdueStatus"
-                allow-clear
-                placeholder="请选择"
-                size="small"
-                :options="overdueOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="入账状态">
-              <a-select
-                v-model:value="filters.accountStatus"
-                allow-clear
-                placeholder="请选择"
-                size="small"
-                :options="accountStatusOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="8">
-            <a-form-item label="单据日期">
-              <a-range-picker
-                v-model:value="filters.documentDateRange"
-                size="small"
-                style="width: 100%"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="8">
-            <a-form-item class="filter-actions-item">
-              <a-space>
-                <a-button type="primary" size="small" @click="handleSearch">
-                  <SearchOutlined />
-                  搜索
-                </a-button>
-                <a-button size="small" @click="handleReset">清空</a-button>
-              </a-space>
-            </a-form-item>
-          </a-col>
-        </a-row>
+        <ListFilterBar
+          :field-count="visibleFilterCount"
+          show-filter-setting
+          search-text="搜索"
+          reset-text="清空"
+          @search="handleSearch"
+          @reset="handleReset"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="visibleFilterKeys">
+            <template #orderNo>
+              <a-form-item label="采购单号">
+                <a-input
+                  v-model:value="filters.orderNo"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #supplier>
+              <a-form-item label="供应商">
+                <a-select
+                  v-model:value="filters.supplier"
+                  allow-clear
+                  placeholder="请选择"
+                  size="small"
+                  show-search
+                  :options="supplierOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #productName>
+              <a-form-item label="产品名称">
+                <a-input
+                  v-model:value="filters.productName"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #productCode>
+              <a-form-item label="产品编号">
+                <a-input
+                  v-model:value="filters.productCode"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #specModel>
+              <a-form-item label="规格型号">
+                <a-input
+                  v-model:value="filters.specModel"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #material>
+              <a-form-item label="材质">
+                <a-input
+                  v-model:value="filters.material"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #reqNo>
+              <a-form-item label="申请单号">
+                <a-input
+                  v-model:value="filters.reqNo"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #status>
+              <a-form-item label="状态">
+                <a-select
+                  v-model:value="filters.status"
+                  allow-clear
+                  placeholder="请选择"
+                  size="small"
+                  :options="statusOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #inboundStatus>
+              <a-form-item label="入库状态">
+                <a-select
+                  v-model:value="filters.inboundStatus"
+                  allow-clear
+                  placeholder="请选择"
+                  size="small"
+                  :options="inboundStatusOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #orderSource>
+              <a-form-item label="订单来源">
+                <a-select
+                  v-model:value="filters.orderSource"
+                  allow-clear
+                  placeholder="请选择"
+                  size="small"
+                  :options="sourceOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #overdueStatus>
+              <a-form-item label="逾期状态">
+                <a-select
+                  v-model:value="filters.overdueStatus"
+                  allow-clear
+                  placeholder="请选择"
+                  size="small"
+                  :options="overdueOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #accountStatus>
+              <a-form-item label="入账状态">
+                <a-select
+                  v-model:value="filters.accountStatus"
+                  allow-clear
+                  placeholder="请选择"
+                  size="small"
+                  :options="accountStatusOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #documentDateRange>
+              <a-form-item label="单据日期">
+                <a-range-picker
+                  v-model:value="filters.documentDateRange"
+                  size="small"
+                  style="width: 100%"
+                />
+              </a-form-item>
+            </template>
+          </ListFilterFields>
+        </ListFilterBar>
       </a-form>
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <div class="toolbar-row">
@@ -306,8 +311,21 @@
               <span v-else>—</span>
             </span>
           </template>
+          <!-- 采购数量与单位合并；后接结算数量 / 单价 / 行总价 / 整单总价 -->
           <template v-else-if="column.key === 'linePurchaseQty'">
-            {{ formatQty(record.linePurchaseQty) }}
+            {{ formatQtyWithUnit(record.linePurchaseQty, record.unit) }}
+          </template>
+          <template v-else-if="column.key === 'lineSettleQty'">
+            {{ record.lineSettleQtyText }}
+          </template>
+          <template v-else-if="column.key === 'lineUnitPrice'">
+            {{ formatMoney(record.lineUnitPrice) }}
+          </template>
+          <template v-else-if="column.key === 'linePurchaseAmount'">
+            {{ formatMoney(record.linePurchaseAmount) }}
+          </template>
+          <template v-else-if="column.key === 'amountInTax'">
+            {{ formatMoney(record.amountInTax) }}
           </template>
           <template v-else-if="column.key === 'createdAt'">
             {{ formatDateTimeMinute(record.createdAt) }}
@@ -424,6 +442,9 @@
           </template>
           <template v-else-if="column.key === 'purchaseQty'">
             {{ formatPurchaseQty(record) }}
+          </template>
+          <template v-else-if="column.key === 'amountInTax'">
+            {{ formatMoney(record.amountInTax) }}
           </template>
           <template v-else-if="column.key === 'status'">
             <a-tag :color="statusColor(record.status)">{{ record.status }}</a-tag>
@@ -629,7 +650,6 @@ import { Modal, message } from 'ant-design-vue'
 import dayjs from 'dayjs'
 import {
   PlusOutlined,
-  SearchOutlined,
   ReloadOutlined,
   DownOutlined,
   CheckOutlined,
@@ -680,12 +700,16 @@ import MergePurchaseOrdersModal from './components/MergePurchaseOrdersModal.vue'
 import TableColumnSettingDrawer from '@/components/TableColumnSettingDrawer.vue'
 import TableColumnSettingButton from '@/components/TableColumnSettingButton.vue'
 import LayoutModeSwitch from '@/components/LayoutModeSwitch.vue'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 import { useTableColumnSettings } from '@/composables/useTableColumnSettings'
 import { useTabs } from '@/composables/useTabs'
 import { openCreateTab } from '@/utils/openCreateTab'
 import { findCreatePageByListPath } from '@/config/createPages'
 import { formatDateTimeMinute, resolveApprovalTime } from '@/utils/dateTimeDisplay'
-import { formatQty } from '@/utils/numberFormat'
+import { formatQty, formatQtyWithUnit, roundNumber } from '@/utils/numberFormat'
 import { getDefaultLayoutMode } from '@/utils/layoutModePreference'
 import { openPurchaseRequisitionByNo, splitDocNos } from '@/utils/openSourceOrderLink'
 import { functionParamState, isPurchaseOrderMergeEnabled } from '@/store/functionParamStore'
@@ -734,6 +758,34 @@ const filters = reactive({
   accountStatus: undefined,
   documentDateRange: null,
 })
+
+/** 搜索条件元数据：显隐/排序持久化到 localStorage */
+const filterFieldDefs = [
+  { key: 'orderNo', label: '采购单号', defaultVisible: true, clearTo: '' },
+  { key: 'supplier', label: '供应商', defaultVisible: true, clearTo: undefined },
+  { key: 'productName', label: '产品名称', defaultVisible: true, clearTo: '' },
+  { key: 'productCode', label: '产品编号', defaultVisible: true, clearTo: '' },
+  { key: 'specModel', label: '规格型号', defaultVisible: true, clearTo: '' },
+  { key: 'material', label: '材质', defaultVisible: true, clearTo: '' },
+  { key: 'reqNo', label: '申请单号', defaultVisible: true, clearTo: '' },
+  { key: 'status', label: '状态', defaultVisible: true, clearTo: undefined },
+  { key: 'inboundStatus', label: '入库状态', defaultVisible: true, clearTo: undefined },
+  { key: 'orderSource', label: '订单来源', defaultVisible: true, clearTo: undefined },
+  { key: 'overdueStatus', label: '逾期状态', defaultVisible: true, clearTo: undefined },
+  { key: 'accountStatus', label: '入账状态', defaultVisible: true, clearTo: undefined },
+  { key: 'documentDateRange', label: '单据日期', defaultVisible: true, clearTo: null },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('purchase-order-filter-v1', filterFieldDefs, { filters })
+
 const appliedFilters = ref({ ...filters })
 const selectedRowKeys = ref([])
 /** 明细视图勾选的明细行 key */
@@ -779,17 +831,19 @@ const accountStatusOpts = accountStatusOptions.map((v) => ({ label: v, value: v 
 const baseColumns = [
   { title: '#', key: 'index', width: 48, align: 'center', fixed: 'left' },
   { title: '状态', key: 'status', width: 90, fixed: 'left' },
-  // 变更状态冻结在左侧，紧跟单据状态
-  { title: '变更状态', key: 'changeStatus', width: 100, fixed: 'left' },
   { title: '采购单号', key: 'orderNo', dataIndex: 'orderNo', width: 140, fixed: 'left' },
   { title: '入库状态', key: 'inboundStatus', width: 90 },
   { title: '入账状态', key: 'accountStatus', width: 90 },
   { title: '逾期状态', key: 'overdueStatus', width: 90 },
+  // 变更状态紧跟逾期状态
+  { title: '变更状态', key: 'changeStatus', width: 100 },
   // 来源单号（采购申请）：不省略，换行 + 蓝链
   { title: '来源单号', key: 'reqNo', dataIndex: 'reqNo', width: 160 },
   { title: '采购类型', dataIndex: 'applyType', width: 100 },
   { title: '供应商', dataIndex: 'supplier', width: 130, ellipsis: true },
   { title: '采购数量', key: 'purchaseQty', width: 120 },
+  // 单据级含税合计
+  { title: '整单总价', key: 'amountInTax', width: 110, align: 'right' },
   { title: '合同编号', dataIndex: 'contractNo', width: 120, ellipsis: true },
   { title: '生产工单号', dataIndex: 'workOrderNo', width: 120, ellipsis: true },
   { title: '结算类型', dataIndex: 'settlementType', width: 110 },
@@ -811,16 +865,17 @@ const baseColumns = [
 
 /**
  * 明细视图列：单据级字段 + 行级物料；来源单号不省略。
- * 独立列显隐键 purchase-order-detail-v1。
+ * 独立列显隐键 purchase-order-detail-v3。
  */
 const detailBaseColumns = [
   { title: '序号', key: 'index', width: 56, align: 'center', fixed: 'left' },
   { title: '状态', key: 'status', width: 90, fixed: 'left' },
-  { title: '变更状态', key: 'changeStatus', width: 100, fixed: 'left' },
   { title: '采购单号', key: 'orderNo', width: 140, fixed: 'left' },
   { title: '入库状态', key: 'inboundStatus', width: 90 },
   { title: '入账状态', key: 'accountStatus', width: 90 },
   { title: '逾期状态', key: 'overdueStatus', width: 90 },
+  // 变更状态紧跟逾期状态（与单据视图一致）
+  { title: '变更状态', key: 'changeStatus', width: 100 },
   { title: '来源单号', key: 'reqNo', width: 160 },
   { title: '采购类型', key: 'applyType', dataIndex: 'applyType', width: 100 },
   { title: '供应商', key: 'supplier', dataIndex: 'supplier', width: 130, ellipsis: true },
@@ -828,8 +883,12 @@ const detailBaseColumns = [
   { title: '物料编码', key: 'itemCode', dataIndex: 'itemCode', width: 130, ellipsis: true },
   { title: '规格型号', key: 'specModel', dataIndex: 'specModel', width: 120, ellipsis: true },
   { title: '材质', key: 'material', dataIndex: 'material', width: 90, ellipsis: true },
-  { title: '采购数量', key: 'linePurchaseQty', width: 100, align: 'right' },
-  { title: '单位', key: 'unit', dataIndex: 'unit', width: 70 },
+  // 采购数量与单位合并；后接结算数量 / 采购单价 / 行采购总价 / 整单总价
+  { title: '采购数量', key: 'linePurchaseQty', width: 120, align: 'right' },
+  { title: '结算数量', key: 'lineSettleQty', width: 120, align: 'right' },
+  { title: '采购单价', key: 'lineUnitPrice', width: 100, align: 'right' },
+  { title: '采购总价', key: 'linePurchaseAmount', width: 110, align: 'right' },
+  { title: '整单总价', key: 'amountInTax', width: 110, align: 'right' },
   { title: '合同编号', key: 'contractNo', dataIndex: 'contractNo', width: 120, ellipsis: true },
   { title: '生产工单号', key: 'workOrderNo', dataIndex: 'workOrderNo', width: 120, ellipsis: true },
   { title: '交货日期', key: 'deliveryDate', dataIndex: 'deliveryDate', width: 110 },
@@ -843,14 +902,15 @@ const detailBaseColumns = [
 ]
 
 const { columnSettings, displayColumns, tableScrollX, defaultColumnSettings } =
-  useTableColumnSettings('purchase-order-list-v12', baseColumns)
+  // v14：单据视图增加整单总价
+  useTableColumnSettings('purchase-order-list-v14', baseColumns)
 
 const {
   columnSettings: detailColumnSettings,
   displayColumns: detailDisplayColumns,
   tableScrollX: detailTableScrollX,
   defaultColumnSettings: detailDefaultColumnSettings,
-} = useTableColumnSettings('purchase-order-detail-v1', detailBaseColumns)
+} = useTableColumnSettings('purchase-order-detail-v3', detailBaseColumns)
 
 const columnDrawerOpen = ref(false)
 const activeColumnSettings = computed({
@@ -919,6 +979,7 @@ const detailRows = computed(() => {
       deliveryDate: o.deliveryDate || '—',
       purchaser: o.purchaser || '—',
       orderSource: o.orderSource || '—',
+      amountInTax: o.amountInTax,
       creator: o.creator || '—',
       createdAt: o.createdAt || '',
       updater: o.updater || '—',
@@ -934,10 +995,36 @@ const detailRows = computed(() => {
         material: '—',
         linePurchaseQty: null,
         unit: '—',
+        lineSettleQty: null,
+        settleUnit: '—',
+        lineSettleQtyText: '—',
+        lineUnitPrice: null,
+        linePurchaseAmount: null,
       })
       return
     }
     lines.forEach((line, idx) => {
+      const unit = line.unit || line.purchaseUnit || ''
+      const rawSettleUnit = String(line.settleUnit || '').trim()
+      // 结算单位为空或与采购单位一致时，展示单位用采购单位
+      const sameSettleUnit = !rawSettleUnit || rawSettleUnit === unit
+      const settleUnit = sameSettleUnit ? unit : rawSettleUnit
+      // 尚未产生结算数量（空/无效）只显示「—」，不带单位、不回退采购数量
+      const hasSettleQty =
+        line.settleQty != null && line.settleQty !== '' && Number.isFinite(Number(line.settleQty))
+      const lineSettleQty = hasSettleQty ? Number(line.settleQty) : null
+      const lineSettleQtyText = hasSettleQty
+        ? formatQtyWithUnit(lineSettleQty, settleUnit)
+        : '—'
+      const unitPrice = Number(line.unitPriceInTax ?? line.unitPriceExTax) || 0
+      // 行采购总价优先含税行金额；缺省时按结算数量（有独立结算单位）或采购数量 × 单价
+      const pricingQty = sameSettleUnit
+        ? Number(line.purchaseQty) || 0
+        : Number(line.settleQty) || 0
+      const lineAmount =
+        line.totalPriceInTax != null
+          ? Number(line.totalPriceInTax)
+          : roundNumber(pricingQty * unitPrice, 4)
       rows.push({
         ...base,
         rowKey: `${o.id}-${line.id || idx}`,
@@ -946,7 +1033,12 @@ const detailRows = computed(() => {
         specModel: line.specModel || '—',
         material: line.material || '—',
         linePurchaseQty: line.purchaseQty,
-        unit: line.unit || line.purchaseUnit || '—',
+        unit: unit || '—',
+        lineSettleQty,
+        settleUnit: settleUnit || '—',
+        lineSettleQtyText,
+        lineUnitPrice: line.unitPriceInTax ?? line.unitPriceExTax ?? null,
+        linePurchaseAmount: lineAmount,
       })
     })
   })
@@ -1003,6 +1095,7 @@ const DETAIL_MERGE_KEYS = new Set([
   'reqNo',
   'applyType',
   'supplier',
+  'amountInTax',
   'contractNo',
   'workOrderNo',
   'deliveryDate',
@@ -1070,6 +1163,11 @@ function formatPurchaseQty(record) {
       ? Number(record.totalQty)
       : lines.reduce((sum, line) => sum + (Number(line.purchaseQty) || 0), 0)
   return `${formatQty(total)}/${lines.length}`
+}
+
+/** 金额展示（与数量同口径，去掉无意义尾零） */
+function formatMoney(val) {
+  return formatQty(val)
 }
 
 function rowIndex(index) {

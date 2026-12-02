@@ -12,44 +12,50 @@
         <a-button type="link" @click="goCenter">返回目录</a-button>
       </div>
       <a-form layout="inline" class="filter-form horizontal-form" :model="filters">
-        <a-row :gutter="[12, 8]" style="width: 100%">
-          <a-col :xs="24" :sm="12" :md="8">
-            <a-form-item :label="dateLabel">
-              <a-range-picker
-                v-model:value="filters.dateRange"
-                size="small"
-                style="width: 100%"
-                :placeholder="['开始日期', '结束日期']"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="8">
-            <a-form-item label="关键词">
-              <a-input
-                v-model:value="filters.keyword"
-                allow-clear
-                size="small"
-                placeholder="单号 / 客户 / 供应商 / 物料等"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="8">
-            <a-form-item class="filter-actions-item" label=" ">
-              <a-space>
-                <a-button type="primary" size="small" @click="runQuery">
-                  <SearchOutlined />
-                  查询
-                </a-button>
-                <a-button size="small" @click="handleReset">清空</a-button>
-                <a-button size="small" @click="handleExport">
-                  <DownloadOutlined />
-                  导出
-                </a-button>
-              </a-space>
-            </a-form-item>
-          </a-col>
-        </a-row>
+        <ListFilterBar
+          :field-count="visibleFilterCount"
+          show-filter-setting
+          search-text="查询"
+          @search="runQuery"
+          @reset="handleReset"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="visibleFilterKeys">
+            <template #dateRange>
+              <a-form-item :label="dateLabel">
+                <a-range-picker
+                  v-model:value="filters.dateRange"
+                  size="small"
+                  style="width: 100%"
+                  :placeholder="['开始日期', '结束日期']"
+                />
+              </a-form-item>
+            </template>
+            <template #keyword>
+              <a-form-item label="关键词">
+                <a-input
+                  v-model:value="filters.keyword"
+                  allow-clear
+                  size="small"
+                  placeholder="单号 / 客户 / 供应商 / 物料等"
+                />
+              </a-form-item>
+            </template>
+          </ListFilterFields>
+          <template #toolbar>
+            <a-button size="small" @click="handleExport">
+              <DownloadOutlined />
+              导出
+            </a-button>
+          </template>
+        </ListFilterBar>
       </a-form>
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <a-alert type="info" show-icon class="summary-bar" :banner="false">
@@ -113,6 +119,10 @@ import {
   summarizeReportRows,
 } from '@/utils/reportCenter/buildReportRows'
 import { buildExportFileName, exportRowsToExcel } from '@/utils/excelExport'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 
 defineOptions({ name: 'ReportQueryView' })
 
@@ -148,6 +158,22 @@ const filters = reactive({
   dateRange: [dayjs().startOf('month'), dayjs()],
   keyword: '',
 })
+
+const filterFieldDefs = [
+  { key: 'dateRange', label: '统计期间', clearTo: null },
+  { key: 'keyword', label: '关键词', clearTo: '' },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('report-query-filter-v1', filterFieldDefs, { filters })
+
 const applied = ref({
   dateRange: [...filters.dateRange],
   keyword: '',

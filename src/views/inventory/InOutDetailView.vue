@@ -2,108 +2,110 @@
   <div class="in-out-detail-page list-page">
     <div class="filter-card">
       <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
-        <a-row :gutter="[12, 8]" style="width: 100%">
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="业务类型">
-              <a-select
-                v-model:value="filters.businessType"
-                allow-clear
-                size="small"
-                placeholder="请选择业务类型"
-                :options="businessTypeOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="单据类型">
-              <a-select
-                v-model:value="filters.docType"
-                allow-clear
-                size="small"
-                placeholder="请选择单据类型"
-                :options="docTypeOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="物品名称">
-              <a-input
-                v-model:value="filters.itemName"
-                allow-clear
-                size="small"
-                placeholder="请输入物品名称"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="条码编号/批次号">
-              <a-input
-                v-model:value="filters.barcodeBatchNo"
-                allow-clear
-                size="small"
-                placeholder="请输入条码编号/批次号"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="出入库单号">
-              <a-input
-                v-model:value="filters.docNo"
-                allow-clear
-                size="small"
-                placeholder="请输入出入库单号"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="物品类型">
-              <a-select
-                v-model:value="filters.itemType"
-                allow-clear
-                size="small"
-                placeholder="请选择物品类型"
-                :options="itemTypeOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="单据状态">
-              <a-select
-                v-model:value="filters.docStatus"
-                allow-clear
-                size="small"
-                placeholder="请选择单据状态"
-                :options="docStatusOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="出入库状态">
-              <a-select
-                v-model:value="filters.ioStatus"
-                allow-clear
-                size="small"
-                placeholder="请选择出入库状态"
-                :options="ioStatusOpts"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item class="filter-actions-item">
-              <a-space>
-                <a-button type="primary" size="small" @click="handleSearch">
-                  <SearchOutlined />
-                  搜索
-                </a-button>
-                <a-button size="small" @click="handleReset">
-                  <DeleteOutlined />
-                  清空
-                </a-button>
-              </a-space>
-            </a-form-item>
-          </a-col>
-        </a-row>
+        <ListFilterBar
+          :field-count="visibleFilterCount"
+          show-filter-setting
+          search-text="搜索"
+          reset-text="清空"
+          @search="handleSearch"
+          @reset="handleReset"
+          @open-filter-setting="openFilterSetting"
+        >
+          <ListFilterFields :keys="visibleFilterKeys">
+            <template #businessType>
+              <a-form-item label="业务类型">
+                <a-select
+                  v-model:value="filters.businessType"
+                  allow-clear
+                  size="small"
+                  placeholder="请选择业务类型"
+                  :options="businessTypeOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #docType>
+              <a-form-item label="单据类型">
+                <a-select
+                  v-model:value="filters.docType"
+                  allow-clear
+                  size="small"
+                  placeholder="请选择单据类型"
+                  :options="docTypeOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #itemName>
+              <a-form-item label="物品名称">
+                <a-input
+                  v-model:value="filters.itemName"
+                  allow-clear
+                  size="small"
+                  placeholder="请输入物品名称"
+                />
+              </a-form-item>
+            </template>
+            <template #barcodeBatchNo>
+              <a-form-item label="条码编号/批次号">
+                <a-input
+                  v-model:value="filters.barcodeBatchNo"
+                  allow-clear
+                  size="small"
+                  placeholder="请输入条码编号/批次号"
+                />
+              </a-form-item>
+            </template>
+            <template #docNo>
+              <a-form-item label="出入库单号">
+                <a-input
+                  v-model:value="filters.docNo"
+                  allow-clear
+                  size="small"
+                  placeholder="请输入出入库单号"
+                />
+              </a-form-item>
+            </template>
+            <template #itemType>
+              <a-form-item label="物品类型">
+                <a-select
+                  v-model:value="filters.itemType"
+                  allow-clear
+                  size="small"
+                  placeholder="请选择物品类型"
+                  :options="itemTypeOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #docStatus>
+              <a-form-item label="单据状态">
+                <a-select
+                  v-model:value="filters.docStatus"
+                  allow-clear
+                  size="small"
+                  placeholder="请选择单据状态"
+                  :options="docStatusOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #ioStatus>
+              <a-form-item label="出入库状态">
+                <a-select
+                  v-model:value="filters.ioStatus"
+                  allow-clear
+                  size="small"
+                  placeholder="请选择出入库状态"
+                  :options="ioStatusOpts"
+                />
+              </a-form-item>
+            </template>
+          </ListFilterFields>
+        </ListFilterBar>
       </a-form>
+      <ListFilterSettingModal
+        v-model:open="filterSettingOpen"
+        :settings="filterSettings"
+        :default-settings="defaultFilterSettings"
+        @apply="applyFilterSettings"
+      />
     </div>
 
     <div class="toolbar-row">
@@ -231,7 +233,11 @@ export default { name: 'InOutDetailView' }
 import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
-import { SearchOutlined, DeleteOutlined, ReloadOutlined, DownOutlined } from '@ant-design/icons-vue'
+import { ReloadOutlined, DownOutlined } from '@ant-design/icons-vue'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 import { mockInOutDetails, filterInOutDetails } from '@/mock/inOutDetails'
 import {
   inOutBusinessTypeOptions,
@@ -265,6 +271,29 @@ const filters = reactive({
   docStatus: undefined,
   ioStatus: undefined,
 })
+
+/** 搜索条件元数据：供自定义显隐与隐藏时清空 */
+const filterFieldDefs = [
+  { key: 'businessType', label: '业务类型', clearTo: undefined },
+  { key: 'docType', label: '单据类型', clearTo: undefined },
+  { key: 'itemName', label: '物品名称', clearTo: '' },
+  { key: 'barcodeBatchNo', label: '条码编号/批次号', clearTo: '' },
+  { key: 'docNo', label: '出入库单号', clearTo: '' },
+  { key: 'itemType', label: '物品类型', clearTo: undefined },
+  { key: 'docStatus', label: '单据状态', clearTo: undefined },
+  { key: 'ioStatus', label: '出入库状态', clearTo: undefined },
+]
+
+const {
+  filterSettings,
+  filterSettingOpen,
+  defaultFilterSettings,
+  visibleFilterKeys,
+  visibleFilterCount,
+  applyFilterSettings,
+  openFilterSetting,
+} = useListFilterSettings('in-out-detail-filter-v1', filterFieldDefs, { filters })
+
 const appliedFilters = ref(emptyAppliedFilters())
 const selectedRowKeys = ref([])
 const pagination = reactive({ current: 1, pageSize: 10 })

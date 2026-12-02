@@ -9,55 +9,78 @@
             <small>展示注册成功的工业标识，支持模板变更、数据导出与二维码下载</small>
           </div>
 
-          <!-- 筛选栏 -->
-          <div class="filter-bar filter-bar-main">
-            <div class="filter-item">
-              <label>批次号</label>
-              <input
-                v-model="filterBatchNo"
-                placeholder="请输入批次号"
-                class="form-input filter-input"
-              />
-            </div>
-            <div class="filter-item">
-              <label>申请单号</label>
-              <input
-                v-model="filterOrderNo"
-                placeholder="请输入申请单号"
-                class="form-input filter-input"
-              />
-            </div>
-            <div class="filter-item">
-              <label>产品名称</label>
-              <input
-                v-model="filterProduct"
-                placeholder="请输入产品名称"
-                class="form-input filter-input"
-              />
-            </div>
-            <div class="filter-item">
-              <label>二维码绑定状态</label>
-              <select v-model="filterQrStatus" class="form-input filter-select">
-                <option value="">全部</option>
-                <option value="待绑定">待绑定</option>
-                <option value="已绑定">已绑定</option>
-              </select>
-            </div>
-            <div class="filter-item filter-date-range">
-              <label>注册时间</label>
-              <div class="date-range">
-                <input type="date" v-model="filterDateStart" class="form-input filter-date" />
-                <span class="date-sep">~</span>
-                <input type="date" v-model="filterDateEnd" class="form-input filter-date" />
-              </div>
-            </div>
-            <div class="filter-item filter-actions">
-              <label>&nbsp;</label>
-              <div class="filter-btns">
-                <button class="btn btn-primary btn-sm" @click="searchLabels">查询</button>
-                <button class="btn btn-default btn-sm" @click="resetFilters">重置</button>
-              </div>
-            </div>
+          <div class="filter-card">
+            <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
+              <ListFilterBar
+                :field-count="visibleFilterCount"
+                show-filter-setting
+                search-text="查询"
+                reset-text="重置"
+                @search="handleSearch"
+                @reset="handleReset"
+                @open-filter-setting="openFilterSetting"
+              >
+                <ListFilterFields :keys="visibleFilterKeys">
+                  <template #batchNo>
+                    <a-form-item label="批次号">
+                      <a-input
+                        v-model:value="filters.batchNo"
+                        allow-clear
+                        size="small"
+                        placeholder="请输入批次号"
+                      />
+                    </a-form-item>
+                  </template>
+                  <template #orderNo>
+                    <a-form-item label="申请单号">
+                      <a-input
+                        v-model:value="filters.orderNo"
+                        allow-clear
+                        size="small"
+                        placeholder="请输入申请单号"
+                      />
+                    </a-form-item>
+                  </template>
+                  <template #product>
+                    <a-form-item label="产品名称">
+                      <a-input
+                        v-model:value="filters.product"
+                        allow-clear
+                        size="small"
+                        placeholder="请输入产品名称"
+                      />
+                    </a-form-item>
+                  </template>
+                  <template #qrStatus>
+                    <a-form-item label="二维码绑定状态">
+                      <a-select
+                        v-model:value="filters.qrStatus"
+                        allow-clear
+                        size="small"
+                        placeholder="全部"
+                        :options="qrStatusOpts"
+                      />
+                    </a-form-item>
+                  </template>
+                  <template #dateRange>
+                    <a-form-item label="注册时间">
+                      <a-range-picker
+                        v-model:value="filters.dateRange"
+                        size="small"
+                        style="width: 100%"
+                        value-format="YYYY-MM-DD"
+                      />
+                    </a-form-item>
+                  </template>
+                </ListFilterFields>
+              </ListFilterBar>
+            </a-form>
+            <ListFilterSettingModal
+              v-model:open="filterSettingOpen"
+              :settings="filterSettings"
+              :default-settings="defaultFilterSettings"
+              @apply="applyFilterSettings"
+            />
           </div>
 
           <!-- 工具栏 -->
@@ -519,21 +542,48 @@
 </template>
 
 <script>
+import { reactive } from 'vue'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import ListFilterFields from '@/components/ListFilterFields.vue'
+import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import { useListFilterSettings } from '@/composables/useListFilterSettings'
 import { industrialLabelState } from '@/store/industrialLabelStore'
 
+function emptyLabelMgmtFilters() {
+  return {
+    batchNo: '',
+    orderNo: '',
+    product: '',
+    qrStatus: undefined,
+    dateRange: null,
+  }
+}
+
 export default {
+  components: { ListFilterBar, ListFilterFields, ListFilterSettingModal },
+  setup() {
+    const filters = reactive(emptyLabelMgmtFilters())
+    const filterFieldDefs = [
+      { key: 'batchNo', label: '批次号', defaultVisible: true, clearTo: '' },
+      { key: 'orderNo', label: '申请单号', defaultVisible: true, clearTo: '' },
+      { key: 'product', label: '产品名称', defaultVisible: true, clearTo: '' },
+      { key: 'qrStatus', label: '二维码绑定状态', defaultVisible: true, clearTo: undefined },
+      { key: 'dateRange', label: '注册时间', defaultVisible: true, clearTo: null },
+    ]
+    const filterApi = useListFilterSettings('label-management-filter-v1', filterFieldDefs, {
+      filters,
+    })
+    const qrStatusOpts = [
+      { label: '待绑定', value: '待绑定' },
+      { label: '已绑定', value: '已绑定' },
+    ]
+    return { filters, qrStatusOpts, ...filterApi }
+  },
   data() {
     return {
       currentView: 'list',
       detailTab: 'template',
-
-      // --- 筛选 ---
-      filterBatchNo: '',
-      filterOrderNo: '',
-      filterProduct: '',
-      filterQrStatus: '',
-      filterDateStart: '',
-      filterDateEnd: '',
+      appliedFilters: emptyLabelMgmtFilters(),
 
       // --- 批量选择 ---
       batchSelectedIds: [],
@@ -609,39 +659,38 @@ export default {
       return this.labelStore.labels || []
     },
     filteredLabels() {
+      const f = this.appliedFilters
       let list = this.labels
-      if (this.filterBatchNo) {
-        const kw = this.filterBatchNo.toLowerCase()
+      if (f.batchNo) {
+        const kw = f.batchNo.toLowerCase()
         list = list.filter((l) =>
           String(l.batchNo || '')
             .toLowerCase()
             .includes(kw),
         )
       }
-      if (this.filterOrderNo) {
-        const kw = this.filterOrderNo.toLowerCase()
+      if (f.orderNo) {
+        const kw = f.orderNo.toLowerCase()
         list = list.filter((l) =>
           String(l.requestOrderNo || '')
             .toLowerCase()
             .includes(kw),
         )
       }
-      if (this.filterProduct) {
-        const kw = this.filterProduct.toLowerCase()
+      if (f.product) {
+        const kw = f.product.toLowerCase()
         list = list.filter((l) =>
           String(l.productName || '')
             .toLowerCase()
             .includes(kw),
         )
       }
-      if (this.filterQrStatus) {
-        list = list.filter((l) => l.qrStatus === this.filterQrStatus)
+      if (f.qrStatus) {
+        list = list.filter((l) => l.qrStatus === f.qrStatus)
       }
-      if (this.filterDateStart) {
-        list = list.filter((l) => l.regTime >= this.filterDateStart)
-      }
-      if (this.filterDateEnd) {
-        list = list.filter((l) => l.regTime <= this.filterDateEnd + ' 23:59:59')
+      if (f.dateRange?.length === 2) {
+        const [start, end] = f.dateRange
+        list = list.filter((l) => l.regTime >= start && l.regTime <= `${end} 23:59:59`)
       }
       return list
     },
@@ -683,14 +732,16 @@ export default {
 
   methods: {
     // --- 筛选 ---
-    searchLabels() {},
-    resetFilters() {
-      this.filterBatchNo = ''
-      this.filterOrderNo = ''
-      this.filterProduct = ''
-      this.filterQrStatus = ''
-      this.filterDateStart = ''
-      this.filterDateEnd = ''
+    handleSearch() {
+      this.appliedFilters = {
+        ...this.filters,
+        dateRange: this.filters.dateRange ? [...this.filters.dateRange] : undefined,
+      }
+    },
+    handleReset() {
+      const blank = emptyLabelMgmtFilters()
+      Object.assign(this.filters, blank)
+      this.appliedFilters = { ...blank }
     },
 
     // --- 批量选择 ---
