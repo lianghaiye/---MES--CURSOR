@@ -252,6 +252,10 @@ export function createManualMaterialLine(item, qty = 1, warehouse = '原料仓')
     lineSource: item.lineSource || '手工添加',
     itemId: item.id || item.itemId || '',
     itemType: item.itemType || '物料',
+    // 类别随行写入，列表可直接展示；缺省时列表再反查主数据
+    categoryKey: item.categoryKey || item.materialCategoryKey || '',
+    categoryCode: item.categoryCode || '',
+    categoryName: item.categoryName || '',
     shipWarehouse: warehouse,
     warehouseStockQty: null,
     isVariableLength: isVL,

@@ -264,6 +264,12 @@ export function relatedSalesOrderText(record) {
   return '—'
 }
 
+export {
+  resolveMaterialReqLineCategoryText,
+  resolveMaterialReqLineCategoryKey,
+  relatedCategoryText,
+} from '@/utils/materialReqCategory'
+
 function resolveBatchSourceOrderNo(payload) {
   if (payload.salesOrderNo && payload.salesOrderNo !== 'MULTI') {
     return payload.salesOrderNo
