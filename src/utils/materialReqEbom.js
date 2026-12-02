@@ -1,5 +1,7 @@
 import dayjs from 'dayjs'
 import { getProductBomById } from '@/store/productBomStore'
+import { buildEbomSnapshotFromBom } from '@/utils/ebomSnapshot'
+import { resolveWorkOrderLinkedBom } from '@/utils/workOrderEbomTree'
 import { createInventorySpuLineDraft } from '@/utils/spuLineResolve'
 import { materialInfoState } from '@/store/materialInfoStore'
 import {
@@ -198,18 +200,38 @@ function flattenMaterialTree(materials = [], scheduleQty = 1, acc = []) {
   return acc
 }
 
-/** 根据工单解析全部 BOM 下级物料（含倒冲件） */
-export function resolveWorkOrderAllMaterialLines(workOrder) {
+/**
+ * 根据工单解析全部 EBOM 下级物料（含倒冲件）。
+ * 优先级：ebomSnapshot → componentLines → bomId → 关联生效 BOM（按产品 / 父级反查）。
+ * @param {object} workOrder 工单
+ * @param {'assembly'|'production'} [variant] 关联 BOM 解析口径（总装按产品名）
+ */
+export function resolveWorkOrderAllMaterialLines(workOrder, variant = 'production') {
   if (!workOrder || workOrder.skipEbom) return []
-  const scheduleQty = Number(workOrder.scheduleQty) || 1
+  const scheduleQty =
+    Number(workOrder.scheduleQty) > 0
+      ? Number(workOrder.scheduleQty)
+      : Number(workOrder.planQty) > 0
+        ? Number(workOrder.planQty)
+        : 1
   if (workOrder.ebomSnapshot?.materials?.length) {
     return flattenMaterialTree(workOrder.ebomSnapshot.materials, scheduleQty)
   }
   if (workOrder.componentLines?.length) {
     return fromComponentLines(workOrder.componentLines, scheduleQty)
   }
-  const bom = getProductBomById(workOrder.bomId)
-  if (bom) return fromBomLineItems(bom, scheduleQty)
+  // bomId / 关联生效 BOM：展开为完整物料树（含子件），再扁平化
+  const bom =
+    (workOrder.bomId && getProductBomById(workOrder.bomId)) ||
+    resolveWorkOrderLinkedBom(workOrder, variant)
+  if (bom) {
+    const snapshot = buildEbomSnapshotFromBom(bom, scheduleQty)
+    if (snapshot?.materials?.length) {
+      return flattenMaterialTree(snapshot.materials, scheduleQty)
+    }
+    // 无树形快照时退回 BOM 行表
+    return fromBomLineItems(bom, scheduleQty)
+  }
   return []
 }
 

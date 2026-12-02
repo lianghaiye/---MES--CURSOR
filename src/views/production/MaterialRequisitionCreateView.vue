@@ -360,6 +360,7 @@ import {
   loadArrivalRequisitionPrefill,
   resolveArrivalRequisitionShipQty,
 } from '@/utils/arrivalRequisitionPrefill'
+import { loadKitCheckRequisitionPrefill } from '@/utils/kitCheckRequisitionPrefill'
 import SelectBomMaterialModal from '@/views/product-process/components/SelectBomMaterialModal.vue'
 import WorkOrderSearchSelect from '@/views/procurement/components/WorkOrderSearchSelect.vue'
 import SalesOrderSearchSelect from '@/views/procurement/components/SalesOrderSearchSelect.vue'
@@ -377,6 +378,13 @@ const router = useRouter()
 
 /** 从到货跟踪带入的关键件（跨模式保留；可多物料，按采购单一次带入） */
 const arrivalKeyParts = ref([])
+
+/**
+ * 齐套检查弹窗勾选带入的物料编码集合。
+ * 选工单拉完 EBOM 后只保留这些编码；EBOM 没有的勾选项再手工补一行。
+ */
+const kitCheckItemCodes = ref([])
+const kitCheckPrefillParts = ref([])
 
 /**
  * 解析预填：优先 sessionStorage 多物料；兼容旧版单物料 query
@@ -538,7 +546,67 @@ function initFromArrivalTracking() {
   syncReceiveWarehouse()
 }
 
-/** 从齐套跟踪等入口带入工单 */
+/**
+ * 读取齐套检查勾选预填（fromKitCheck=1 或有预填数据时生效）。
+ * 读后即清 sessionStorage，避免返回页面再带一次。
+ */
+function initKitCheckPrefill() {
+  const q = route.query || {}
+  const fromKit = String(q.fromKitCheck || '') === '1'
+  const parts = loadKitCheckRequisitionPrefill()
+  if (!fromKit && !parts.length) {
+    kitCheckItemCodes.value = []
+    kitCheckPrefillParts.value = []
+    return
+  }
+  kitCheckPrefillParts.value = parts
+    .map((p) => ({
+      itemCode: String(p.itemCode || '').trim(),
+      itemName: String(p.itemName || '').trim(),
+      specModel: String(p.specModel || '').trim(),
+      material: String(p.material || '').trim(),
+      perSetQty: Number(p.perSetQty) > 0 ? Number(p.perSetQty) : 1,
+    }))
+    .filter((p) => p.itemCode)
+  kitCheckItemCodes.value = kitCheckPrefillParts.value.map((p) => p.itemCode)
+}
+
+/**
+ * 按齐套检查勾选过滤领料明细：
+ * - EBOM 命中勾选编码的行保留
+ * - EBOM 没有的勾选项补手工行（单套用量作 unitUsage，数量先按 1）
+ */
+function applyKitCheckLineFilter() {
+  const codes = kitCheckItemCodes.value
+  if (!codes.length) return
+  const codeSet = new Set(codes)
+  const kept = (lines.value || []).filter((l) => codeSet.has(String(l.itemCode || '').trim()))
+  const hitCodes = new Set(kept.map((l) => String(l.itemCode || '').trim()))
+  const extras = kitCheckPrefillParts.value
+    .filter((p) => !hitCodes.has(p.itemCode))
+    .map((p) =>
+      createManualMaterialLine(
+        {
+          code: p.itemCode,
+          itemCode: p.itemCode,
+          name: p.itemName,
+          itemName: p.itemName,
+          spec: p.specModel,
+          specModel: p.specModel,
+          material: p.material,
+          unitUsage: p.perSetQty,
+          lineSource: '齐套检查',
+        },
+        1,
+      ),
+    )
+  lines.value = [...kept, ...extras]
+  if (!lines.value.length) {
+    message.warning('勾选物料未能带入领料明细，请手工补料')
+  }
+}
+
+/** 从齐套跟踪 / 齐套检查等入口带入工单 */
 function initFromWorkOrderQuery() {
   const q = route.query || {}
   const woId = String(q.workOrderId || '').trim()
@@ -565,11 +633,15 @@ function initFromWorkOrderQuery() {
   workOrderRows.value = [row]
   syncReceiveWarehouse()
   loadEbomLines()
+  // 齐套检查勾选：在 EBOM 明细之上再按编码过滤
+  applyKitCheckLineFilter()
   return true
 }
 
 onMounted(() => {
   initFromArrivalTracking()
+  // 齐套检查预填须在选工单 / 拉 EBOM 之前读出编码清单
+  if (!arrivalKeyParts.value.length) initKitCheckPrefill()
   if (!arrivalKeyParts.value.length) initFromWorkOrderQuery()
 })
 

@@ -139,6 +139,8 @@ export function createProductionPlanOrderTreeDemoAssemblyOrders() {
   if (!plan || !wi) return []
 
   const routeName = '装配标准路线'
+  // 齐套检查 / 领料按工单 EBOM 带料：演示单写入计划工作项的物料树快照
+  const materials = JSON.parse(JSON.stringify(wi.materials || []))
   return [
     {
       id: 'asm-pp-tree-demo-1',
@@ -146,12 +148,14 @@ export function createProductionPlanOrderTreeDemoAssemblyOrders() {
       name: `${wi.productName}总装工单`,
       productName: wi.productName,
       productCode: wi.productCode,
+      productId: wi.productId || '',
       orderCategory: '总装工单',
       status: '待下发',
       scheduleQty: Number(wi.planQty ?? wi.salesQty) || 1,
       planQty: Number(wi.planQty ?? wi.salesQty) || 1,
       workCenter: '总装车间',
       bom: wi.bomName || wi.productName,
+      bomId: wi.bomId || '',
       warehouse: '成品仓',
       urgency: plan.urgency || '正常',
       planDateRange: [
@@ -162,6 +166,12 @@ export function createProductionPlanOrderTreeDemoAssemblyOrders() {
       processRouteName: routeName,
       source: 'production-plan',
       sourceOrderNo: plan.orderNo,
+      // 与计划工作项同源，保证齐套检查能带出完整物料清单
+      ebomSnapshot: {
+        bomName: wi.bomName || wi.productName || '',
+        bomVersion: wi.bomVersion || '',
+        materials,
+      },
       processes: buildProcessesFromRoute(routeName),
       createdAt: dayjs().format('YYYY-MM-DD'),
     },
