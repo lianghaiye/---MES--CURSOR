@@ -244,6 +244,26 @@ export function relatedProductText(record) {
   return first
 }
 
+/**
+ * 领料申请关联的销售单号展示文案。
+ * 快速领料等无销售订单时返回「—」；多工单合成 MULTI 时从工单列表汇总去重。
+ */
+export function relatedSalesOrderText(record) {
+  if (!record) return '—'
+  const so = String(record.salesOrderNo || '').trim()
+  if (so && so !== 'MULTI') return so
+  // 多销售单 / 未写在申请单头：从关联工单反查
+  const fromWo = [
+    ...(record.workOrders || []).map((w) => w.salesOrderNo || w.sourceOrderNo),
+    record.sourceOrderNo,
+  ]
+    .map((v) => String(v || '').trim())
+    .filter((v) => v && v !== 'MULTI')
+  const unique = [...new Set(fromWo)]
+  if (unique.length) return unique.join('、')
+  return '—'
+}
+
 function resolveBatchSourceOrderNo(payload) {
   if (payload.salesOrderNo && payload.salesOrderNo !== 'MULTI') {
     return payload.salesOrderNo

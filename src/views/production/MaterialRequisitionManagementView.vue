@@ -174,6 +174,9 @@
           <template v-else-if="column.key === 'mode'">
             <a-tag :color="modeColor(record.mode)">{{ record.modeLabel }}</a-tag>
           </template>
+          <template v-else-if="column.key === 'salesOrderNo'">
+            {{ record.salesOrderText }}
+          </template>
           <template v-else-if="column.key === 'outboundDocNo'">
             <template v-if="outboundLinksOf(record.req).length">
               <a
@@ -236,6 +239,9 @@
             <span :title="relatedProductText(record)">{{
               truncate(relatedProductText(record), 24)
             }}</span>
+          </template>
+          <template v-else-if="column.key === 'salesOrderNo'">
+            {{ relatedSalesOrderText(record) }}
           </template>
           <template v-else-if="column.key === 'outboundDocNo'">
             <template v-if="outboundLinksOf(record).length">
@@ -312,6 +318,7 @@ import {
   refreshMobileMaterialReqs,
   relatedWorkOrderText,
   relatedProductText,
+  relatedSalesOrderText,
   approveMaterialRequisition,
   rejectMaterialRequisition,
   MATERIAL_REQ_MODES,
@@ -388,13 +395,16 @@ const statusOptions = computed(() => {
 
 const columns = [
   { title: '申请状态', key: 'auditStatus', width: 110, fixed: 'left' },
+  // 出库状态紧跟申请状态
+  { title: '出库状态', key: 'outboundStatus', width: 110 },
   { title: '申请单号', key: 'reqNo', width: 150, fixed: 'left' },
   { title: '领料方式', key: 'mode', width: 110 },
   { title: '关联工单', key: 'workOrder', width: 180, ellipsis: true },
   { title: '产品/摘要', key: 'product', width: 160, ellipsis: true },
   { title: '领用车间', dataIndex: 'workshop', key: 'workshop', width: 110 },
+  // 销售单号放在出库单号前；无关联时展示 —
+  { title: '销售单号', key: 'salesOrderNo', width: 140, ellipsis: true },
   { title: '出库单号', key: 'outboundDocNo', width: 200 },
-  { title: '出库状态', key: 'outboundStatus', width: 110 },
   { title: '申请人', dataIndex: 'applicant', key: 'applicant', width: 90 },
   { title: '申请时间', dataIndex: 'createdAt', key: 'createdAt', width: 170 },
   { title: '数量', key: 'qty', width: 110 },
@@ -491,6 +501,8 @@ const detailRows = computed(() => {
       modeLabel: r.modeLabel,
       workOrderText: relatedWorkOrderText(r),
       workshop: r.workshop,
+      // 销售单号：无关联时为 —
+      salesOrderText: relatedSalesOrderText(r),
       applicant: r.applicant,
       createdAt: r.createdAt,
     }
@@ -542,6 +554,7 @@ const DETAIL_MERGE_KEYS = new Set([
   'mode',
   'workOrderText',
   'workshop',
+  'salesOrderNo',
   'outboundDocNo',
   'applicant',
   'createdAt',
@@ -551,6 +564,7 @@ const DETAIL_MERGE_KEYS = new Set([
 const detailColumns = [
   { title: '序号', key: 'index', width: 56, align: 'center', fixed: 'left' },
   { title: '状态', key: 'auditStatus', width: 90, fixed: 'left' },
+  // 出库状态紧跟申请状态
   { title: '出库状态', key: 'outboundStatus', width: 100, fixed: 'left' },
   { title: '申请单号', key: 'reqNo', width: 150, fixed: 'left' },
   { title: '领料方式', key: 'mode', width: 110 },
@@ -568,6 +582,8 @@ const detailColumns = [
   { title: '图号', key: 'drawingNo', dataIndex: 'drawingNo', width: 110, ellipsis: true },
   { title: '申领数量', key: 'qtyText', dataIndex: 'qtyText', width: 100, align: 'right' },
   { title: '领用车间', key: 'workshop', dataIndex: 'workshop', width: 110 },
+  // 销售单号放在出库单号前；无关联时展示 —
+  { title: '销售单号', key: 'salesOrderNo', dataIndex: 'salesOrderText', width: 140, ellipsis: true },
   { title: '出库单号', key: 'outboundDocNo', width: 200 },
   { title: '申请人', key: 'applicant', dataIndex: 'applicant', width: 90 },
   { title: '申请时间', key: 'createdAt', dataIndex: 'createdAt', width: 170 },
