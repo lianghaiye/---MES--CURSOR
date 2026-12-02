@@ -1,10 +1,11 @@
 <template>
   <a-modal
     :open="open"
-    :title="record?.id ? '编辑点检标准' : '新增点检标准'"
+    :title="record?.id ? '编辑点检方案' : '新建点检方案'"
     :confirm-loading="saving"
     destroy-on-close
     width="800px"
+    :mask-closable="false"
     @ok="handleSave"
     @cancel="emit('update:open', false)"
   >
@@ -17,12 +18,12 @@
     >
       <a-row :gutter="[12, 8]">
         <a-col :span="12">
-          <a-form-item label="标准编码" name="code">
+          <a-form-item label="方案编码" name="code">
             <a-input v-model:value="form.code" allow-clear placeholder="空则自动生成" />
           </a-form-item>
         </a-col>
         <a-col :span="12">
-          <a-form-item label="标准名称" name="name">
+          <a-form-item label="方案名称" name="name">
             <a-input v-model:value="form.name" allow-clear placeholder="请输入" />
           </a-form-item>
         </a-col>
@@ -30,7 +31,7 @@
           <a-form-item label="适用类别" name="category">
             <a-select
               v-model:value="form.category"
-              :options="EQUIPMENT_CATEGORY_OPTIONS"
+              :options="categoryOptions"
               placeholder="请选择"
             />
           </a-form-item>
@@ -53,11 +54,24 @@
             />
           </a-form-item>
         </a-col>
+        <a-col :span="24">
+          <a-form-item label="引用项库">
+            <a-select
+              v-model:value="form.itemIds"
+              mode="multiple"
+              allow-clear
+              placeholder="从点检项库选择，将同步下方明细"
+              :options="libraryOptions"
+              style="width: 100%"
+              @change="onLibraryChange"
+            />
+          </a-form-item>
+        </a-col>
       </a-row>
 
       <div class="items-head">
-        <span>点检项</span>
-        <a-button type="link" size="small" @click="addItem">+ 添加</a-button>
+        <span>点检项明细</span>
+        <a-button type="link" size="small" @click="addItem">+ 手工添加</a-button>
       </div>
       <div v-for="(item, i) in form.items" :key="item.id" class="item-row">
         <a-input v-model:value="item.name" placeholder="点检项名称" style="flex: 1.2" />
@@ -71,10 +85,15 @@
 </template>
 
 <script setup>
-import { reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
-import { EQUIPMENT_CATEGORY_OPTIONS, INSPECTION_CYCLE_OPTIONS } from '@/mock/equipmentSeed'
-import { addInspectionStandard, updateInspectionStandard } from '@/store/equipmentStore'
+import { INSPECTION_CYCLE_OPTIONS } from '@/mock/equipmentSeed'
+import {
+  addInspectionStandard,
+  equipmentState,
+  listCategorySelectOptions,
+  updateInspectionStandard,
+} from '@/store/equipmentStore'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -90,10 +109,18 @@ const checkTypeOpts = [
 ]
 const form = reactive(emptyForm())
 const rules = {
-  name: [{ required: true, message: '请输入标准名称' }],
+  name: [{ required: true, message: '请输入方案名称' }],
   category: [{ required: true, message: '请选择适用类别' }],
   cycle: [{ required: true, message: '请选择点检周期' }],
 }
+
+const categoryOptions = computed(() => listCategorySelectOptions())
+const libraryOptions = computed(() =>
+  equipmentState.inspectionItems.map((i) => ({
+    label: `${i.code} ${i.name}`,
+    value: i.id,
+  })),
+)
 
 function emptyItem() {
   return {
@@ -112,12 +139,28 @@ function emptyForm() {
     category: '机加工设备',
     cycle: '每日',
     enabled: true,
+    itemIds: [],
     items: [emptyItem()],
   }
 }
 
 function addItem() {
   form.items.push(emptyItem())
+}
+
+/** 从项库勾选后，明细与 itemIds 同步 */
+function onLibraryChange(ids) {
+  const list = (ids || [])
+    .map((id) => equipmentState.inspectionItems.find((i) => i.id === id))
+    .filter(Boolean)
+    .map((i) => ({
+      id: i.id,
+      name: i.name,
+      checkType: i.checkType,
+      standard: i.standard,
+      required: true,
+    }))
+  form.items = list.length ? list : [emptyItem()]
 }
 
 watch(
@@ -127,6 +170,7 @@ watch(
     if (props.record?.id) {
       Object.assign(form, {
         ...props.record,
+        itemIds: [...(props.record.itemIds || [])],
         items: (props.record.items || []).map((it) => ({ ...it })),
       })
     } else {
@@ -149,6 +193,7 @@ async function handleSave() {
       category: form.category,
       cycle: form.cycle,
       enabled: form.enabled,
+      itemIds: form.itemIds || [],
       items: form.items,
     }
     const res = props.record?.id

@@ -45,19 +45,7 @@
               />
             </a-form-item>
           </a-col>
-          <a-col :xs="24" :sm="12" :md="6">
-            <a-form-item label="类别">
-              <a-select
-                v-model:value="filters.categoryKey"
-                allow-clear
-                show-search
-                option-filter-prop="label"
-                placeholder="全部"
-                size="small"
-                :options="categoryOptions"
-              />
-            </a-form-item>
-          </a-col>
+
           <a-col :xs="24" :sm="12" :md="6">
             <a-form-item label="产品编号">
               <a-input
@@ -277,11 +265,7 @@
               truncate(relatedProductText(record), 24)
             }}</span>
           </template>
-          <template v-else-if="column.key === 'category'">
-            <span :title="relatedCategoryText(record)">{{
-              truncate(relatedCategoryText(record), 20)
-            }}</span>
-          </template>
+
           <template v-else-if="column.key === 'salesOrderNo'">
             {{ relatedSalesOrderText(record) }}
           </template>
@@ -364,9 +348,6 @@ import {
   relatedWorkOrderText,
   relatedProductText,
   relatedSalesOrderText,
-  relatedCategoryText,
-  resolveMaterialReqLineCategoryText,
-  resolveMaterialReqLineCategoryKey,
   approveMaterialRequisition,
   rejectMaterialRequisition,
   MATERIAL_REQ_MODES,
@@ -378,10 +359,7 @@ import dayjs from 'dayjs'
 import ExportExcelModal from '@/components/ExportExcelModal.vue'
 import LayoutModeSwitch from '@/components/LayoutModeSwitch.vue'
 import { getDefaultLayoutMode } from '@/utils/layoutModePreference'
-import {
-  getMaterialCategoryLeafOptions,
-  materialCategoryState,
-} from '@/store/materialCategoryStore'
+
 import MaterialRequisitionPrintModal from '@/views/production/components/MaterialRequisitionPrintModal.vue'
 import { useListExport } from '@/composables/useListExport'
 import {
@@ -412,7 +390,6 @@ const filters = reactive({
   outboundStatus: undefined,
   reqNo: '',
   productName: '',
-  categoryKey: undefined, // 物料类别 key，下拉同主数据「(编码) 名称」
   productCode: '',
   specModel: '',
   outboundDocNo: '',
@@ -420,11 +397,6 @@ const filters = reactive({
   createdRange: null, // 申请时间范围 [dayjs, dayjs]
 })
 
-/** 类别下拉：与主数据物料类别叶子一致 */
-const categoryOptions = computed(() => {
-  void materialCategoryState.tree
-  return getMaterialCategoryLeafOptions()
-})
 
 const applied = reactive({ ...filters })
 
@@ -462,8 +434,7 @@ const columns = [
   // 关联工单与出库单号一样完整展示、可换行，不用 ellipsis
   { title: '关联工单', key: 'workOrder', width: 200 },
   { title: '产品/摘要', key: 'product', width: 160, ellipsis: true },
-  // 类别紧跟产品信息；多物料时去重汇总，无类别为 —
-  { title: '类别', key: 'category', width: 120, ellipsis: true },
+
   { title: '领用车间', dataIndex: 'workshop', key: 'workshop', width: 110 },
   // 销售单号放在出库单号前；无关联时展示 —
   { title: '销售单号', key: 'salesOrderNo', width: 140, ellipsis: true },
@@ -480,17 +451,12 @@ const printRecords = ref([])
 
 const allList = computed(() => listMobileMaterialReqs())
 
-/** 产品 / 类别条件是否有填写：作用于申请单下的物料明细行 */
+/** 产品类条件是否有填写：作用于申请单下的物料明细行 */
 const hasProductFilter = computed(() =>
-  Boolean(
-    applied.productName.trim() ||
-      applied.productCode.trim() ||
-      applied.specModel.trim() ||
-      applied.categoryKey,
-  ),
+  Boolean(applied.productName.trim() || applied.productCode.trim() || applied.specModel.trim()),
 )
 
-/** 某物料明细行是否满足产品 / 类别条件（未填条件则恒为真） */
+/** 某物料明细行是否满足产品类条件（未填条件则恒为真） */
 function lineMatchesProduct(line) {
   const name = applied.productName.trim().toLowerCase()
   const code = applied.productCode.trim().toLowerCase()
@@ -502,14 +468,10 @@ function lineMatchesProduct(line) {
   if (name && !has(line.itemName, name)) return false
   if (code && !has(line.itemCode, code)) return false
   if (spec && !has(line.specModel, spec)) return false
-  // 类别：按主数据类别 key 精确匹配（含反查）
-  if (applied.categoryKey && resolveMaterialReqLineCategoryKey(line) !== applied.categoryKey) {
-    return false
-  }
   return true
 }
 
-/** 申请单上满足产品 / 类别条件的明细行；未填条件时返回全部行 */
+/** 申请单上满足产品类条件的明细行；未填条件时返回全部行 */
 function matchedLines(record) {
   const lines = record.lines || []
   return hasProductFilter.value ? lines.filter(lineMatchesProduct) : lines
@@ -579,7 +541,7 @@ const detailRows = computed(() => {
       createdAt: r.createdAt,
     }
     if (!lines.length) {
-      rows.push({ ...base, rowKey: `${r.id}-0`, qtyText: '—', categoryText: '—' })
+      rows.push({ ...base, rowKey: `${r.id}-0`, qtyText: '—' })
       return
     }
     lines.forEach((l, idx) => {
@@ -592,8 +554,6 @@ const detailRows = computed(() => {
         specModel: l.specModel,
         material: l.material,
         drawingNo: l.drawingNo,
-        // 类别：`(编码) 名称`，对齐主数据下拉
-        categoryText: resolveMaterialReqLineCategoryText(l),
         // 申领数量拼单位，如「10 件」
         qtyText: qty == null || qty === '' ? '—' : `${qty}${l.unit ? ` ${l.unit}` : ''}`,
       })
@@ -649,8 +609,6 @@ const detailColumns = [
   { title: '规格型号', key: 'specModel', dataIndex: 'specModel', width: 120, ellipsis: true },
   { title: '材质', key: 'material', dataIndex: 'material', width: 90, ellipsis: true },
   { title: '图号', key: 'drawingNo', dataIndex: 'drawingNo', width: 110, ellipsis: true },
-  // 类别紧跟产品信息（名称/编号/规格/材质/图号）之后
-  { title: '类别', key: 'category', dataIndex: 'categoryText', width: 120, ellipsis: true },
   { title: '申领数量', key: 'qtyText', dataIndex: 'qtyText', width: 100, align: 'right' },
   { title: '领用车间', key: 'workshop', dataIndex: 'workshop', width: 110 },
   // 销售单号放在出库单号前；无关联时展示 —
@@ -742,7 +700,6 @@ watch(
     applied.auditStatus,
     applied.outboundStatus,
     applied.productName,
-    applied.categoryKey,
     applied.productCode,
     applied.specModel,
     applied.outboundDocNo,
@@ -782,7 +739,6 @@ function handleReset() {
   filters.outboundStatus = undefined
   filters.reqNo = ''
   filters.productName = ''
-  filters.categoryKey = undefined
   filters.productCode = ''
   filters.specModel = ''
   filters.outboundDocNo = ''

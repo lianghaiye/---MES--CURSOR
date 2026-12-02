@@ -13,3 +13,6 @@ agent-proxy/node_modules
 .vscode
 *.local
 .venv-docs/
+
+# 本地开发服务输出日志（serve 重定向产生，可达数 GB，不入库）
+/serve.log

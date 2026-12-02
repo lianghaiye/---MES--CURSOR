@@ -862,6 +862,19 @@ export function buildGenerateDraftListRows() {
     const rows = draft.draftRows || []
     const plannedQty = rows.reduce((s, r) => s + (Number(r.planPurchaseQty) || 0), 0)
     const amountWan = rows.reduce((s, r) => s + (Number(r.totalPriceInTax) || 0), 0) / 10000
+    // 明细视图拆行：把草稿合并行映射成采购申请 lineItems 同构字段
+    const lineItems = rows.map((r, idx) => ({
+      id: r.id || `draft-line-${draft.id}-${idx}`,
+      inventoryName: r.materialName || r.inventoryName || r.productName || '',
+      inventoryCode: r.materialCode || r.inventoryCode || r.productCode || '',
+      productName: r.materialName || r.inventoryName || r.productName || '',
+      productCode: r.materialCode || r.inventoryCode || r.productCode || '',
+      specModel: r.specModel || '',
+      material: r.material || '',
+      unit: r.unit || r.purchaseUnit || '',
+      planPurchaseQty: r.planPurchaseQty,
+      supplierName: r.supplierName || '',
+    }))
     return {
       id: draft.id,
       isGeneratePoDraft: true,
@@ -886,7 +899,7 @@ export function buildGenerateDraftListRows() {
       createdAt: draft.createdAt || '',
       updatedAt: draft.updatedAt || draft.createdAt || '',
       remark: draft.remark || '',
-      lineItems: [],
+      lineItems,
     }
   })
 }

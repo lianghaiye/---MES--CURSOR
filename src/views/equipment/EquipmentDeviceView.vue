@@ -20,7 +20,7 @@
                 allow-clear
                 size="small"
                 placeholder="全部"
-                :options="EQUIPMENT_CATEGORY_OPTIONS"
+                :options="categoryOptions"
                 style="width: 100%"
               />
             </a-form-item>
@@ -53,10 +53,13 @@
     </div>
 
     <div class="toolbar-row">
-      <a-button type="primary" size="small" @click="openCreate">
-        <PlusOutlined />
-        新增设备
-      </a-button>
+      <a-space>
+        <a-button type="primary" size="small" @click="openCreate">
+          <PlusOutlined />
+          新增设备
+        </a-button>
+        <a-button size="small" @click="importOpen = true">导入</a-button>
+      </a-space>
       <a-button type="text" size="small" @click="handleSearch">
         <ReloadOutlined />
       </a-button>
@@ -80,8 +83,15 @@
           <template v-else-if="column.key === 'category'">
             <a-tag>{{ record.category }}</a-tag>
           </template>
+          <template v-else-if="column.key === 'inspPlan'">
+            {{ planName(record.inspPlanId, 'insp') }}
+          </template>
+          <template v-else-if="column.key === 'mainPlan'">
+            {{ planName(record.mainPlanId, 'main') }}
+          </template>
           <template v-else-if="column.key === 'action'">
             <a-space :size="0">
+              <a-button type="link" size="small" @click="openQr(record)">二维码</a-button>
               <a-button type="link" size="small" @click="openEdit(record)">编辑</a-button>
               <a-button type="link" size="small" danger @click="handleDelete(record)"
                 >删除</a-button
@@ -106,6 +116,8 @@
     </div>
 
     <DeviceFormModal v-model:open="modalOpen" :record="editRecord" @saved="tick++" />
+    <DeviceQrModal v-model:open="qrOpen" :device="qrDevice" />
+    <EquipmentImportModal v-model:open="importOpen" kind="devices" @imported="tick++" />
   </div>
 </template>
 
@@ -113,13 +125,18 @@
 import { computed, reactive, ref } from 'vue'
 import { Modal, message } from 'ant-design-vue'
 import { PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons-vue'
+import { EQUIPMENT_STATUS, EQUIPMENT_STATUS_OPTIONS } from '@/mock/equipmentSeed'
 import {
-  EQUIPMENT_CATEGORY_OPTIONS,
-  EQUIPMENT_STATUS,
-  EQUIPMENT_STATUS_OPTIONS,
-} from '@/mock/equipmentSeed'
-import { deleteDevice, equipmentState, listDevices } from '@/store/equipmentStore'
+  deleteDevice,
+  equipmentState,
+  getInspectionStandardById,
+  getMaintainPlanById,
+  listCategorySelectOptions,
+  listDevices,
+} from '@/store/equipmentStore'
 import DeviceFormModal from './components/DeviceFormModal.vue'
+import DeviceQrModal from './components/DeviceQrModal.vue'
+import EquipmentImportModal from './components/EquipmentImportModal.vue'
 
 const filters = reactive({ code: '', name: '', category: undefined, status: undefined })
 const applied = ref({ ...filters })
@@ -127,6 +144,11 @@ const pagination = reactive({ current: 1, pageSize: 10 })
 const tick = ref(0)
 const modalOpen = ref(false)
 const editRecord = ref(null)
+const qrOpen = ref(false)
+const qrDevice = ref(null)
+const importOpen = ref(false)
+
+const categoryOptions = computed(() => listCategorySelectOptions())
 
 const columns = [
   { title: '序号', key: 'index', width: 56, align: 'center', fixed: 'left' },
@@ -136,11 +158,25 @@ const columns = [
   { title: '规格型号', dataIndex: 'model', width: 110 },
   { title: '车间', dataIndex: 'workshop', width: 100 },
   { title: '位置', dataIndex: 'location', width: 100 },
+  { title: '点检方案', key: 'inspPlan', width: 140, ellipsis: true },
+  { title: '保养方案', key: 'mainPlan', width: 140, ellipsis: true },
   { title: '状态', key: 'status', width: 90 },
   { title: '责任人', dataIndex: 'responsible', width: 90 },
   { title: '投用日期', dataIndex: 'installDate', width: 110 },
-  { title: '操作', key: 'action', width: 120, fixed: 'right' },
+  { title: '操作', key: 'action', width: 180, fixed: 'right' },
 ]
+
+function planName(id, type) {
+  if (!id) return '—'
+  const row =
+    type === 'insp' ? getInspectionStandardById(id) : getMaintainPlanById(id)
+  return row?.name || '—'
+}
+
+function openQr(record) {
+  qrDevice.value = record
+  qrOpen.value = true
+}
 
 const filteredList = computed(() => {
   void tick.value

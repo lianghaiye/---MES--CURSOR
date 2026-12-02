@@ -164,8 +164,14 @@
           </template>
           <template v-else-if="column.key === 'actions'">
             <a-space :size="8" wrap>
+              <!-- 草稿/已驳回另加作废；待审核：撤消审核、审核、驳回；已通过/已作废无按钮 -->
+              <a v-if="canEdit(record)" @click="openEdit(record)">编辑</a>
+              <a v-if="canSubmitDraft(record)" @click="handleSubmit(record)">提交审核</a>
+              <a v-if="canResubmit(record)" @click="handleSubmit(record)">再次提交</a>
+              <a v-if="canWithdraw(record)" @click="handleWithdraw(record)">撤消审核</a>
               <a v-if="canApprove(record)" @click="openApprove(record)">审核</a>
-              <a @click="openOrderDetail(record)">订单</a>
+              <a v-if="canReject(record)" class="danger-link" @click="handleReject(record)">驳回</a>
+              <a v-if="canCancel(record)" class="danger-link" @click="handleCancel(record)">作废</a>
             </a-space>
           </template>
         </template>
@@ -188,12 +194,16 @@
 import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import dayjs from 'dayjs'
-import { message } from 'ant-design-vue'
+import { Modal, message } from 'ant-design-vue'
 import { CheckOutlined, PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons-vue'
 import {
+  cancelSalesPriceChange,
   getPriceChangeById,
   listAllPriceChanges,
+  rejectSalesPriceChange,
   salesPriceChangeState,
+  submitExistingSalesPriceChange,
+  withdrawSalesPriceChange,
 } from '@/store/salesPriceChangeStore'
 import {
   formatPriceChangeMoney,
@@ -243,7 +253,7 @@ const columns = [
   { title: '发起时间', key: 'createdAt', width: 140 },
   { title: '审核人', key: 'approver', width: 90 },
   { title: '审核时间', key: 'approvedAt', width: 140 },
-  { title: '操作', key: 'actions', width: 120, fixed: 'right' },
+  { title: '操作', key: 'actions', width: 300, fixed: 'right' },
 ]
 
 function inCreatedRange(createdAt, range) {
@@ -342,8 +352,43 @@ function getSelectedChange() {
   return getPriceChangeById(selectedRowKeys.value[0])
 }
 
+function canEdit(record) {
+  return (
+    record?.status === PRICE_CHANGE_STATUS.DRAFT ||
+    record?.status === PRICE_CHANGE_STATUS.REJECTED
+  )
+}
+
+function canSubmitDraft(record) {
+  return record?.status === PRICE_CHANGE_STATUS.DRAFT
+}
+
+function canResubmit(record) {
+  return record?.status === PRICE_CHANGE_STATUS.REJECTED
+}
+
 function canApprove(record) {
   return record?.status === PRICE_CHANGE_STATUS.PENDING
+}
+
+function canWithdraw(record) {
+  return record?.status === PRICE_CHANGE_STATUS.PENDING
+}
+
+function canReject(record) {
+  return record?.status === PRICE_CHANGE_STATUS.PENDING
+}
+
+/** 草稿 / 已驳回可作废（待审须先撤消） */
+function canCancel(record) {
+  return (
+    record?.status === PRICE_CHANGE_STATUS.DRAFT ||
+    record?.status === PRICE_CHANGE_STATUS.REJECTED
+  )
+}
+
+function refresh() {
+  tick.value += 1
 }
 
 function openOrderDetail(record) {
@@ -354,6 +399,16 @@ function openOrderDetail(record) {
   }
   const path = `/sales/orders/${orderId}`
   openTab(path, `销售订单 ${record.salesOrderNo || ''}`.trim())
+  router.push(path)
+}
+
+function openEdit(record) {
+  if (!canEdit(record)) {
+    message.warning('仅草稿或已驳回可编辑')
+    return
+  }
+  const path = `/sales/order-changes/${record.id}/edit`
+  openTab(path, `编辑订单变更 ${record.changeNo || ''}`.trim())
   router.push(path)
 }
 
@@ -372,7 +427,74 @@ function openChange(record) {
     openApprove(record)
     return
   }
+  if (canEdit(record)) {
+    openEdit(record)
+    return
+  }
   openOrderDetail(record)
+}
+
+function handleSubmit(record) {
+  const res = submitExistingSalesPriceChange(record.id)
+  if (!res.ok) {
+    message.warning(res.message)
+    return
+  }
+  message.success(res.message || '已提交审核')
+  refresh()
+}
+
+function handleWithdraw(record) {
+  Modal.confirm({
+    title: '撤消审核',
+    content: `确认撤消「${record.changeNo}」的审核？撤消后变为草稿，可继续编辑。`,
+    onOk: () => {
+      const res = withdrawSalesPriceChange(record.id)
+      if (!res.ok) {
+        message.warning(res.message)
+        return
+      }
+      message.success(res.message || '已撤消为草稿')
+      refresh()
+    },
+  })
+}
+
+function handleReject(record) {
+  Modal.confirm({
+    title: '驳回变更单',
+    content: `确认驳回「${record.changeNo}」？`,
+    okType: 'danger',
+    okText: '驳回',
+    onOk: () => {
+      const res = rejectSalesPriceChange(record.id)
+      if (!res.ok) {
+        message.warning(res.message)
+        return
+      }
+      message.success(res.message || '已驳回')
+      refresh()
+    },
+  })
+}
+
+function handleCancel(record) {
+  Modal.confirm({
+    title: '作废变更单',
+    content: `确认作废「${record.changeNo}」？`,
+    okType: 'danger',
+    okText: '作废',
+    onOk: () => {
+      const res = cancelSalesPriceChange(record.id)
+      if (!res.ok) {
+        message.warning(res.message)
+        return
+      }
+      message.success(res.message || '已作废')
+      selectedRowKeys.value = []
+      refresh()
+    },
+  })
 }
 
 function openToolbarApprove() {
@@ -398,6 +520,10 @@ function openInitiateChange() {
 
 <style lang="less" scoped>
 .order-change-page {
+  .danger-link {
+    color: #ff4d4f;
+  }
+
   .link-code {
     color: #1677ff;
     cursor: pointer;

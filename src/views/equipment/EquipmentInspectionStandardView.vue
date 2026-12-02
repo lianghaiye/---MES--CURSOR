@@ -20,7 +20,7 @@
                 allow-clear
                 size="small"
                 placeholder="全部"
-                :options="EQUIPMENT_CATEGORY_OPTIONS"
+                :options="categoryOptions"
                 style="width: 100%"
               />
             </a-form-item>
@@ -38,7 +38,7 @@
     <div class="toolbar-row">
       <a-button type="primary" size="small" @click="openCreate">
         <PlusOutlined />
-        新增标准
+        新建方案
       </a-button>
     </div>
 
@@ -81,10 +81,10 @@
 import { computed, reactive, ref } from 'vue'
 import { Modal, message } from 'ant-design-vue'
 import { PlusOutlined } from '@ant-design/icons-vue'
-import { EQUIPMENT_CATEGORY_OPTIONS } from '@/mock/equipmentSeed'
 import {
   deleteInspectionStandard,
   equipmentState,
+  listCategorySelectOptions,
   listInspectionStandards,
 } from '@/store/equipmentStore'
 import InspectionStandardFormModal from './components/InspectionStandardFormModal.vue'
@@ -94,11 +94,12 @@ const applied = ref({ ...filters })
 const tick = ref(0)
 const modalOpen = ref(false)
 const editRecord = ref(null)
+const categoryOptions = computed(() => listCategorySelectOptions())
 
 const columns = [
   { title: '序号', key: 'index', width: 56, align: 'center' },
-  { title: '标准编码', dataIndex: 'code', width: 130 },
-  { title: '标准名称', dataIndex: 'name', width: 160 },
+  { title: '方案编码', dataIndex: 'code', width: 130 },
+  { title: '方案名称', dataIndex: 'name', width: 160 },
   { title: '适用类别', dataIndex: 'category', width: 120 },
   { title: '周期', dataIndex: 'cycle', width: 80 },
   { title: '点检项数', key: 'itemCount', width: 90, align: 'center' },
@@ -134,7 +135,7 @@ function openEdit(record) {
 
 function handleDelete(record) {
   Modal.confirm({
-    title: '确认删除该点检标准？',
+    title: '确认删除该点检方案？',
     onOk() {
       const res = deleteInspectionStandard(record.id)
       if (!res.ok) {

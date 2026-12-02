@@ -171,10 +171,13 @@
           </template>
           <template v-else-if="column.key === 'actions'">
             <a-space :size="8" wrap>
+              <!-- 草稿：编辑、提交审核、作废；已驳回：编辑、再次提交、作废；待审核：撤消审核、审核、驳回；已通过无按钮 -->
               <a v-if="canEdit(record)" @click="openEdit(record)">编辑</a>
-              <a v-if="canSubmit(record)" @click="handleSubmit(record)">提交</a>
+              <a v-if="canSubmitDraft(record)" @click="handleSubmit(record)">提交审核</a>
+              <a v-if="canResubmit(record)" @click="handleSubmit(record)">再次提交</a>
+              <a v-if="canWithdraw(record)" @click="handleWithdraw(record)">撤消审核</a>
               <a v-if="canApprove(record)" @click="openApprove(record)">审核</a>
-              <a v-if="canWithdraw(record)" @click="handleWithdraw(record)">撤回</a>
+              <a v-if="canReject(record)" class="danger-link" @click="handleReject(record)">驳回</a>
               <a v-if="canCancel(record)" class="danger-link" @click="handleCancel(record)">作废</a>
             </a-space>
           </template>
@@ -203,6 +206,7 @@ import { CheckOutlined, PlusOutlined, ReloadOutlined, SearchOutlined } from '@an
 import {
   cancelContractChange,
   diffContractSnapshots,
+  rejectContractChange,
   salesContractChangeState,
   submitContractChange,
   withdrawContractChange,
@@ -264,7 +268,7 @@ const columns = [
   { title: '发起时间', key: 'createdAt', width: 140 },
   { title: '审核人', key: 'approvedBy', width: 90 },
   { title: '审核时间', key: 'approvedAt', width: 140 },
-  { title: '操作', key: 'actions', width: 220, fixed: 'right' },
+  { title: '操作', key: 'actions', width: 300, fixed: 'right' },
 ]
 
 function inCreatedRange(createdAt, range) {
@@ -378,8 +382,14 @@ function canEdit(record) {
   )
 }
 
-function canSubmit(record) {
-  return canEdit(record)
+/** 草稿 → 提交审核 */
+function canSubmitDraft(record) {
+  return record.status === CONTRACT_CHANGE_STATUS.DRAFT
+}
+
+/** 已驳回 → 再次提交 */
+function canResubmit(record) {
+  return record.status === CONTRACT_CHANGE_STATUS.REJECTED
 }
 
 function canApprove(record) {
@@ -390,6 +400,11 @@ function canWithdraw(record) {
   return record.status === CONTRACT_CHANGE_STATUS.PENDING
 }
 
+function canReject(record) {
+  return record.status === CONTRACT_CHANGE_STATUS.PENDING
+}
+
+/** 草稿 / 已驳回可作废（待审须先撤消） */
 function canCancel(record) {
   return (
     record.status === CONTRACT_CHANGE_STATUS.DRAFT ||
@@ -460,15 +475,34 @@ function handleSubmit(record) {
 
 function handleWithdraw(record) {
   Modal.confirm({
-    title: '撤回变更单',
-    content: `确认撤回「${record.changeNo}」？撤回后变为草稿，可继续编辑或作废。`,
+    title: '撤消审核',
+    content: `确认撤消「${record.changeNo}」的审核？撤消后变为草稿，可继续编辑。`,
     onOk: () => {
       const res = withdrawContractChange(record.id)
       if (!res.ok) {
         message.warning(res.message)
         return
       }
-      message.success('已撤回为草稿')
+      message.success('已撤消为草稿')
+      refresh()
+    },
+  })
+}
+
+/** 列表直接驳回待审变更单 */
+function handleReject(record) {
+  Modal.confirm({
+    title: '驳回变更单',
+    content: `确认驳回「${record.changeNo}」？`,
+    okType: 'danger',
+    okText: '驳回',
+    onOk: () => {
+      const res = rejectContractChange(record.id)
+      if (!res.ok) {
+        message.warning(res.message)
+        return
+      }
+      message.success('已驳回')
       refresh()
     },
   })

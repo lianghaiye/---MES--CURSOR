@@ -7,10 +7,21 @@ import { resolvePricingQty } from '@/utils/settleUnit'
 import { poLineHasReceiptOrInboundDoc } from '@/utils/purchaseLineInbound'
 
 export const PURCHASE_PRICE_CHANGE_STATUS = {
+  DRAFT: '草稿',
   PENDING: '待审核',
   APPROVED: '已通过',
   REJECTED: '已驳回',
+  CANCELLED: '已作废',
 }
+
+/** 列表筛选项（对标销售订单变更） */
+export const purchasePriceChangeStatusOptions = [
+  { label: PURCHASE_PRICE_CHANGE_STATUS.DRAFT, value: PURCHASE_PRICE_CHANGE_STATUS.DRAFT },
+  { label: PURCHASE_PRICE_CHANGE_STATUS.PENDING, value: PURCHASE_PRICE_CHANGE_STATUS.PENDING },
+  { label: PURCHASE_PRICE_CHANGE_STATUS.APPROVED, value: PURCHASE_PRICE_CHANGE_STATUS.APPROVED },
+  { label: PURCHASE_PRICE_CHANGE_STATUS.REJECTED, value: PURCHASE_PRICE_CHANGE_STATUS.REJECTED },
+  { label: PURCHASE_PRICE_CHANGE_STATUS.CANCELLED, value: PURCHASE_PRICE_CHANGE_STATUS.CANCELLED },
+]
 
 export const PURCHASE_PRICE_CHANGE_REASON_OPTIONS = [
   { value: '供应商调价', label: '供应商调价' },
@@ -27,7 +38,15 @@ export function purchasePriceChangeStatusColor(status) {
   if (status === PURCHASE_PRICE_CHANGE_STATUS.APPROVED) return 'success'
   if (status === PURCHASE_PRICE_CHANGE_STATUS.REJECTED) return 'error'
   if (status === PURCHASE_PRICE_CHANGE_STATUS.PENDING) return 'warning'
+  if (status === PURCHASE_PRICE_CHANGE_STATUS.DRAFT) return 'default'
+  if (status === PURCHASE_PRICE_CHANGE_STATUS.CANCELLED) return 'default'
   return 'default'
+}
+
+/** 变更原因展示（采购为单选字符串） */
+export function formatPurchasePriceChangeReason(reasonType) {
+  const text = String(reasonType || '').trim()
+  return text || '—'
 }
 
 /** 采购订单列表「变更状态」展示文案 */

@@ -145,11 +145,20 @@
         </a-button>
       </a-space>
       <a-space :size="4" class="toolbar-icons">
+        <!-- 单据视图 / 明细视图切换（对齐领料管理） -->
+        <LayoutModeSwitch
+          :model-value="layoutMode"
+          :storage-key="LAYOUT_STORAGE_KEY"
+          :options="LAYOUT_OPTIONS"
+          default-fallback="table"
+          @update:model-value="setLayoutMode"
+        />
         <a-tooltip title="刷新">
           <a-button type="text" size="small" @click="handleSearch">
             <ReloadOutlined />
           </a-button>
         </a-tooltip>
+        <!-- 列显隐：单据/明细各自一套配置，按当前视图打开对应抽屉 -->
         <TableColumnSettingButton @click="columnDrawerOpen = true" />
       </a-space>
     </div>
@@ -157,15 +166,147 @@
     <a-alert type="info" show-icon class="summary-bar" :banner="false">
       <template #message>
         <span>
-          当前表格已选择 <strong>{{ selectedRowKeys.length }}</strong> 项
-          <a-button type="link" size="small" @click="selectedRowKeys = []">清空</a-button>
-          共计 {{ filteredList.length }} 条数据，总计采购数量：{{ formatQty(summary.plannedQty) }}。
+          当前表格已选择
+          <strong>{{ isDetailView ? selectedDetailKeys.length : selectedRowKeys.length }}</strong>
+          项
+          <a-button type="link" size="small" @click="clearSelection">清空</a-button>
+          <template v-if="isDetailView">共计 {{ detailRows.length }} 条明细</template>
+          <template v-else>
+            共计 {{ filteredList.length }} 条数据，总计采购数量：{{ formatQty(summary.plannedQty) }}。
+          </template>
         </span>
       </template>
     </a-alert>
 
     <div class="table-card">
+      <!-- 明细视图：一行一物料，申请单级字段合并单元格 -->
       <a-table
+        v-if="isDetailView"
+        :columns="mergedDetailColumns"
+        :data-source="pagedDetailRows"
+        row-key="rowKey"
+        size="small"
+        bordered
+        :pagination="false"
+        :scroll="{ x: detailTableScrollX }"
+        :row-selection="detailRowSelection"
+      >
+        <template #bodyCell="{ column, record, index }">
+          <template v-if="column.key === 'index'">
+            {{ (pagination.current - 1) * pagination.pageSize + index + 1 }}
+          </template>
+          <template v-else-if="column.key === 'docStatus'">
+            <a-tag :color="docStatusColor(record.docStatus)">{{ record.docStatus }}</a-tag>
+          </template>
+          <template v-else-if="column.key === 'overdueStatus'">
+            <a-tag v-if="record.overdueStatus" :color="overdueStatusColor(record.overdueStatus)">
+              {{ record.overdueStatus }}
+            </a-tag>
+            <span v-else>—</span>
+          </template>
+          <template v-else-if="column.key === 'reqNo'">
+            <template v-if="record.isGeneratePoDraft">
+              <span class="draft-req-nos">{{ record.reqNo || '—' }}</span>
+            </template>
+            <template v-else>
+              <a class="link-code" @click.prevent="openDetail(record.req)">{{ record.reqNo }}</a>
+            </template>
+          </template>
+          <template v-else-if="column.key === 'salesOrderNo'">
+            <a
+              v-if="record.salesOrderNo && record.salesOrderNo !== '—'"
+              class="link-code"
+              @click.prevent="goSalesOrder(record.salesOrderNo)"
+            >
+              {{ record.salesOrderNo }}
+            </a>
+            <span v-else>—</span>
+          </template>
+          <template v-else-if="column.key === 'purchaseOrderNo'">
+            <template v-if="record.isGeneratePoDraft || record.draftPoNo">
+              <span class="draft-po-no">{{
+                record.isGeneratePoDraft ? record.purchaseOrderNo : record.draftPoNo
+              }}</span>
+            </template>
+            <template v-else>{{ record.purchaseOrderNo || '—' }}</template>
+          </template>
+          <template v-else-if="column.key === 'plannedQty'">
+            {{ formatQty(record.plannedQty) }}
+          </template>
+          <template v-else-if="column.key === 'amountWan'">
+            {{ formatQty(record.amountWan) }}
+          </template>
+          <template v-else-if="column.key === 'source'">
+            {{ normalizeProcurementDocSource(record.source) }}
+          </template>
+          <template v-else-if="column.key === 'sourceOrderNo'">
+            <a
+              v-if="record.sourceOrderText"
+              class="link-code"
+              @click.prevent="goSourceOrder(record.sourceOrderText)"
+            >
+              {{ record.sourceOrderText }}
+            </a>
+            <span v-else>—</span>
+          </template>
+          <template v-else-if="column.key === 'planPurchaseQty'">
+            {{ formatQty(record.planPurchaseQty) }}
+          </template>
+          <template v-else-if="column.key === 'updater'">
+            {{ record.updater || '—' }}
+          </template>
+          <template v-else-if="column.key === 'createdAt'">
+            {{ formatDateTimeMinute(record.createdAt) }}
+          </template>
+          <template v-else-if="column.key === 'updatedAt'">
+            {{ formatDateTimeMinute(record.updatedAt) }}
+          </template>
+          <template v-else-if="column.key === 'action'">
+            <a-space
+              v-if="
+                record.req.isGeneratePoDraft ||
+                canCopyRequisition(record.req) ||
+                canEditRequisition(record.req) ||
+                canGeneratePO(record.req)
+              "
+              :size="0"
+            >
+              <template v-if="record.req.isGeneratePoDraft">
+                <a-button type="link" size="small" @click="continuePoDraft(record.req)">
+                  编辑
+                </a-button>
+                <a-button type="link" size="small" danger @click="handleDeleteDraft(record.req)">
+                  删除
+                </a-button>
+              </template>
+              <template v-else>
+                <a-button
+                  v-if="canEditRequisition(record.req)"
+                  type="link"
+                  size="small"
+                  @click="openEdit(record.req)"
+                >
+                  编辑
+                </a-button>
+                <a-button type="link" size="small" @click="handleCopy(record.req)">复制</a-button>
+                <a-button
+                  v-if="canGeneratePO(record.req)"
+                  type="link"
+                  size="small"
+                  @click="openGenerateModal(record.req)"
+                >
+                  <CheckCircleOutlined />
+                  生成采购单
+                </a-button>
+              </template>
+            </a-space>
+            <span v-else class="action-done">-</span>
+          </template>
+        </template>
+      </a-table>
+
+      <a-table
+        v-else
         :columns="displayColumns"
         :data-source="pagedList"
         row-key="id"
@@ -183,9 +324,10 @@
             <a-tag :color="docStatusColor(record.docStatus)">{{ record.docStatus }}</a-tag>
           </template>
           <template v-else-if="column.key === 'overdueStatus'">
-            <span :class="{ overdue: record.overdueStatus === '已逾期' }">
+            <a-tag v-if="record.overdueStatus" :color="overdueStatusColor(record.overdueStatus)">
               {{ record.overdueStatus }}
-            </span>
+            </a-tag>
+            <span v-else>—</span>
           </template>
           <template v-else-if="column.key === 'reqNo'">
             <template v-if="record.isGeneratePoDraft">
@@ -194,6 +336,16 @@
             <template v-else>
               <a class="link-code" @click.prevent="openDetail(record)">{{ record.reqNo }}</a>
             </template>
+          </template>
+          <template v-else-if="column.key === 'salesOrderNo'">
+            <a
+              v-if="record.salesOrderNo"
+              class="link-code"
+              @click.prevent="goSalesOrder(record.salesOrderNo)"
+            >
+              {{ record.salesOrderNo }}
+            </a>
+            <span v-else>—</span>
           </template>
           <template v-else-if="column.key === 'purchaseOrderNo'">
             <template v-if="record.isGeneratePoDraft || draftOrderNo(record)">
@@ -213,7 +365,14 @@
             {{ normalizeProcurementDocSource(record.source) }}
           </template>
           <template v-else-if="column.key === 'sourceOrderNo'">
-            {{ record.sourceOrderNo || record.sourceWorkOrderNo || '—' }}
+            <a
+              v-if="sourceOrderNoOf(record)"
+              class="link-code"
+              @click.prevent="goSourceOrder(sourceOrderNoOf(record))"
+            >
+              {{ sourceOrderNoOf(record) }}
+            </a>
+            <span v-else>—</span>
           </template>
           <template v-else-if="column.key === 'updater'">
             {{ record.updater || record.operator || '—' }}
@@ -272,7 +431,7 @@
         <a-pagination
           v-model:current="pagination.current"
           v-model:page-size="pagination.pageSize"
-          :total="filteredList.length"
+          :total="isDetailView ? detailRows.length : filteredList.length"
           size="small"
           show-size-changer
           :page-size-options="['10', '20', '50', '100']"
@@ -284,8 +443,8 @@
 
     <TableColumnSettingDrawer
       v-model:open="columnDrawerOpen"
-      v-model:settings="columnSettings"
-      :default-settings="defaultColumnSettings"
+      v-model:settings="activeColumnSettings"
+      :default-settings="activeDefaultColumnSettings"
     />
 
     <PurchaseRequisitionPrintModal v-model:open="printModalOpen" :requisitions="printTargets" />
@@ -342,12 +501,19 @@ import {
 } from '@/constants/procurementDocSource'
 import TableColumnSettingDrawer from '@/components/TableColumnSettingDrawer.vue'
 import TableColumnSettingButton from '@/components/TableColumnSettingButton.vue'
+import LayoutModeSwitch from '@/components/LayoutModeSwitch.vue'
 import PurchaseRequisitionPrintModal from './components/PurchaseRequisitionPrintModal.vue'
 import { useTableColumnSettings } from '@/composables/useTableColumnSettings'
 import { useTabs } from '@/composables/useTabs'
 import { openCreateTab } from '@/utils/openCreateTab'
 import { findCreatePageByListPath } from '@/config/createPages'
 import { formatDateTimeMinute } from '@/utils/dateTimeDisplay'
+import { getDefaultLayoutMode } from '@/utils/layoutModePreference'
+import {
+  openSourceOrderByNo,
+  openSalesOrderByNo,
+  sourceOrderNoOf,
+} from '@/utils/openSourceOrderLink'
 
 const router = useRouter()
 const { openTab } = useTabs()
@@ -356,6 +522,21 @@ onMounted(() => {
   ensureDemoPurchaseRequisitionCgsq2026060001()
   reconcilePurchaseRequisitionDraftStatuses()
 })
+
+// 视图：table=单据视图；detail=明细视图（一行一物料）
+const LAYOUT_STORAGE_KEY = 'i_doms_purchase_req_layout'
+const LAYOUT_OPTIONS = [
+  { value: 'table', label: '单据视图' },
+  { value: 'detail', label: '明细视图' },
+]
+const layoutMode = ref(
+  getDefaultLayoutMode(
+    LAYOUT_STORAGE_KEY,
+    LAYOUT_OPTIONS.map((o) => o.value),
+    'table',
+  ),
+)
+const isDetailView = computed(() => layoutMode.value === 'detail')
 
 const filters = reactive({
   reqNo: '',
@@ -371,6 +552,8 @@ const filters = reactive({
 })
 const appliedFilters = ref({ ...filters })
 const selectedRowKeys = ref([])
+/** 明细视图勾选的明细行 key */
+const selectedDetailKeys = ref([])
 const pagination = reactive({ current: 1, pageSize: 10 })
 const printModalOpen = ref(false)
 const printTargets = ref([])
@@ -387,7 +570,8 @@ const baseColumns = [
   { title: '申请单号', key: 'reqNo', dataIndex: 'reqNo', width: 200, fixed: 'left' },
   { title: '逾期状态', key: 'overdueStatus', width: 90 },
   { title: '紧急度', dataIndex: 'urgency', width: 80 },
-  { title: '销售单号', dataIndex: 'salesOrderNo', width: 140, ellipsis: true },
+  // key 与 dataIndex 对齐，便于 bodyCell 渲染销售单号蓝链
+  { title: '销售单号', key: 'salesOrderNo', dataIndex: 'salesOrderNo', width: 140, ellipsis: true },
   {
     title: '采购单号/草稿号',
     key: 'purchaseOrderNo',
@@ -415,8 +599,74 @@ const baseColumns = [
   { title: '操作', key: 'action', width: 220, fixed: 'right' },
 ]
 
-const { columnSettings, columnDrawerOpen, displayColumns, tableScrollX, defaultColumnSettings } =
+/**
+ * 明细视图列：单据级字段与单据视图对齐，并插入行级物料字段。
+ * 升 v2：补齐此前缺失的单据级列，避免旧 localStorage 列序卡住。
+ */
+const detailBaseColumns = [
+  { title: '序号', key: 'index', width: 56, align: 'center', fixed: 'left' },
+  { title: '单据状态', key: 'docStatus', width: 90, fixed: 'left' },
+  { title: '申请单号', key: 'reqNo', width: 180, fixed: 'left' },
+  { title: '逾期状态', key: 'overdueStatus', width: 90 },
+  { title: '紧急度', key: 'urgency', dataIndex: 'urgency', width: 80 },
+  { title: '销售单号', key: 'salesOrderNo', dataIndex: 'salesOrderNo', width: 140, ellipsis: true },
+  {
+    title: '采购单号/草稿号',
+    key: 'purchaseOrderNo',
+    dataIndex: 'purchaseOrderNo',
+    width: 160,
+    ellipsis: true,
+  },
+  { title: '计划数量', key: 'plannedQty', width: 100, align: 'right' },
+  { title: '万元', key: 'amountWan', width: 90, align: 'right' },
+  { title: '交货日期', key: 'deliveryDate', dataIndex: 'deliveryDate', width: 110 },
+  { title: '预计到货日期', key: 'estimatedArrivalDate', dataIndex: 'estimatedArrivalDate', width: 120 },
+  { title: '采购员', key: 'salesperson', dataIndex: 'salesperson', width: 90 },
+  { title: '来源', key: 'source', width: 110 },
+  { title: '来源单号', key: 'sourceOrderNo', width: 140, ellipsis: true },
+  // —— 以下为行级物料字段 ——
+  { title: '物料名称', key: 'inventoryName', dataIndex: 'inventoryName', width: 150, ellipsis: true },
+  { title: '物料编码', key: 'inventoryCode', dataIndex: 'inventoryCode', width: 130, ellipsis: true },
+  { title: '规格型号', key: 'specModel', dataIndex: 'specModel', width: 120, ellipsis: true },
+  { title: '材质', key: 'material', dataIndex: 'material', width: 90, ellipsis: true },
+  {
+    title: '计划采购数量',
+    key: 'planPurchaseQty',
+    dataIndex: 'planPurchaseQty',
+    width: 120,
+    align: 'right',
+  },
+  { title: '单位', key: 'unit', dataIndex: 'unit', width: 70 },
+  { title: '供应商', key: 'supplierName', dataIndex: 'supplierName', width: 140, ellipsis: true },
+  { title: '创建人', key: 'creator', dataIndex: 'creator', width: 90 },
+  { title: '创建时间', key: 'createdAt', dataIndex: 'createdAt', width: 140 },
+  { title: '更新人', key: 'updater', width: 90 },
+  { title: '更新时间', key: 'updatedAt', dataIndex: 'updatedAt', width: 140 },
+  { title: '操作', key: 'action', width: 220, fixed: 'right' },
+]
+
+const { columnSettings, displayColumns, tableScrollX, defaultColumnSettings } =
   useTableColumnSettings('purchase-req-list-v7', baseColumns)
+
+const {
+  columnSettings: detailColumnSettings,
+  displayColumns: detailDisplayColumns,
+  tableScrollX: detailTableScrollX,
+  defaultColumnSettings: detailDefaultColumnSettings,
+} = useTableColumnSettings('purchase-req-detail-v2', detailBaseColumns)
+
+/** 列显隐抽屉：随当前视图切换绑定单据 / 明细配置 */
+const columnDrawerOpen = ref(false)
+const activeColumnSettings = computed({
+  get: () => (isDetailView.value ? detailColumnSettings.value : columnSettings.value),
+  set: (value) => {
+    if (isDetailView.value) detailColumnSettings.value = value
+    else columnSettings.value = value
+  },
+})
+const activeDefaultColumnSettings = computed(() =>
+  isDetailView.value ? detailDefaultColumnSettings : defaultColumnSettings,
+)
 
 const filteredList = computed(() => {
   void purchaseOrderState.orders
@@ -464,9 +714,84 @@ const filteredList = computed(() => {
   })
 })
 
+/**
+ * 明细视图：按 lineItems 拆成一行一物料；无明细仍占一行，避免单据消失。
+ */
+const detailRows = computed(() => {
+  const rows = []
+  filteredList.value.forEach((r) => {
+    const lines = Array.isArray(r.lineItems) ? r.lineItems : []
+    const sourceOrderText = sourceOrderNoOf(r)
+    // 单据级字段带入每一明细行，供合并单元格展示
+    const base = {
+      req: r,
+      reqId: r.id,
+      reqNo: r.reqNo,
+      docStatus: r.docStatus,
+      overdueStatus: r.overdueStatus || '',
+      urgency: r.urgency || '—',
+      salesOrderNo: r.salesOrderNo || '—',
+      purchaseOrderNo: r.purchaseOrderNo || '',
+      draftPoNo: r.isGeneratePoDraft ? '' : draftOrderNo(r),
+      plannedQty: r.plannedQty,
+      amountWan: r.amountWan,
+      deliveryDate: r.deliveryDate || '—',
+      estimatedArrivalDate: r.estimatedArrivalDate || '—',
+      salesperson: r.salesperson || '—',
+      source: r.source,
+      sourceOrderText,
+      creator: r.creator || '—',
+      createdAt: r.createdAt || '',
+      updater: r.updater || r.operator || '—',
+      updatedAt: r.updatedAt || '',
+      isGeneratePoDraft: Boolean(r.isGeneratePoDraft),
+    }
+    if (!lines.length) {
+      rows.push({
+        ...base,
+        rowKey: `${r.id}-0`,
+        inventoryName: '—',
+        inventoryCode: '—',
+        specModel: '—',
+        material: '—',
+        planPurchaseQty: null,
+        unit: '—',
+        supplierName: '—',
+      })
+      return
+    }
+    lines.forEach((line, idx) => {
+      rows.push({
+        ...base,
+        rowKey: `${r.id}-${line.id || idx}`,
+        inventoryName: line.inventoryName || line.productName || '—',
+        inventoryCode: line.inventoryCode || line.productCode || '—',
+        specModel: line.specModel || '—',
+        material: line.material || '—',
+        planPurchaseQty: line.planPurchaseQty,
+        unit: line.unit || line.purchaseUnit || '—',
+        supplierName: line.supplierName || '—',
+      })
+    })
+  })
+  return rows
+})
+
 const pagedList = computed(() => {
   const start = (pagination.current - 1) * pagination.pageSize
   return filteredList.value.slice(start, start + pagination.pageSize)
+})
+
+const pagedDetailRows = computed(() => {
+  const start = (pagination.current - 1) * pagination.pageSize
+  return detailRows.value.slice(start, start + pagination.pageSize)
+})
+
+/** 批量操作取申请单 id：明细视图由勾选明细反推去重 */
+const selectedReqIds = computed(() => {
+  if (!isDetailView.value) return selectedRowKeys.value
+  const keySet = new Set(selectedDetailKeys.value)
+  return [...new Set(detailRows.value.filter((row) => keySet.has(row.rowKey)).map((row) => row.reqId))]
 })
 
 const summary = computed(() => ({
@@ -484,6 +809,82 @@ const rowSelection = computed(() => ({
   }),
 }))
 
+const detailRowSelection = computed(() => ({
+  fixed: true,
+  selectedRowKeys: selectedDetailKeys.value,
+  onChange: (keys) => {
+    selectedDetailKeys.value = keys
+  },
+  getCheckboxProps: (record) => ({
+    disabled: Boolean(
+      record.isGeneratePoDraft || isPurchaseRequisitionDraftLocked(record.req),
+    ),
+  }),
+}))
+
+// 申请单级字段：同一申请单多行合并（仅当前页）；行级物料列不合并
+const DETAIL_MERGE_KEYS = new Set([
+  'docStatus',
+  'reqNo',
+  'overdueStatus',
+  'urgency',
+  'salesOrderNo',
+  'purchaseOrderNo',
+  'plannedQty',
+  'amountWan',
+  'deliveryDate',
+  'estimatedArrivalDate',
+  'salesperson',
+  'source',
+  'sourceOrderNo',
+  'creator',
+  'createdAt',
+  'updater',
+  'updatedAt',
+  'action',
+])
+
+/** 当前页同申请单连续行的 rowSpan */
+const detailRowSpans = computed(() => {
+  const list = pagedDetailRows.value
+  const spans = new Array(list.length).fill(1)
+  let i = 0
+  while (i < list.length) {
+    let j = i + 1
+    while (j < list.length && list[j].reqId === list[i].reqId) j += 1
+    spans[i] = j - i
+    for (let k = i + 1; k < j; k += 1) spans[k] = 0
+    i = j
+  }
+  return spans
+})
+
+/** 明细列 = 列显隐结果 + 合并单元格 */
+const mergedDetailColumns = computed(() =>
+  detailDisplayColumns.value.map((col) => {
+    if (!DETAIL_MERGE_KEYS.has(col.key)) return col
+    return {
+      ...col,
+      customCell: (_record, index) => ({
+        rowSpan: detailRowSpans.value[index] ?? 1,
+        style: { verticalAlign: 'middle' },
+      }),
+    }
+  }),
+)
+
+function clearSelection() {
+  selectedRowKeys.value = []
+  selectedDetailKeys.value = []
+}
+
+/** 切换视图：重置页码并清空勾选 */
+function setLayoutMode(mode) {
+  layoutMode.value = mode
+  pagination.current = 1
+  clearSelection()
+}
+
 function rowIndex(index) {
   return (pagination.current - 1) * pagination.pageSize + index + 1
 }
@@ -497,6 +898,23 @@ function docStatusColor(status) {
     已作废: 'default',
   }
   return map[status] || 'default'
+}
+
+/** 逾期状态 Tag 色：未逾期绿、逾期红（对齐单据状态 a-tag 样式） */
+function overdueStatusColor(status) {
+  if (status === '未逾期') return 'success'
+  if (status === '已逾期' || status === '逾期') return 'error'
+  return 'default'
+}
+
+/** 来源单号蓝链：识别销售订单 / 工单后跳转（权限钩子期内恒通过） */
+function goSourceOrder(orderNo) {
+  openSourceOrderByNo({ orderNo, openTab, router })
+}
+
+/** 销售单号蓝链：仅跳销售订单详情 */
+function goSalesOrder(orderNo) {
+  openSalesOrderByNo({ orderNo, openTab, router })
 }
 
 function openDetail(record) {
@@ -616,7 +1034,7 @@ function handleDeleteDraft(record) {
 function openGenerateModal(record) {
   const ids = record
     ? [record.id]
-    : selectedRowKeys.value.filter((id) => {
+    : selectedReqIds.value.filter((id) => {
         const row = filteredList.value.find((r) => r.id === id)
         return row && !row.isGeneratePoDraft
       })
@@ -653,11 +1071,11 @@ function openGenerateModal(record) {
 }
 
 function handleComplete() {
-  if (!selectedRowKeys.value.length) {
+  if (!selectedReqIds.value.length) {
     message.warning('请先选择要完成的申请单')
     return
   }
-  const targets = getRequisitionsByIds(selectedRowKeys.value).filter(canCompletePurchaseRequisition)
+  const targets = getRequisitionsByIds(selectedReqIds.value).filter(canCompletePurchaseRequisition)
   if (!targets.length) {
     message.warning('仅待处理 / 处理中的申请单可完成')
     return
@@ -667,18 +1085,18 @@ function handleComplete() {
     content: `确定将选中的 ${targets.length} 条采购申请标记为处理完成吗？`,
     onOk: () => {
       targets.forEach((r) => completePurchaseRequisition(r.id))
-      selectedRowKeys.value = []
+      clearSelection()
       message.success(`已完成 ${targets.length} 条申请单`)
     },
   })
 }
 
 function openPrintModal() {
-  if (!selectedRowKeys.value.length) {
+  if (!selectedReqIds.value.length) {
     message.warning('请先选择要打印的采购申请')
     return
   }
-  const targets = getRequisitionsByIds(selectedRowKeys.value).filter((r) => !r.isGeneratePoDraft)
+  const targets = getRequisitionsByIds(selectedReqIds.value).filter((r) => !r.isGeneratePoDraft)
   if (!targets.length) {
     message.warning('未找到可打印的采购申请（草稿行不可打印）')
     return
@@ -688,11 +1106,11 @@ function openPrintModal() {
 }
 
 function handleInvalidate() {
-  if (!selectedRowKeys.value.length) {
+  if (!selectedReqIds.value.length) {
     message.warning('请先选择要作废的申请单')
     return
   }
-  const targets = getRequisitionsByIds(selectedRowKeys.value).filter(
+  const targets = getRequisitionsByIds(selectedReqIds.value).filter(
     (r) => r.docStatus !== '已作废' && r.docStatus !== '处理完成',
   )
   if (!targets.length) {
@@ -704,11 +1122,12 @@ function handleInvalidate() {
     content: `确定作废选中的 ${targets.length} 条采购申请吗？`,
     onOk: () => {
       targets.forEach((r) => invalidatePurchaseRequisition(r.id))
-      selectedRowKeys.value = []
+      clearSelection()
       message.success(`已作废 ${targets.length} 条申请单`)
     },
   })
 }
+
 </script>
 
 <style lang="less" scoped>
@@ -811,10 +1230,6 @@ function handleInvalidate() {
 .draft-po-no {
   color: #722ed1;
   font-weight: 500;
-}
-
-.overdue {
-  color: #ff4d4f;
 }
 
 .action-done {

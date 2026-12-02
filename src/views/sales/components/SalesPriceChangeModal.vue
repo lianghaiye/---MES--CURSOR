@@ -544,9 +544,15 @@
           通过
         </a-button>
       </template>
-      <a-button v-else type="primary" size="small" :disabled="!activeOrder" @click="handleSubmit">
-        提交审核
-      </a-button>
+      <template v-else>
+        <!-- 新建：暂存草稿；编辑草稿/驳回：保存内容 -->
+        <a-button size="small" :disabled="!activeOrder" @click="handleSaveDraft">
+          {{ isEditableExisting ? '保存' : '暂存' }}
+        </a-button>
+        <a-button type="primary" size="small" :disabled="!activeOrder" @click="handleSubmit">
+          {{ isRejectedExisting ? '再次提交' : '提交审核' }}
+        </a-button>
+      </template>
     </template>
   </FormCreateShell>
 </template>
@@ -590,10 +596,12 @@ import {
 import {
   approveSalesPriceChange,
   canApplySalesPriceChange,
-  getPendingPriceChange,
+  getBlockingPriceChange,
   rejectSalesPriceChange,
   resolveSalesOrderChangeStatus,
+  submitExistingSalesPriceChange,
   submitSalesPriceChange,
+  updateSalesPriceChange,
 } from '@/store/salesPriceChangeStore'
 import { getSalesOrderById, salesOrderState } from '@/store/salesOrderStore'
 import { getCustomerOptions } from '@/store/customerStore'
@@ -646,6 +654,15 @@ const pickedOrder = ref(null)
 const activeOrder = computed(() => props.salesOrder || pickedOrder.value)
 const activePending = computed(() => props.pendingChange || null)
 const isReview = computed(() => activePending.value?.status === PRICE_CHANGE_STATUS.PENDING)
+/** 草稿/已驳回进入编辑页：表单可改，页脚为保存 + 提交 */
+const isEditableExisting = computed(
+  () =>
+    activePending.value?.status === PRICE_CHANGE_STATUS.DRAFT ||
+    activePending.value?.status === PRICE_CHANGE_STATUS.REJECTED,
+)
+const isRejectedExisting = computed(
+  () => activePending.value?.status === PRICE_CHANGE_STATUS.REJECTED,
+)
 const needPickOrder = computed(() => props.pageMode && !props.pendingChange && !activeOrder.value)
 
 const {
@@ -658,6 +675,9 @@ const {
     if (isReview.value && activePending.value?.changeNo) {
       return `审核订单变更 · ${activePending.value.changeNo}`
     }
+    if (isEditableExisting.value && activePending.value?.changeNo) {
+      return `编辑订单变更 · ${activePending.value.changeNo}`
+    }
     if (activeOrder.value?.orderNo) return `订单变更 · ${activeOrder.value.orderNo}`
     return '发起订单变更'
   },
@@ -669,7 +689,7 @@ const orderSelectOptions = computed(() => {
     .filter((o) => canApplySalesPriceChange(o))
     .map((o) => {
       const changeStatus = resolveSalesOrderChangeStatus(o.id)
-      const blocked = Boolean(getPendingPriceChange(o.id))
+      const blocked = Boolean(getBlockingPriceChange(o.id))
       const statusText = changeStatus === '-' ? '无变更' : changeStatus
       return {
         label: `${o.orderNo || o.id} · ${o.customerName || '—'} · ${statusText}`,
@@ -1060,13 +1080,10 @@ function onContactChange(name) {
   if (contact?.phone) form.header.contactPhone = contact.phone
 }
 
-function handleSubmit() {
-  if (!activeOrder.value) {
-    message.warning('请先选择销售订单')
-    return
-  }
+/** 组装提交/暂存共用参数 */
+function buildSubmitArgs() {
   form.newCustomerName = form.header.customerName
-  const res = submitSalesPriceChange({
+  return {
     salesOrder: activeOrder.value,
     lines: form.lines,
     reasonType: form.reasonType,
@@ -1076,7 +1093,49 @@ function handleSubmit() {
     newCustomerName: form.header.customerName,
     headerOld: form.headerOld,
     headerNew: snapshotOrderChangeHeader(form.header),
-  })
+  }
+}
+
+/** 新建暂存草稿，或编辑态仅保存内容 */
+function handleSaveDraft() {
+  if (!activeOrder.value) {
+    message.warning('请先选择销售订单')
+    return
+  }
+  const args = buildSubmitArgs()
+  let res
+  if (isEditableExisting.value && activePending.value?.id) {
+    res = updateSalesPriceChange(activePending.value.id, args)
+  } else {
+    res = submitSalesPriceChange({ ...args, asDraft: true })
+  }
+  if (!res.ok) {
+    message.warning(res.message)
+    return
+  }
+  message.success(res.message)
+  emit('done')
+  closeAfterSave()
+}
+
+function handleSubmit() {
+  if (!activeOrder.value) {
+    message.warning('请先选择销售订单')
+    return
+  }
+  const args = buildSubmitArgs()
+  let res
+  // 编辑草稿/驳回：先落盘再提交审核
+  if (isEditableExisting.value && activePending.value?.id) {
+    const saved = updateSalesPriceChange(activePending.value.id, args)
+    if (!saved.ok) {
+      message.warning(saved.message)
+      return
+    }
+    res = submitExistingSalesPriceChange(activePending.value.id)
+  } else {
+    res = submitSalesPriceChange({ ...args, asDraft: false })
+  }
   if (!res.ok) {
     message.warning(res.message)
     return

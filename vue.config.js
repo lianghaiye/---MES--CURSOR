@@ -7,6 +7,8 @@ const publicPath = process.env.VUE_APP_PUBLIC_PATH || (isProd ? '/---MES--CURSOR
 module.exports = defineConfig({
   transpileDependencies: true,
   publicPath,
+  // 开发启动不跑全量 ESLint，避免 Windows CRLF 触发 prettier 刷屏拖慢 serve
+  lintOnSave: false,
   devServer: {
     port: 8080,
     open: true,

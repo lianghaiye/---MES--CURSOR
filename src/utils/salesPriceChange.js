@@ -3,15 +3,19 @@ import { formatNumber } from '@/utils/numberFormat'
 import { calcSalesLineAppliedShipQty } from '@/utils/salesLineShipped'
 
 export const PRICE_CHANGE_STATUS = {
+  DRAFT: '草稿',
   PENDING: '待审核',
   APPROVED: '已通过',
   REJECTED: '已驳回',
+  CANCELLED: '已作废',
 }
 
 export const priceChangeStatusOptions = [
+  { label: PRICE_CHANGE_STATUS.DRAFT, value: PRICE_CHANGE_STATUS.DRAFT },
   { label: PRICE_CHANGE_STATUS.PENDING, value: PRICE_CHANGE_STATUS.PENDING },
   { label: PRICE_CHANGE_STATUS.APPROVED, value: PRICE_CHANGE_STATUS.APPROVED },
   { label: PRICE_CHANGE_STATUS.REJECTED, value: PRICE_CHANGE_STATUS.REJECTED },
+  { label: PRICE_CHANGE_STATUS.CANCELLED, value: PRICE_CHANGE_STATUS.CANCELLED },
 ]
 
 export const PRICE_CHANGE_REASON_OPTIONS = [
@@ -148,6 +152,8 @@ export function priceChangeStatusColor(status) {
   if (status === PRICE_CHANGE_STATUS.APPROVED) return 'success'
   if (status === PRICE_CHANGE_STATUS.REJECTED) return 'error'
   if (status === PRICE_CHANGE_STATUS.PENDING) return 'warning'
+  if (status === PRICE_CHANGE_STATUS.DRAFT) return 'default'
+  if (status === PRICE_CHANGE_STATUS.CANCELLED) return 'default'
   return 'default'
 }
 

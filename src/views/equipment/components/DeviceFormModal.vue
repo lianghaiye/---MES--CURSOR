@@ -31,8 +31,28 @@
           <a-form-item label="设备类别" name="category">
             <a-select
               v-model:value="form.category"
-              :options="EQUIPMENT_CATEGORY_OPTIONS"
+              :options="categoryOptions"
               placeholder="请选择"
+            />
+          </a-form-item>
+        </a-col>
+        <a-col :span="12">
+          <a-form-item label="点检方案" name="inspPlanId">
+            <a-select
+              v-model:value="form.inspPlanId"
+              allow-clear
+              :options="inspPlanOptions"
+              placeholder="可选绑定"
+            />
+          </a-form-item>
+        </a-col>
+        <a-col :span="12">
+          <a-form-item label="保养方案" name="mainPlanId">
+            <a-select
+              v-model:value="form.mainPlanId"
+              allow-clear
+              :options="mainPlanOptions"
+              placeholder="可选绑定"
             />
           </a-form-item>
         </a-col>
@@ -93,12 +113,13 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
+import { EQUIPMENT_STATUS, EQUIPMENT_STATUS_OPTIONS } from '@/mock/equipmentSeed'
 import {
-  EQUIPMENT_CATEGORY_OPTIONS,
-  EQUIPMENT_STATUS,
-  EQUIPMENT_STATUS_OPTIONS,
-} from '@/mock/equipmentSeed'
-import { addDevice, updateDevice } from '@/store/equipmentStore'
+  addDevice,
+  equipmentState,
+  listCategorySelectOptions,
+  updateDevice,
+} from '@/store/equipmentStore'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -109,6 +130,18 @@ const emit = defineEmits(['update:open', 'saved'])
 const formRef = ref(null)
 const saving = ref(false)
 const form = reactive(emptyForm())
+
+const categoryOptions = computed(() => listCategorySelectOptions())
+const inspPlanOptions = computed(() =>
+  equipmentState.standards
+    .filter((s) => s.enabled)
+    .map((s) => ({ label: `${s.code} ${s.name}`, value: s.id })),
+)
+const mainPlanOptions = computed(() =>
+  equipmentState.maintainPlans
+    .filter((p) => p.enabled)
+    .map((p) => ({ label: `${p.code} ${p.name}`, value: p.id })),
+)
 
 const installDateValue = computed({
   get: () => form.installDate || undefined,
@@ -135,6 +168,8 @@ function emptyForm() {
     responsible: '',
     manufacturer: '',
     installDate: '',
+    inspPlanId: undefined,
+    mainPlanId: undefined,
     remark: '',
   }
 }
@@ -156,9 +191,15 @@ async function handleSave() {
   }
   saving.value = true
   try {
+    // 未选方案写空串，避免 undefined 残留
+    const payload = {
+      ...form,
+      inspPlanId: form.inspPlanId || '',
+      mainPlanId: form.mainPlanId || '',
+    }
     const res = props.record?.id
-      ? updateDevice(props.record.id, { ...form })
-      : addDevice({ ...form })
+      ? updateDevice(props.record.id, payload)
+      : addDevice(payload)
     if (!res.ok) {
       message.warning(res.message || '保存失败')
       return

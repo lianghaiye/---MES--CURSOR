@@ -1,22 +1,36 @@
 import { reactive, watch } from 'vue'
 import dayjs from 'dayjs'
 import {
+  createEquipmentCategorySeed,
   createEquipmentDeviceSeed,
+  createInspectionItemSeed,
   createInspectionStandardSeed,
   createInspectionTaskSeed,
+  createMaintainItemSeed,
   createMaintainOrderSeed,
+  createMaintainPlanSeed,
   createRepairOrderSeed,
+  createScheduleSeed,
+  normalizeCategory,
   normalizeDevice,
+  normalizeInspectionItem,
   normalizeInspectionStandard,
+  normalizeMaintainItem,
+  normalizeMaintainPlan,
+  normalizeSchedule,
+  EQUIPMENT_CATEGORY_OPTIONS,
   EQUIPMENT_STATUS,
   INSPECTION_TASK_STATUS,
   MAINTAIN_ORDER_STATUS,
   REPAIR_STATUS,
+  CALENDAR_DAY_TYPE,
+  SCHEDULE_KIND,
 } from '@/mock/equipmentSeed'
 
 const STORAGE_KEY = 'i_doms_equipment_v1'
 const SEED_VERSION_KEY = 'i_doms_equipment_seed_v'
-const CURRENT_SEED_VERSION = '1'
+/** v3：生产日历日类型 + CSV 导入配套 */
+const CURRENT_SEED_VERSION = '3'
 
 function nowText() {
   return dayjs().format('YYYY-MM-DD HH:mm:ss')
@@ -40,11 +54,19 @@ function buildSeed() {
   const devices = createEquipmentDeviceSeed()
   const standards = createInspectionStandardSeed()
   return {
+    categories: createEquipmentCategorySeed(),
     devices,
+    inspectionItems: createInspectionItemSeed(),
     standards,
     inspectionTasks: createInspectionTaskSeed(devices, standards),
+    maintainItems: createMaintainItemSeed(),
+    maintainPlans: createMaintainPlanSeed(),
     maintainOrders: createMaintainOrderSeed(devices),
     repairOrders: createRepairOrderSeed(devices),
+    schedules: createScheduleSeed(),
+    scheduleLogs: [],
+    // date -> 生产日|休息日|停线日；未配置默认：周末休息、工作日生产
+    calendarDays: {},
   }
 }
 
@@ -53,11 +75,18 @@ function loadInitial() {
   const stored = loadRaw()
   if (stored?.devices?.length) {
     return {
+      categories: (stored.categories || []).map(normalizeCategory),
       devices: (stored.devices || []).map(normalizeDevice),
+      inspectionItems: (stored.inspectionItems || []).map(normalizeInspectionItem),
       standards: (stored.standards || []).map(normalizeInspectionStandard),
       inspectionTasks: stored.inspectionTasks || [],
+      maintainItems: (stored.maintainItems || []).map(normalizeMaintainItem),
+      maintainPlans: (stored.maintainPlans || []).map(normalizeMaintainPlan),
       maintainOrders: stored.maintainOrders || [],
       repairOrders: stored.repairOrders || [],
+      schedules: (stored.schedules || []).map(normalizeSchedule),
+      scheduleLogs: stored.scheduleLogs || [],
+      calendarDays: stored.calendarDays || {},
     }
   }
   return buildSeed()
@@ -66,22 +95,36 @@ function loadInitial() {
 const initial = loadInitial()
 
 export const equipmentState = reactive({
+  categories: initial.categories,
   devices: initial.devices,
+  inspectionItems: initial.inspectionItems,
   standards: initial.standards,
   inspectionTasks: initial.inspectionTasks,
+  maintainItems: initial.maintainItems,
+  maintainPlans: initial.maintainPlans,
   maintainOrders: initial.maintainOrders,
   repairOrders: initial.repairOrders,
+  schedules: initial.schedules,
+  scheduleLogs: initial.scheduleLogs,
+  calendarDays: initial.calendarDays,
 })
 
 function persist() {
   localStorage.setItem(
     STORAGE_KEY,
     JSON.stringify({
+      categories: equipmentState.categories,
       devices: equipmentState.devices,
+      inspectionItems: equipmentState.inspectionItems,
       standards: equipmentState.standards,
       inspectionTasks: equipmentState.inspectionTasks,
+      maintainItems: equipmentState.maintainItems,
+      maintainPlans: equipmentState.maintainPlans,
       maintainOrders: equipmentState.maintainOrders,
       repairOrders: equipmentState.repairOrders,
+      schedules: equipmentState.schedules,
+      scheduleLogs: equipmentState.scheduleLogs,
+      calendarDays: equipmentState.calendarDays,
     }),
   )
   localStorage.setItem(SEED_VERSION_KEY, CURRENT_SEED_VERSION)
@@ -95,9 +138,44 @@ let standardSeq = equipmentState.standards.length + 1
 let taskSeq = equipmentState.inspectionTasks.length + 1
 let maintainSeq = equipmentState.maintainOrders.length + 1
 let repairSeq = equipmentState.repairOrders.length + 1
-
+let categorySeq = equipmentState.categories.length + 1
+let inspItemSeq = equipmentState.inspectionItems.length + 1
+let mainItemSeq = equipmentState.maintainItems.length + 1
+let mainPlanSeq = equipmentState.maintainPlans.length + 1
 function nextNo(prefix, seq) {
   return `${prefix}${dayjs().format('YYYYMMDD')}${String(seq).padStart(3, '0')}`
+}
+
+/** 下拉用：优先可维护分类名称，空则回落常量 */
+export function listCategorySelectOptions() {
+  const names = equipmentState.categories.map((c) => c.name).filter(Boolean)
+  const uniq = [...new Set(names)]
+  if (!uniq.length) return EQUIPMENT_CATEGORY_OPTIONS
+  return uniq.map((n) => ({ label: n, value: n }))
+}
+
+/** 概览 KPI */
+export function getEquipmentOverview() {
+  const devices = equipmentState.devices
+  const today = dayjs().format('YYYY-MM-DD')
+  const pendingInsp = equipmentState.inspectionTasks.filter(
+    (t) => t.status === INSPECTION_TASK_STATUS.PENDING && t.planDate === today,
+  ).length
+  const pendingMaintain = equipmentState.maintainOrders.filter(
+    (o) => o.status === MAINTAIN_ORDER_STATUS.PENDING,
+  ).length
+  const pendingRepair = equipmentState.repairOrders.filter(
+    (o) => o.status === REPAIR_STATUS.PENDING,
+  ).length
+  return {
+    deviceTotal: devices.length,
+    inUse: devices.filter((d) => d.status === EQUIPMENT_STATUS.IN_USE).length,
+    repairing: devices.filter((d) => d.status === EQUIPMENT_STATUS.REPAIRING).length,
+    idle: devices.filter((d) => d.status === EQUIPMENT_STATUS.IDLE).length,
+    pendingInsp,
+    pendingMaintain,
+    pendingRepair,
+  }
 }
 
 /* ---------- 设备台账 ---------- */
@@ -257,16 +335,70 @@ export function listInspectionTasks(filters = {}) {
   })
 }
 
-/** 按标准+设备类别生成当日待执行任务（演示用） */
+/** 解析某日生产日历类型；未配置时：周六日=休息日，其余=生产日 */
+export function getCalendarDayType(dateStr) {
+  const key = dateStr || dayjs().format('YYYY-MM-DD')
+  if (equipmentState.calendarDays[key]) return equipmentState.calendarDays[key]
+  const d = dayjs(key).day()
+  return d === 0 || d === 6 ? CALENDAR_DAY_TYPE.REST : CALENDAR_DAY_TYPE.WORK
+}
+
+/** 仅生产日允许自动生成点检；休息日跳过，停线日顺延到下个生产日由人工再点 */
+export function isScheduleGenerateDay(dateStr) {
+  return getCalendarDayType(dateStr) === CALENDAR_DAY_TYPE.WORK
+}
+
+/** 循环切换：生产日 → 休息日 → 停线日 → 清除自定义（回默认） */
+export function cycleCalendarDay(dateStr) {
+  const key = dateStr || dayjs().format('YYYY-MM-DD')
+  const order = [CALENDAR_DAY_TYPE.WORK, CALENDAR_DAY_TYPE.REST, CALENDAR_DAY_TYPE.STOP]
+  const cur = equipmentState.calendarDays[key]
+  if (!cur) {
+    equipmentState.calendarDays[key] = CALENDAR_DAY_TYPE.REST
+    return equipmentState.calendarDays[key]
+  }
+  const idx = order.indexOf(cur)
+  if (idx < 0 || idx === order.length - 1) {
+    delete equipmentState.calendarDays[key]
+    return getCalendarDayType(key)
+  }
+  equipmentState.calendarDays[key] = order[idx + 1]
+  return equipmentState.calendarDays[key]
+}
+
+export function setCalendarDayType(dateStr, type) {
+  const key = dateStr || dayjs().format('YYYY-MM-DD')
+  if (!type) {
+    delete equipmentState.calendarDays[key]
+    return getCalendarDayType(key)
+  }
+  equipmentState.calendarDays[key] = type
+  return type
+}
+
+/**
+ * 按点检方案生成当日待执行任务（演示）
+ * 优先：设备绑定的 inspPlanId；否则按方案适用分类匹配
+ */
 export function generateInspectionTasksForToday(operator = 'admin1') {
   const today = dayjs().format('YYYY-MM-DD')
+  if (!isScheduleGenerateDay(today)) {
+    return {
+      ok: true,
+      created: 0,
+      skipped: true,
+      message: `今日为「${getCalendarDayType(today)}」，跳过点检任务生成`,
+    }
+  }
   let created = 0
   equipmentState.standards
     .filter((s) => s.enabled)
     .forEach((std) => {
-      const devices = equipmentState.devices.filter(
-        (d) => d.category === std.category && d.status !== EQUIPMENT_STATUS.SCRAPPED,
-      )
+      const devices = equipmentState.devices.filter((d) => {
+        if (d.status === EQUIPMENT_STATUS.SCRAPPED) return false
+        if (d.inspPlanId) return d.inspPlanId === std.id
+        return d.category === std.category
+      })
       devices.forEach((device) => {
         const exists = equipmentState.inspectionTasks.some(
           (t) => t.planDate === today && t.standardId === std.id && t.deviceId === device.id,
@@ -303,7 +435,7 @@ export function executeInspectionTask(id, payload = {}, operator = 'admin1') {
     return { ok: false, message: '任务已执行，不可重复提交' }
   }
   const standard = equipmentState.standards.find((s) => s.id === task.standardId)
-  const items = standard?.items || []
+  const items = resolveStandardItems(standard)
   const resultMap = payload.results || {}
   const results = items.map((item) => {
     const r = resultMap[item.id] || {}
@@ -507,4 +639,406 @@ export function finishRepairOrder(id, payload = {}, operator = 'admin1') {
 
 export function acceptRepairOrder(id, operator = 'admin1') {
   return updateRepairOrder(id, { status: REPAIR_STATUS.CLOSED }, operator)
+}
+
+/* ---------- 设备分类 ---------- */
+export function listCategories(filters = {}) {
+  const keyword = String(filters.keyword || '').trim()
+  return equipmentState.categories
+    .filter((c) => {
+      if (!keyword) return true
+      return `${c.code}${c.name}`.includes(keyword)
+    })
+    .slice()
+    .sort((a, b) => String(a.code).localeCompare(String(b.code)))
+}
+
+export function addCategory(payload = {}, operator = 'admin1') {
+  const name = String(payload.name || '').trim()
+  if (!name) return { ok: false, message: '请输入分类名称' }
+  if (equipmentState.categories.some((c) => c.name === name)) {
+    return { ok: false, message: `分类「${name}」已存在` }
+  }
+  const parentId = payload.parentId || null
+  const parent = parentId ? equipmentState.categories.find((c) => c.id === parentId) : null
+  if (parentId && !parent) return { ok: false, message: '上级分类不存在' }
+  if (parent && parent.level >= 2) return { ok: false, message: '最多两级分类' }
+  categorySeq += 1
+  const code =
+    String(payload.code || '').trim() ||
+    (parent ? `${parent.code}${String(categorySeq).padStart(2, '0')}` : `C${String(categorySeq).padStart(2, '0')}`)
+  const t = nowText()
+  const row = normalizeCategory({
+    id: `eq-cat-${Date.now()}`,
+    code,
+    name,
+    parentId: parent ? parent.id : null,
+    level: parent ? 2 : 1,
+    remark: payload.remark || '',
+    creator: operator,
+    createdAt: t,
+    updatedAt: t,
+  })
+  equipmentState.categories.push(row)
+  return { ok: true, category: row }
+}
+
+export function updateCategory(id, payload = {}) {
+  const row = equipmentState.categories.find((c) => c.id === id)
+  if (!row) return { ok: false, message: '分类不存在' }
+  const name = String(payload.name != null ? payload.name : row.name).trim()
+  if (!name) return { ok: false, message: '请输入分类名称' }
+  if (equipmentState.categories.some((c) => c.id !== id && c.name === name)) {
+    return { ok: false, message: `分类「${name}」已存在` }
+  }
+  // 改名时同步台账 / 方案上的 category 文本
+  const oldName = row.name
+  if (payload.code != null) row.code = String(payload.code).trim() || row.code
+  row.name = name
+  if (payload.remark != null) row.remark = payload.remark
+  row.updatedAt = nowText()
+  if (oldName !== name) {
+    equipmentState.devices.forEach((d) => {
+      if (d.category === oldName) d.category = name
+    })
+    equipmentState.standards.forEach((s) => {
+      if (s.category === oldName) s.category = name
+    })
+    equipmentState.maintainPlans.forEach((p) => {
+      if (p.category === oldName) p.category = name
+    })
+  }
+  return { ok: true, category: row }
+}
+
+export function deleteCategory(id) {
+  const row = equipmentState.categories.find((c) => c.id === id)
+  if (!row) return { ok: false, message: '分类不存在' }
+  if (equipmentState.categories.some((c) => c.parentId === id)) {
+    return { ok: false, message: '请先删除子分类' }
+  }
+  if (equipmentState.devices.some((d) => d.category === row.name)) {
+    return { ok: false, message: '仍有设备使用该分类，无法删除' }
+  }
+  const idx = equipmentState.categories.findIndex((c) => c.id === id)
+  equipmentState.categories.splice(idx, 1)
+  return { ok: true }
+}
+
+export function countDevicesByCategoryName(name) {
+  return equipmentState.devices.filter((d) => d.category === name).length
+}
+
+/* ---------- 点检项库 ---------- */
+export function listInspectionItems(filters = {}) {
+  const keyword = String(filters.keyword || '').trim()
+  return equipmentState.inspectionItems.filter((it) => {
+    if (!keyword) return true
+    return `${it.code}${it.name}${it.part}${it.standard}`.includes(keyword)
+  })
+}
+
+export function addInspectionItem(payload = {}, operator = 'admin1') {
+  const name = String(payload.name || '').trim()
+  if (!name) return { ok: false, message: '请输入点检项名称' }
+  inspItemSeq += 1
+  const code = String(payload.code || '').trim() || `JC-${String(inspItemSeq).padStart(2, '0')}`
+  if (equipmentState.inspectionItems.some((i) => i.code === code)) {
+    return { ok: false, message: `编码「${code}」已存在` }
+  }
+  const t = nowText()
+  const row = normalizeInspectionItem({
+    ...payload,
+    id: `eq-ii-${Date.now()}`,
+    code,
+    name,
+    creator: operator,
+    createdAt: t,
+    updatedAt: t,
+  })
+  equipmentState.inspectionItems.unshift(row)
+  return { ok: true, item: row }
+}
+
+export function updateInspectionItem(id, payload = {}) {
+  const row = equipmentState.inspectionItems.find((i) => i.id === id)
+  if (!row) return { ok: false, message: '点检项不存在' }
+  Object.assign(row, normalizeInspectionItem({ ...row, ...payload, id: row.id, createdAt: row.createdAt }), {
+    updatedAt: nowText(),
+  })
+  return { ok: true, item: row }
+}
+
+export function deleteInspectionItem(id) {
+  const used = equipmentState.standards.some((s) => (s.itemIds || []).includes(id))
+  if (used) return { ok: false, message: '已被点检方案引用，无法删除' }
+  const idx = equipmentState.inspectionItems.findIndex((i) => i.id === id)
+  if (idx < 0) return { ok: false, message: '点检项不存在' }
+  equipmentState.inspectionItems.splice(idx, 1)
+  return { ok: true }
+}
+
+/** 按方案 itemIds 拼执行用点检项；无引用则用内嵌 items */
+export function resolveStandardItems(standard) {
+  if (!standard) return []
+  const ids = standard.itemIds || []
+  if (ids.length) {
+    const mapped = ids
+      .map((id) => equipmentState.inspectionItems.find((i) => i.id === id))
+      .filter(Boolean)
+      .map((i) => ({
+        id: i.id,
+        name: i.name,
+        checkType: i.checkType,
+        standard: i.standard,
+        required: true,
+      }))
+    if (mapped.length) return mapped
+  }
+  return standard.items || []
+}
+
+/* ---------- 保养项 / 保养方案 ---------- */
+export function listMaintainItems(filters = {}) {
+  const keyword = String(filters.keyword || '').trim()
+  return equipmentState.maintainItems.filter((it) => {
+    if (filters.maintainType && it.maintainType !== filters.maintainType) return false
+    if (!keyword) return true
+    return `${it.code}${it.name}${it.content}`.includes(keyword)
+  })
+}
+
+export function addMaintainItem(payload = {}, operator = 'admin1') {
+  const name = String(payload.name || '').trim()
+  if (!name) return { ok: false, message: '请输入保养项名称' }
+  mainItemSeq += 1
+  const code = String(payload.code || '').trim() || `BY-${String(mainItemSeq).padStart(2, '0')}`
+  const t = nowText()
+  const row = normalizeMaintainItem({
+    ...payload,
+    id: `eq-mi-${Date.now()}`,
+    code,
+    name,
+    creator: operator,
+    createdAt: t,
+    updatedAt: t,
+  })
+  equipmentState.maintainItems.unshift(row)
+  return { ok: true, item: row }
+}
+
+export function updateMaintainItem(id, payload = {}) {
+  const row = equipmentState.maintainItems.find((i) => i.id === id)
+  if (!row) return { ok: false, message: '保养项不存在' }
+  Object.assign(row, normalizeMaintainItem({ ...row, ...payload, id: row.id, createdAt: row.createdAt }), {
+    updatedAt: nowText(),
+  })
+  return { ok: true, item: row }
+}
+
+export function deleteMaintainItem(id) {
+  const used = equipmentState.maintainPlans.some((p) => (p.itemIds || []).includes(id))
+  if (used) return { ok: false, message: '已被保养方案引用，无法删除' }
+  const idx = equipmentState.maintainItems.findIndex((i) => i.id === id)
+  if (idx < 0) return { ok: false, message: '保养项不存在' }
+  equipmentState.maintainItems.splice(idx, 1)
+  return { ok: true }
+}
+
+export function listMaintainPlans(filters = {}) {
+  const keyword = String(filters.keyword || '').trim()
+  return equipmentState.maintainPlans.filter((p) => {
+    if (filters.category && p.category !== filters.category) return false
+    if (filters.enabled != null && Boolean(p.enabled) !== Boolean(filters.enabled)) return false
+    if (!keyword) return true
+    return `${p.code}${p.name}`.includes(keyword)
+  })
+}
+
+export function addMaintainPlan(payload = {}, operator = 'admin1') {
+  const name = String(payload.name || '').trim()
+  if (!name) return { ok: false, message: '请输入方案名称' }
+  if (!String(payload.category || '').trim()) return { ok: false, message: '请选择适用分类' }
+  const itemIds = (payload.itemIds || []).filter(Boolean)
+  if (!itemIds.length) return { ok: false, message: '请至少选择一个保养项' }
+  mainPlanSeq += 1
+  const code = String(payload.code || '').trim() || `MP-${String(mainPlanSeq).padStart(2, '0')}`
+  const t = nowText()
+  const row = normalizeMaintainPlan({
+    ...payload,
+    id: `eq-mp-${Date.now()}`,
+    code,
+    name,
+    itemIds,
+    creator: operator,
+    createdAt: t,
+    updatedAt: t,
+  })
+  equipmentState.maintainPlans.unshift(row)
+  return { ok: true, plan: row }
+}
+
+export function updateMaintainPlan(id, payload = {}) {
+  const row = equipmentState.maintainPlans.find((p) => p.id === id)
+  if (!row) return { ok: false, message: '保养方案不存在' }
+  const itemIds = payload.itemIds != null ? payload.itemIds.filter(Boolean) : row.itemIds
+  if (!itemIds.length) return { ok: false, message: '请至少选择一个保养项' }
+  Object.assign(
+    row,
+    normalizeMaintainPlan({ ...row, ...payload, itemIds, id: row.id, createdAt: row.createdAt }),
+    { updatedAt: nowText() },
+  )
+  return { ok: true, plan: row }
+}
+
+export function deleteMaintainPlan(id) {
+  if (equipmentState.devices.some((d) => d.mainPlanId === id)) {
+    return { ok: false, message: '仍有设备绑定该方案，无法删除' }
+  }
+  const idx = equipmentState.maintainPlans.findIndex((p) => p.id === id)
+  if (idx < 0) return { ok: false, message: '保养方案不存在' }
+  equipmentState.maintainPlans.splice(idx, 1)
+  return { ok: true }
+}
+
+/** 按启用保养方案为匹配分类设备生成待执行工单（简化：每方案每设备最多一条待执行） */
+export function generateMaintainOrdersFromPlans(operator = 'admin1') {
+  const today = dayjs().format('YYYY-MM-DD')
+  if (!isScheduleGenerateDay(today)) {
+    return {
+      ok: true,
+      created: 0,
+      skipped: true,
+      message: `今日为「${getCalendarDayType(today)}」，跳过保养工单生成`,
+    }
+  }
+  let created = 0
+  equipmentState.maintainPlans
+    .filter((p) => p.enabled)
+    .forEach((plan) => {
+      const items = (plan.itemIds || [])
+        .map((id) => equipmentState.maintainItems.find((i) => i.id === id))
+        .filter(Boolean)
+        .map((i, idx) => ({ id: i.id || `m-${idx}`, name: i.name, done: false }))
+      if (!items.length) return
+      const devices = equipmentState.devices.filter(
+        (d) =>
+          d.status !== EQUIPMENT_STATUS.SCRAPPED &&
+          (d.mainPlanId === plan.id || (!d.mainPlanId && d.category === plan.category)),
+      )
+      devices.forEach((device) => {
+        const exists = equipmentState.maintainOrders.some(
+          (o) =>
+            o.deviceId === device.id &&
+            o.planId === plan.id &&
+            o.status === MAINTAIN_ORDER_STATUS.PENDING,
+        )
+        if (exists) return
+        maintainSeq += 1
+        equipmentState.maintainOrders.unshift({
+          id: `eq-mo-${Date.now()}-${maintainSeq}`,
+          orderNo: nextNo('BY', maintainSeq),
+          deviceId: device.id,
+          deviceCode: device.code,
+          deviceName: device.name,
+          planId: plan.id,
+          planName: plan.name,
+          maintainType: items[0]?.maintainType || '一级保养',
+          planDate: dayjs().add(plan.leadDays || 0, 'day').format('YYYY-MM-DD'),
+          status: MAINTAIN_ORDER_STATUS.PENDING,
+          items,
+          executor: '',
+          executedAt: '',
+          remark: plan.needStop ? '需停机保养' : '',
+          createdAt: nowText(),
+          creator: operator,
+        })
+        created += 1
+      })
+    })
+  return { ok: true, created }
+}
+
+/* ---------- 定时任务（简化） ---------- */
+export function listSchedules() {
+  return equipmentState.schedules.slice()
+}
+
+export function addSchedule(payload = {}, operator = 'admin1') {
+  const name = String(payload.name || '').trim()
+  if (!name) return { ok: false, message: '请输入规则名称' }
+  const t = nowText()
+  const row = normalizeSchedule({
+    ...payload,
+    id: `eq-sch-${Date.now()}`,
+    name,
+    creator: operator,
+    createdAt: t,
+    updatedAt: t,
+  })
+  equipmentState.schedules.unshift(row)
+  return { ok: true, schedule: row }
+}
+
+export function updateSchedule(id, payload = {}) {
+  const row = equipmentState.schedules.find((s) => s.id === id)
+  if (!row) return { ok: false, message: '规则不存在' }
+  Object.assign(row, normalizeSchedule({ ...row, ...payload, id: row.id, createdAt: row.createdAt }), {
+    updatedAt: nowText(),
+  })
+  return { ok: true, schedule: row }
+}
+
+export function deleteSchedule(id) {
+  const idx = equipmentState.schedules.findIndex((s) => s.id === id)
+  if (idx < 0) return { ok: false, message: '规则不存在' }
+  equipmentState.schedules.splice(idx, 1)
+  return { ok: true }
+}
+
+/** 立即执行一条调度规则（演示） */
+export function runScheduleNow(id, operator = 'admin1') {
+  const row = equipmentState.schedules.find((s) => s.id === id)
+  if (!row) return { ok: false, message: '规则不存在' }
+  if (!row.enabled) return { ok: false, message: '规则已停用' }
+  let created = 0
+  let kind = row.kind
+  let skippedMsg = ''
+  if (row.kind === SCHEDULE_KIND.MAINTAIN) {
+    const res = generateMaintainOrdersFromPlans(operator)
+    created = res.created || 0
+    if (res.skipped) skippedMsg = res.message
+  } else {
+    const res = generateInspectionTasksForToday(operator)
+    created = res.created || 0
+    kind = SCHEDULE_KIND.INSPECTION
+    if (res.skipped) skippedMsg = res.message
+  }
+  const result = skippedMsg || `生成 ${created} 条${kind}任务`
+  row.lastRunAt = nowText()
+  row.lastResult = result
+  row.updatedAt = nowText()
+  equipmentState.scheduleLogs.unshift({
+    id: `eq-slog-${Date.now()}`,
+    scheduleId: row.id,
+    time: row.lastRunAt,
+    kind,
+    count: created,
+    by: '手动触发',
+    status: skippedMsg ? '跳过' : '成功',
+  })
+  if (equipmentState.scheduleLogs.length > 50) equipmentState.scheduleLogs.length = 50
+  return { ok: true, created, message: result, skipped: !!skippedMsg }
+}
+
+export function listScheduleLogs() {
+  return equipmentState.scheduleLogs.slice()
+}
+
+export function getMaintainPlanById(id) {
+  return equipmentState.maintainPlans.find((p) => p.id === id) || null
+}
+
+export function getInspectionStandardById(id) {
+  return equipmentState.standards.find((s) => s.id === id) || null
 }

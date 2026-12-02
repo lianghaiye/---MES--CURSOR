@@ -35,9 +35,10 @@
           </a-radio-group>
         </div>
       </template>
+      <!-- 图钉图标：与「列显隐」齿轮区分，避免工具栏两枚 Setting 混淆 -->
       <a-tooltip title="设置默认视图">
         <a-button type="text" size="small" class="layout-setting-btn" aria-label="设置默认视图">
-          <SettingOutlined />
+          <PushpinOutlined />
         </a-button>
       </a-tooltip>
     </a-popover>
@@ -46,7 +47,7 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { SettingOutlined } from '@ant-design/icons-vue'
+import { PushpinOutlined } from '@ant-design/icons-vue'
 import { message } from 'ant-design-vue'
 import { getDefaultLayoutMode, setDefaultLayoutMode } from '@/utils/layoutModePreference'
 

@@ -608,7 +608,26 @@ export function clonePurchaseOrders() {
   return JSON.parse(JSON.stringify(mockPurchaseOrders))
 }
 
+/** 明细行文本是否包含关键字（忽略大小写） */
+function lineTextIncludes(line, fields, keyword) {
+  const kw = String(keyword || '')
+    .trim()
+    .toLowerCase()
+  if (!kw) return true
+  return fields.some((key) =>
+    String(line?.[key] || '')
+      .toLowerCase()
+      .includes(kw),
+  )
+}
+
 export function filterPurchaseOrders(list, filters) {
+  const productName = String(filters.productName || '').trim()
+  const productCode = String(filters.productCode || '').trim()
+  const specModel = String(filters.specModel || '').trim()
+  const material = String(filters.material || '').trim()
+  const hasLineFilter = Boolean(productName || productCode || specModel || material)
+
   return list.filter((item) => {
     if (filters.orderNo && !item.orderNo.includes(filters.orderNo)) return false
     if (filters.supplier && item.supplier !== filters.supplier) return false
@@ -629,6 +648,18 @@ export function filterPurchaseOrders(list, filters) {
         dayjs(item.documentDate).isAfter(end, 'day')
       )
         return false
+    }
+    // 产品类条件：订单下至少一条明细同时满足已填条件
+    if (hasLineFilter) {
+      const lines = item.lineItems || []
+      const hit = lines.some(
+        (line) =>
+          lineTextIncludes(line, ['itemName', 'productName'], productName) &&
+          lineTextIncludes(line, ['itemCode', 'productCode'], productCode) &&
+          lineTextIncludes(line, ['specModel'], specModel) &&
+          lineTextIncludes(line, ['material'], material),
+      )
+      if (!hit) return false
     }
     return true
   })

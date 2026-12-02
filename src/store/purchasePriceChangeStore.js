@@ -50,6 +50,7 @@ function buildSeed() {
       changeNo: 'CGJGBG20260810001',
       purchaseOrderId: 'po-3',
       purchaseOrderNo: 'CG20260803001',
+      supplierName: '多功能供应商01',
       status: PURCHASE_PRICE_CHANGE_STATUS.APPROVED,
       reasonType: '供应商调价',
       reason: '钢管原料涨价，未入库部分按新单价执行。',
@@ -104,6 +105,17 @@ export function listPurchasePriceChangesByOrderId(purchaseOrderId) {
     .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
 }
 
+/** 全量变更单（采购变更管理列表） */
+export function listAllPurchasePriceChanges() {
+  return (purchasePriceChangeState.orders || [])
+    .slice()
+    .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
+}
+
+export function getPurchasePriceChangeById(id) {
+  return (purchasePriceChangeState.orders || []).find((o) => o.id === id) || null
+}
+
 export function getPendingPurchasePriceChange(purchaseOrderId) {
   return (
     (purchasePriceChangeState.orders || []).find(
@@ -113,13 +125,30 @@ export function getPendingPurchasePriceChange(purchaseOrderId) {
   )
 }
 
+/** 草稿或待审均占用，同一采购订单不可再开新变更 */
+export function getBlockingPurchasePriceChange(purchaseOrderId) {
+  return (
+    (purchasePriceChangeState.orders || []).find(
+      (o) =>
+        o.purchaseOrderId === purchaseOrderId &&
+        (o.status === PURCHASE_PRICE_CHANGE_STATUS.PENDING ||
+          o.status === PURCHASE_PRICE_CHANGE_STATUS.DRAFT),
+    ) || null
+  )
+}
+
 /**
  * 订单变更状态（列表用）：
- * 未发起 → `-`；待审核 → `变更审核中`；最近一次已审结 → `已通过` / `已拒绝`
+ * 未发起 → `-`；草稿 → `变更草稿`；待审核 → `变更审核中`；最近一次已审结 → `已通过` / `已拒绝`
  */
 export function resolvePurchaseOrderChangeStatus(purchaseOrderId) {
   if (!purchaseOrderId) return '-'
   if (getPendingPurchasePriceChange(purchaseOrderId)) return '变更审核中'
+  const draft = (purchasePriceChangeState.orders || []).find(
+    (o) =>
+      o.purchaseOrderId === purchaseOrderId && o.status === PURCHASE_PRICE_CHANGE_STATUS.DRAFT,
+  )
+  if (draft) return '变更草稿'
   const latest = listPurchasePriceChangesByOrderId(purchaseOrderId)[0]
   if (!latest) return '-'
   if (latest.status === PURCHASE_PRICE_CHANGE_STATUS.APPROVED) return '已通过'
@@ -139,19 +168,16 @@ export function canApplyPurchasePriceChange(order) {
   return status === '进行中' || status === '已完成'
 }
 
-export function submitPurchasePriceChange({
+/** 组装并校验采购变更行；失败返回 { ok:false } */
+function buildPurchasePriceChangePayload({
   purchaseOrder,
   lines,
   reasonType,
   reason,
   taxModeExcluding = true,
-  operator = 'admin1',
 }) {
   if (!canApplyPurchasePriceChange(purchaseOrder)) {
     return { ok: false, message: '仅「进行中 / 已完成」的采购订单可申请订单变更' }
-  }
-  if (getPendingPurchasePriceChange(purchaseOrder.id)) {
-    return { ok: false, message: '已有待审核的订单变更，请先完成审核' }
   }
   const prepared = (lines || []).map((row) =>
     recalcPurchasePriceChangeLine({ ...row }, { taxModeExcluding: taxModeExcluding !== false }),
@@ -173,6 +199,39 @@ export function submitPurchasePriceChange({
   if (!reasonType) {
     return { ok: false, message: '请选择变更原因' }
   }
+  return {
+    ok: true,
+    prepared,
+    summary,
+    reasonType,
+    reasonText: String(reason || '').trim(),
+    taxModeExcluding: taxModeExcluding !== false,
+  }
+}
+
+/**
+ * 新建采购订单变更；asDraft=true 暂存草稿，否则直接进待审核
+ */
+export function submitPurchasePriceChange({
+  purchaseOrder,
+  lines,
+  reasonType,
+  reason,
+  taxModeExcluding = true,
+  operator = 'admin1',
+  asDraft = false,
+}) {
+  if (getBlockingPurchasePriceChange(purchaseOrder.id)) {
+    return { ok: false, message: '已有草稿或待审核的订单变更，请先处理后再发起' }
+  }
+  const built = buildPurchasePriceChangePayload({
+    purchaseOrder,
+    lines,
+    reasonType,
+    reason,
+    taxModeExcluding,
+  })
+  if (!built.ok) return built
 
   const now = dayjs().format('YYYY-MM-DD HH:mm')
   const record = {
@@ -180,21 +239,23 @@ export function submitPurchasePriceChange({
     changeNo: nextChangeNo(),
     purchaseOrderId: purchaseOrder.id,
     purchaseOrderNo: purchaseOrder.orderNo,
-    status: PURCHASE_PRICE_CHANGE_STATUS.PENDING,
-    reasonType,
-    reason: String(reason || '').trim(),
-    taxModeExcluding: taxModeExcluding !== false,
-    lines: prepared,
-    oldAmountExTax: summary.oldAmountExTax,
-    newAmountExTax: summary.newAmountExTax,
-    deltaAmountExTax: summary.deltaAmountExTax,
-    oldAmountInTax: summary.oldAmountInTax,
-    newAmountInTax: summary.newAmountInTax,
-    deltaAmountInTax: summary.deltaAmountInTax,
+    // 列表筛供应商用；旧数据可从 PO 反查兜底
+    supplierName: purchaseOrder.supplier || '',
+    status: asDraft ? PURCHASE_PRICE_CHANGE_STATUS.DRAFT : PURCHASE_PRICE_CHANGE_STATUS.PENDING,
+    reasonType: built.reasonType,
+    reason: built.reasonText,
+    taxModeExcluding: built.taxModeExcluding,
+    lines: built.prepared,
+    oldAmountExTax: built.summary.oldAmountExTax,
+    newAmountExTax: built.summary.newAmountExTax,
+    deltaAmountExTax: built.summary.deltaAmountExTax,
+    oldAmountInTax: built.summary.oldAmountInTax,
+    newAmountInTax: built.summary.newAmountInTax,
+    deltaAmountInTax: built.summary.deltaAmountInTax,
     creator: operator,
     createdAt: now,
-    submitter: operator,
-    submittedAt: now,
+    submitter: asDraft ? '' : operator,
+    submittedAt: asDraft ? '' : now,
     approver: '',
     approvedAt: '',
     opinion: '',
@@ -202,6 +263,10 @@ export function submitPurchasePriceChange({
   }
   purchasePriceChangeState.orders.unshift(record)
   persist()
+
+  if (asDraft) {
+    return { ok: true, record, message: '已暂存为草稿' }
+  }
 
   if (isAutoApproveEnabled(AUTO_APPROVE_TYPES.PURCHASE_ORDER_PRICE_CHANGE)) {
     const approved = approvePurchasePriceChange(record.id, operator, '系统自动审批通过', {
@@ -217,6 +282,111 @@ export function submitPurchasePriceChange({
   }
 
   return { ok: true, record, message: '订单变更已提交审核' }
+}
+
+/** 更新草稿/已驳回采购变更内容 */
+export function updatePurchasePriceChange(
+  id,
+  { purchaseOrder, lines, reasonType, reason, taxModeExcluding = true },
+) {
+  const change = purchasePriceChangeState.orders.find((o) => o.id === id)
+  if (!change) return { ok: false, message: '订单变更单不存在' }
+  if (
+    change.status !== PURCHASE_PRICE_CHANGE_STATUS.DRAFT &&
+    change.status !== PURCHASE_PRICE_CHANGE_STATUS.REJECTED
+  ) {
+    return { ok: false, message: '仅草稿或已驳回可编辑' }
+  }
+  const order = purchaseOrder || getPurchaseOrderById(change.purchaseOrderId)
+  if (!order) return { ok: false, message: '采购订单不存在' }
+  const built = buildPurchasePriceChangePayload({
+    purchaseOrder: order,
+    lines,
+    reasonType,
+    reason,
+    taxModeExcluding,
+  })
+  if (!built.ok) return built
+  change.reasonType = built.reasonType
+  change.reason = built.reasonText
+  change.taxModeExcluding = built.taxModeExcluding
+  change.lines = built.prepared
+  change.oldAmountExTax = built.summary.oldAmountExTax
+  change.newAmountExTax = built.summary.newAmountExTax
+  change.deltaAmountExTax = built.summary.deltaAmountExTax
+  change.oldAmountInTax = built.summary.oldAmountInTax
+  change.newAmountInTax = built.summary.newAmountInTax
+  change.deltaAmountInTax = built.summary.deltaAmountInTax
+  persist()
+  return { ok: true, change, message: '已保存' }
+}
+
+/** 草稿/已驳回 → 待审核 */
+export function submitExistingPurchasePriceChange(id, operator = 'admin1') {
+  const change = purchasePriceChangeState.orders.find((o) => o.id === id)
+  if (!change) return { ok: false, message: '订单变更单不存在' }
+  if (
+    change.status !== PURCHASE_PRICE_CHANGE_STATUS.DRAFT &&
+    change.status !== PURCHASE_PRICE_CHANGE_STATUS.REJECTED
+  ) {
+    return { ok: false, message: '仅草稿或已驳回可提交审核' }
+  }
+  const now = dayjs().format('YYYY-MM-DD HH:mm')
+  change.status = PURCHASE_PRICE_CHANGE_STATUS.PENDING
+  change.submitter = operator
+  change.submittedAt = now
+  change.approver = ''
+  change.approvedAt = ''
+  change.opinion = ''
+  change.autoApproved = false
+  persist()
+
+  if (isAutoApproveEnabled(AUTO_APPROVE_TYPES.PURCHASE_ORDER_PRICE_CHANGE)) {
+    const approved = approvePurchasePriceChange(change.id, operator, '系统自动审批通过', {
+      autoApproved: true,
+    })
+    if (!approved.ok) return approved
+    return {
+      ok: true,
+      record: approved.change,
+      autoApproved: true,
+      message: '订单变更已自动审批通过，订单信息已更新',
+    }
+  }
+  return { ok: true, record: change, message: '订单变更已提交审核' }
+}
+
+/** 待审核 → 草稿（撤消审核） */
+export function withdrawPurchasePriceChange(id) {
+  const change = purchasePriceChangeState.orders.find((o) => o.id === id)
+  if (!change) return { ok: false, message: '订单变更单不存在' }
+  if (change.status !== PURCHASE_PRICE_CHANGE_STATUS.PENDING) {
+    return { ok: false, message: '仅待审核单据可撤消审核' }
+  }
+  change.status = PURCHASE_PRICE_CHANGE_STATUS.DRAFT
+  change.submitter = ''
+  change.submittedAt = ''
+  change.approver = ''
+  change.approvedAt = ''
+  change.opinion = ''
+  change.autoApproved = false
+  persist()
+  return { ok: true, change, message: '已撤消为草稿' }
+}
+
+/** 仅草稿/已驳回可作废；待审须先撤消审核 */
+export function cancelPurchasePriceChange(id) {
+  const change = purchasePriceChangeState.orders.find((o) => o.id === id)
+  if (!change) return { ok: false, message: '订单变更单不存在' }
+  if (
+    change.status !== PURCHASE_PRICE_CHANGE_STATUS.DRAFT &&
+    change.status !== PURCHASE_PRICE_CHANGE_STATUS.REJECTED
+  ) {
+    return { ok: false, message: '待审变更单请先撤消审核后再作废' }
+  }
+  change.status = PURCHASE_PRICE_CHANGE_STATUS.CANCELLED
+  persist()
+  return { ok: true, change, message: '已作废' }
 }
 
 function findPoLineForPriceChange(order, row) {

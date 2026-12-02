@@ -410,6 +410,12 @@ const routes = [
         meta: { title: '发起订单变更', listPath: '/sales/order-changes' },
       },
       {
+        path: 'sales/order-changes/:id/edit',
+        name: 'sales-order-change-edit',
+        component: () => import('@/views/sales/SalesOrderChangeEditView.vue'),
+        meta: { title: '编辑订单变更', listPath: '/sales/order-changes' },
+      },
+      {
         path: 'sales/order-changes/:id/approve',
         name: 'sales-order-change-approve',
         component: () => import('@/views/sales/SalesOrderChangeApproveView.vue'),
@@ -1103,7 +1109,30 @@ const routes = [
         path: 'procurement/purchase-orders',
         name: 'procurement-purchase-orders',
         component: () => import('@/views/procurement/PurchaseOrderView.vue'),
-        meta: { title: '采购订单' },
+      },
+      {
+        path: 'procurement/order-changes',
+        name: 'procurement-order-changes',
+        component: () => import('@/views/procurement/PurchaseOrderChangeView.vue'),
+        meta: { title: '采购变更管理' },
+      },
+      {
+        path: 'procurement/order-changes/new',
+        name: 'procurement-order-changes-new',
+        component: () => import('@/views/procurement/PurchaseOrderChangeCreateView.vue'),
+        meta: { title: '发起订单变更', listPath: '/procurement/order-changes' },
+      },
+      {
+        path: 'procurement/order-changes/:id/edit',
+        name: 'procurement-order-change-edit',
+        component: () => import('@/views/procurement/PurchaseOrderChangeEditView.vue'),
+        meta: { title: '编辑订单变更', listPath: '/procurement/order-changes' },
+      },
+      {
+        path: 'procurement/order-changes/:id/approve',
+        name: 'procurement-order-change-approve',
+        component: () => import('@/views/procurement/PurchaseOrderChangeApproveView.vue'),
+        meta: { title: '审核订单变更', listPath: '/procurement/order-changes' },
       },
       {
         path: 'procurement/purchase-orders/:id/edit',
@@ -1419,22 +1448,52 @@ const routes = [
       { path: 'wms/warehouse', ...emptyChild('wms-warehouse', '仓储管理') },
       { path: 'qms/trace', ...emptyChild('qms-trace', '质量追溯') },
       {
+        path: 'equipment/overview',
+        name: 'equipment-overview',
+        component: () => import('@/views/equipment/EquipmentOverviewView.vue'),
+        meta: { title: '设备概览' },
+      },
+      {
+        path: 'equipment/categories',
+        name: 'equipment-categories',
+        component: () => import('@/views/equipment/EquipmentCategoryView.vue'),
+        meta: { title: '设备分类' },
+      },
+      {
         path: 'equipment/devices',
         name: 'equipment-devices',
         component: () => import('@/views/equipment/EquipmentDeviceView.vue'),
         meta: { title: '设备台账' },
       },
       {
+        path: 'equipment/inspection-items',
+        name: 'equipment-inspection-items',
+        component: () => import('@/views/equipment/EquipmentInspectionItemView.vue'),
+        meta: { title: '点检项' },
+      },
+      {
         path: 'equipment/inspection-standards',
         name: 'equipment-inspection-standards',
         component: () => import('@/views/equipment/EquipmentInspectionStandardView.vue'),
-        meta: { title: '点检标准' },
+        meta: { title: '点检方案' },
       },
       {
         path: 'equipment/inspection-tasks',
         name: 'equipment-inspection-tasks',
         component: () => import('@/views/equipment/EquipmentInspectionTaskView.vue'),
         meta: { title: '点检任务' },
+      },
+      {
+        path: 'equipment/maintain-items',
+        name: 'equipment-maintain-items',
+        component: () => import('@/views/equipment/EquipmentMaintainItemView.vue'),
+        meta: { title: '保养项' },
+      },
+      {
+        path: 'equipment/maintain-plans',
+        name: 'equipment-maintain-plans',
+        component: () => import('@/views/equipment/EquipmentMaintainPlanView.vue'),
+        meta: { title: '保养方案' },
       },
       {
         path: 'equipment/maintain-orders',
@@ -1447,6 +1506,18 @@ const routes = [
         name: 'equipment-repair-orders',
         component: () => import('@/views/equipment/EquipmentRepairView.vue'),
         meta: { title: '维修工单' },
+      },
+      {
+        path: 'equipment/schedules',
+        name: 'equipment-schedules',
+        component: () => import('@/views/equipment/EquipmentScheduleView.vue'),
+        meta: { title: '定时任务' },
+      },
+      {
+        path: 'equipment/miniapp',
+        name: 'equipment-miniapp',
+        component: () => import('@/views/equipment/EquipmentMiniappView.vue'),
+        meta: { title: '扫码演示' },
       },
       {
         path: 'report/overview',

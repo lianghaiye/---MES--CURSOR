@@ -1,179 +1,216 @@
 <template>
-  <a-modal
+  <!-- 弹窗 / 整页双模式：pageMode 时用于采购变更管理发起与审核 -->
+  <FormCreateShell
+    :page-mode="pageMode"
     :open="open"
-    :title="modalTitle"
+    :title="shellTitle"
     width="96%"
-    :style="{ top: '16px' }"
     :mask-closable="false"
     destroy-on-close
+    class="price-change-form-shell"
     @cancel="handleCancel"
+    @update:open="(val) => emit('update:open', val)"
   >
-    <a-alert
-      v-if="isReview"
-      type="warning"
-      show-icon
-      class="pending-alert"
-      message="待审核：通过后将回写采购订单；已入库数量仍按当时入库单价，未入库部分按新单价执行。通过前不可收货/入库/结算。"
-    />
-
-    <a-form layout="vertical" class="price-change-form">
-      <a-row :gutter="12">
-        <a-col :span="8">
-          <a-form-item label="变更原因" required>
+    <div class="price-change-body">
+      <div v-if="needPickOrder" class="pick-order-block">
+        <div class="section-title">选择采购订单</div>
+        <a-form layout="inline" class="horizontal-form">
+          <a-form-item label="采购订单" required>
             <a-select
-              v-model:value="form.reasonType"
-              :options="PURCHASE_PRICE_CHANGE_REASON_OPTIONS"
-              placeholder="请选择变更原因"
-              :disabled="isReview"
+              v-model:value="pickedOrderId"
+              show-search
+              allow-clear
+              placeholder="请选择采购订单"
+              :options="orderSelectOptions"
+              option-filter-prop="label"
+              style="min-width: 420px"
+              size="small"
+              @change="onPickOrder"
             />
           </a-form-item>
-        </a-col>
-        <a-col :span="16">
-          <a-form-item label="变更说明">
-            <a-input
-              v-model:value="form.reason"
-              :disabled="isReview"
-              placeholder="如：供应商调价 / 某物料不再采购（选填）"
-            />
-          </a-form-item>
-        </a-col>
-      </a-row>
-    </a-form>
-
-    <div class="table-toolbar">
-      <div class="toolbar-left">
-        <a-button class="tax-toggle-btn" @click="toggleTaxMode">
-          切换为：{{ taxModeExcluding ? '计算含税' : '计算不含税' }}
-        </a-button>
-        <span class="tax-hint">{{ taxModeHint }}</span>
+        </a-form>
+        <div class="field-tip">
+          仅可对「进行中 / 已完成」且无待审变更单的采购订单发起变更。
+        </div>
       </div>
-      <a-radio-group v-model:value="columnDisplayMode" button-style="solid" size="small">
-        <a-radio-button value="all">展示全部</a-radio-button>
-        <a-radio-button value="inTax">仅展示含税</a-radio-button>
-        <a-radio-button value="exTax">仅展示不含税</a-radio-button>
-      </a-radio-group>
-    </div>
 
-    <a-table
-      size="small"
-      bordered
-      row-key="poLineId"
-      class="price-change-table"
-      :columns="visibleColumns"
-      :data-source="form.lines"
-      :pagination="false"
-      :row-class-name="lineRowClassName"
-      :scroll="{ x: tableScrollX, y: 'calc(100vh - 420px)' }"
-    >
-      <template #bodyCell="{ column, record }">
-        <template v-if="column.key === 'productName'">
-          <span>{{ record.productName || '—' }}</span>
-          <a-tag v-if="record.cancelled" color="default" class="cancelled-tag">已取消</a-tag>
-        </template>
-        <template v-else-if="isMoneyKey(column.key)">
-          {{ formatPurchasePriceChangeAbsMoney(record[column.key]) }}
-        </template>
-        <template v-else-if="column.key === 'newUnitPriceExTax'">
-          <a-input-number
-            v-if="!isReview && taxModeExcluding && !record.cancelled"
-            v-model:value="record.newUnitPriceExTax"
-            :min="0"
-            :precision="4"
-            :formatter="inputNumberFormatter"
-            :parser="inputNumberParser"
-            style="width: 100%"
-            @change="() => onPriceChange(record)"
-          />
-          <span v-else>{{ formatPurchasePriceChangeAbsMoney(record.newUnitPriceExTax) }}</span>
-        </template>
-        <template v-else-if="column.key === 'newUnitPriceInTax'">
-          <a-input-number
-            v-if="!isReview && !taxModeExcluding && !record.cancelled"
-            v-model:value="record.newUnitPriceInTax"
-            :min="0"
-            :precision="4"
-            :formatter="inputNumberFormatter"
-            :parser="inputNumberParser"
-            style="width: 100%"
-            @change="() => onPriceChange(record)"
-          />
-          <span v-else>{{ formatPurchasePriceChangeAbsMoney(record.newUnitPriceInTax) }}</span>
-        </template>
-        <template v-else-if="column.key === 'deltaAmountExTax'">
-          <span :class="deltaClass(record.deltaAmountExTax)">
-            {{ formatPurchasePriceChangeMoney(record.deltaAmountExTax) }}
-          </span>
-        </template>
-        <template v-else-if="column.key === 'deltaAmountInTax'">
-          <span :class="deltaClass(record.deltaAmountInTax)">
-            {{ formatPurchasePriceChangeMoney(record.deltaAmountInTax) }}
-          </span>
-        </template>
-        <template v-else-if="column.key === 'taxRate'">
-          {{ record.taxRate != null && record.taxRate !== '' ? formatNumber(record.taxRate) : '—' }}
-        </template>
-        <template v-else-if="column.key === 'qty'">
-          {{ record.qty != null && record.qty !== '' ? formatNumber(record.qty) : '—' }}
-        </template>
-        <template v-else-if="column.key === 'action'">
-          <template v-if="isReview">
-            <a-tag v-if="record.cancelled" color="default">已取消</a-tag>
-            <span v-else>—</span>
+      <template v-if="activeOrder">
+        <a-alert
+          v-if="isReview"
+          type="warning"
+          show-icon
+          class="pending-alert"
+          message="待审核：通过后将回写采购订单；已入库数量仍按当时入库单价，未入库部分按新单价执行。通过前不可收货/入库/结算。"
+        />
+
+        <a-form layout="inline" class="horizontal-form reason-form">
+          <a-row :gutter="[12, 8]" style="width: 100%">
+            <a-col :span="8">
+              <a-form-item label="变更原因" required>
+                <a-select
+                  v-model:value="form.reasonType"
+                  :options="PURCHASE_PRICE_CHANGE_REASON_OPTIONS"
+                  placeholder="请选择变更原因"
+                  :disabled="isReview"
+                  size="small"
+                  style="width: 100%"
+                />
+              </a-form-item>
+            </a-col>
+            <a-col :span="16">
+              <a-form-item label="变更说明" class="remark-item">
+                <a-input
+                  v-model:value="form.reason"
+                  :disabled="isReview"
+                  size="small"
+                  placeholder="如：供应商调价 / 某物料不再采购（选填）"
+                />
+              </a-form-item>
+            </a-col>
+          </a-row>
+        </a-form>
+
+        <div class="table-toolbar">
+          <div class="toolbar-left">
+            <a-button class="tax-toggle-btn" size="small" @click="toggleTaxMode">
+              切换为：{{ taxModeExcluding ? '计算含税' : '计算不含税' }}
+            </a-button>
+            <span class="tax-hint">{{ taxModeHint }}</span>
+          </div>
+          <a-radio-group v-model:value="columnDisplayMode" button-style="solid" size="small">
+            <a-radio-button value="all">展示全部</a-radio-button>
+            <a-radio-button value="inTax">仅展示含税</a-radio-button>
+            <a-radio-button value="exTax">仅展示不含税</a-radio-button>
+          </a-radio-group>
+        </div>
+
+        <a-table
+          size="small"
+          bordered
+          row-key="poLineId"
+          class="price-change-table"
+          :columns="visibleColumns"
+          :data-source="form.lines"
+          :pagination="false"
+          :row-class-name="lineRowClassName"
+          :scroll="{ x: tableScrollX, y: pageMode ? 'calc(100vh - 360px)' : 'calc(100vh - 420px)' }"
+        >
+          <template #bodyCell="{ column, record }">
+            <template v-if="column.key === 'productName'">
+              <span>{{ record.productName || '—' }}</span>
+              <a-tag v-if="record.cancelled" color="default" class="cancelled-tag">已取消</a-tag>
+            </template>
+            <template v-else-if="isMoneyKey(column.key)">
+              {{ formatPurchasePriceChangeAbsMoney(record[column.key]) }}
+            </template>
+            <template v-else-if="column.key === 'newUnitPriceExTax'">
+              <a-input-number
+                v-if="!isReview && taxModeExcluding && !record.cancelled"
+                v-model:value="record.newUnitPriceExTax"
+                :min="0"
+                :precision="4"
+                :formatter="inputNumberFormatter"
+                :parser="inputNumberParser"
+                style="width: 100%"
+                @change="() => onPriceChange(record)"
+              />
+              <span v-else>{{ formatPurchasePriceChangeAbsMoney(record.newUnitPriceExTax) }}</span>
+            </template>
+            <template v-else-if="column.key === 'newUnitPriceInTax'">
+              <a-input-number
+                v-if="!isReview && !taxModeExcluding && !record.cancelled"
+                v-model:value="record.newUnitPriceInTax"
+                :min="0"
+                :precision="4"
+                :formatter="inputNumberFormatter"
+                :parser="inputNumberParser"
+                style="width: 100%"
+                @change="() => onPriceChange(record)"
+              />
+              <span v-else>{{ formatPurchasePriceChangeAbsMoney(record.newUnitPriceInTax) }}</span>
+            </template>
+            <template v-else-if="column.key === 'deltaAmountExTax'">
+              <span :class="deltaClass(record.deltaAmountExTax)">
+                {{ formatPurchasePriceChangeMoney(record.deltaAmountExTax) }}
+              </span>
+            </template>
+            <template v-else-if="column.key === 'deltaAmountInTax'">
+              <span :class="deltaClass(record.deltaAmountInTax)">
+                {{ formatPurchasePriceChangeMoney(record.deltaAmountInTax) }}
+              </span>
+            </template>
+            <template v-else-if="column.key === 'taxRate'">
+              {{
+                record.taxRate != null && record.taxRate !== '' ? formatNumber(record.taxRate) : '—'
+              }}
+            </template>
+            <template v-else-if="column.key === 'qty'">
+              {{ record.qty != null && record.qty !== '' ? formatNumber(record.qty) : '—' }}
+            </template>
+            <template v-else-if="column.key === 'action'">
+              <template v-if="isReview">
+                <a-tag v-if="record.cancelled" color="default">已取消</a-tag>
+                <span v-else>—</span>
+              </template>
+              <a-button
+                v-else-if="record.cancelled"
+                type="link"
+                size="small"
+                @click="toggleCancelLine(record)"
+              >
+                恢复
+              </a-button>
+              <a-tooltip
+                v-else-if="!canCancelPurchasePriceChangeLine(record)"
+                title="该明细已生成收货单或入库单，无法取消行"
+              >
+                <a-button type="link" size="small" disabled>取消行</a-button>
+              </a-tooltip>
+              <a-button v-else type="link" size="small" danger @click="toggleCancelLine(record)">
+                取消行
+              </a-button>
+            </template>
+            <template v-else>
+              {{ record[column.dataIndex] || '—' }}
+            </template>
           </template>
-          <a-button
-            v-else-if="record.cancelled"
-            type="link"
-            size="small"
-            @click="toggleCancelLine(record)"
-          >
-            恢复
-          </a-button>
-          <a-tooltip
-            v-else-if="!canCancelPurchasePriceChangeLine(record)"
-            title="该明细已生成收货单或入库单，无法取消行"
-          >
-            <a-button type="link" size="small" disabled>取消行</a-button>
-          </a-tooltip>
-          <a-button v-else type="link" size="small" danger @click="toggleCancelLine(record)">
-            取消行
-          </a-button>
-        </template>
-        <template v-else>
-          {{ record[column.dataIndex] || '—' }}
-        </template>
-      </template>
-    </a-table>
+        </a-table>
 
-    <div class="summary-bar">
-      <template v-if="showExTaxColumns">
-        <span
-          >原行金额（不含税） {{ formatPurchasePriceChangeAbsMoney(summary.oldAmountExTax) }}</span
-        >
+        <div class="summary-bar">
+          <template v-if="showExTaxColumns">
+            <span
+              >原行金额（不含税）
+              {{ formatPurchasePriceChangeAbsMoney(summary.oldAmountExTax) }}</span
+            >
+          </template>
+          <template v-if="showInTaxColumns">
+            <span
+              >原行金额（含税） {{ formatPurchasePriceChangeAbsMoney(summary.oldAmountInTax) }}</span
+            >
+          </template>
+          <template v-if="showExTaxColumns">
+            <span
+              >变更后（不含税） {{ formatPurchasePriceChangeAbsMoney(summary.newAmountExTax) }}</span
+            >
+          </template>
+          <template v-if="showInTaxColumns">
+            <span
+              >变更后（含税） {{ formatPurchasePriceChangeAbsMoney(summary.newAmountInTax) }}</span
+            >
+          </template>
+          <span v-if="showExTaxColumns" :class="deltaClass(summary.deltaAmountExTax)">
+            差额（不含税） {{ formatPurchasePriceChangeMoney(summary.deltaAmountExTax) }}
+          </span>
+          <span v-if="showInTaxColumns" :class="deltaClass(summary.deltaAmountInTax)">
+            差额（含税） {{ formatPurchasePriceChangeMoney(summary.deltaAmountInTax) }}
+          </span>
+          <span>已改 {{ summary.changedCount }} 行</span>
+        </div>
+        <p class="hint">
+          「取消行」保留明细履历，该物料不再采购；已生成收货单/入库单的明细不可取消。已入库数量仍按当时入库单价；未入库部分通过后按新单价执行。
+        </p>
       </template>
-      <template v-if="showInTaxColumns">
-        <span
-          >原行金额（含税） {{ formatPurchasePriceChangeAbsMoney(summary.oldAmountInTax) }}</span
-        >
-      </template>
-      <template v-if="showExTaxColumns">
-        <span
-          >变更后（不含税） {{ formatPurchasePriceChangeAbsMoney(summary.newAmountExTax) }}</span
-        >
-      </template>
-      <template v-if="showInTaxColumns">
-        <span>变更后（含税） {{ formatPurchasePriceChangeAbsMoney(summary.newAmountInTax) }}</span>
-      </template>
-      <span v-if="showExTaxColumns" :class="deltaClass(summary.deltaAmountExTax)">
-        差额（不含税） {{ formatPurchasePriceChangeMoney(summary.deltaAmountExTax) }}
-      </span>
-      <span v-if="showInTaxColumns" :class="deltaClass(summary.deltaAmountInTax)">
-        差额（含税） {{ formatPurchasePriceChangeMoney(summary.deltaAmountInTax) }}
-      </span>
-      <span>已改 {{ summary.changedCount }} 行</span>
     </div>
-    <p class="hint">
-      「取消行」保留明细履历，该物料不再采购；已生成收货单/入库单的明细不可取消。已入库数量仍按当时入库单价；未入库部分通过后按新单价执行。改单价仅互算含税/不含税金额。
-    </p>
 
     <template #footer>
       <a-button @click="handleCancel">取消</a-button>
@@ -181,9 +218,16 @@
         <a-button danger @click="handleReject">驳回</a-button>
         <a-button type="primary" @click="handleApprove">通过</a-button>
       </template>
-      <a-button v-else type="primary" @click="handleSubmit">提交审核</a-button>
+      <template v-else>
+        <a-button :disabled="!activeOrder" @click="handleSaveDraft">
+          {{ isEditableExisting ? '保存' : '暂存' }}
+        </a-button>
+        <a-button type="primary" :disabled="!activeOrder" @click="handleSubmit">
+          {{ isRejectedExisting ? '再次提交' : '提交审核' }}
+        </a-button>
+      </template>
     </template>
-  </a-modal>
+  </FormCreateShell>
 </template>
 
 <script>
@@ -194,6 +238,8 @@ export default { name: 'PurchasePriceChangeModal' }
 import { computed, reactive, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
 import { formatNumber, inputNumberFormatter, inputNumberParser } from '@/utils/numberFormat'
+import FormCreateShell from '@/components/FormCreateShell.vue'
+import { useFormCreateModal } from '@/composables/useFormCreateModal'
 import {
   PURCHASE_PRICE_CHANGE_REASON_OPTIONS,
   PURCHASE_PRICE_CHANGE_STATUS,
@@ -207,21 +253,80 @@ import {
 } from '@/utils/purchasePriceChange'
 import {
   approvePurchasePriceChange,
+  canApplyPurchasePriceChange,
+  getBlockingPurchasePriceChange,
   rejectPurchasePriceChange,
+  resolvePurchaseOrderChangeStatus,
+  submitExistingPurchasePriceChange,
   submitPurchasePriceChange,
+  updatePurchasePriceChange,
 } from '@/store/purchasePriceChangeStore'
+import { getPurchaseOrderById, purchaseOrderState } from '@/store/purchaseOrderStore'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
+  pageMode: { type: Boolean, default: false },
+  listPath: { type: String, default: '/procurement/order-changes' },
   purchaseOrder: { type: Object, default: null },
   pendingChange: { type: Object, default: null },
+  /** 新建页预选采购订单 id */
+  initialPurchaseOrderId: { type: String, default: '' },
 })
 
 const emit = defineEmits(['update:open', 'done'])
 
+const pickedOrderId = ref(undefined)
+const pickedOrder = ref(null)
+
+const activeOrder = computed(() => props.purchaseOrder || pickedOrder.value)
+const activePending = computed(() => props.pendingChange || null)
 const isReview = computed(
-  () => props.pendingChange?.status === PURCHASE_PRICE_CHANGE_STATUS.PENDING,
+  () => activePending.value?.status === PURCHASE_PRICE_CHANGE_STATUS.PENDING,
 )
+const isEditableExisting = computed(
+  () =>
+    activePending.value?.status === PURCHASE_PRICE_CHANGE_STATUS.DRAFT ||
+    activePending.value?.status === PURCHASE_PRICE_CHANGE_STATUS.REJECTED,
+)
+const isRejectedExisting = computed(
+  () => activePending.value?.status === PURCHASE_PRICE_CHANGE_STATUS.REJECTED,
+)
+const needPickOrder = computed(() => props.pageMode && !props.pendingChange && !activeOrder.value)
+
+const {
+  shellTitle,
+  handleCancel: shellCancel,
+  closeAfterSave,
+} = useFormCreateModal(props, emit, {
+  listPath: props.listPath,
+  getTitle: () => {
+    if (isReview.value && activePending.value?.changeNo) {
+      return `审核订单变更 · ${activePending.value.changeNo}`
+    }
+    if (isEditableExisting.value && activePending.value?.changeNo) {
+      return `编辑订单变更 · ${activePending.value.changeNo}`
+    }
+    if (activeOrder.value?.orderNo) return `订单变更 · ${activeOrder.value.orderNo}`
+    return '发起订单变更'
+  },
+})
+
+/** 可选采购单：进行中/已完成；有草稿/待审则 disabled */
+const orderSelectOptions = computed(() => {
+  void purchaseOrderState.orders
+  return (purchaseOrderState.orders || [])
+    .filter((o) => canApplyPurchasePriceChange(o))
+    .map((o) => {
+      const changeStatus = resolvePurchaseOrderChangeStatus(o.id)
+      const blocked = Boolean(getBlockingPurchasePriceChange(o.id))
+      const statusText = changeStatus === '-' ? '无变更' : changeStatus
+      return {
+        label: `${o.orderNo || o.id} · ${o.supplier || '—'} · ${statusText}`,
+        value: o.id,
+        disabled: blocked,
+      }
+    })
+})
 
 const taxModeExcluding = ref(true)
 const columnDisplayMode = ref('all')
@@ -239,12 +344,6 @@ const inTaxColumnKeys = new Set([
   'newAmountInTax',
   'deltaAmountInTax',
 ])
-
-const modalTitle = computed(() =>
-  isReview.value
-    ? `审核订单变更 ${props.pendingChange?.changeNo || ''}`.trim()
-    : `订单变更 ${props.purchaseOrder?.orderNo || ''}`.trim(),
-)
 
 const taxModeHint = computed(() =>
   taxModeExcluding.value
@@ -320,25 +419,70 @@ function lineRowClassName(record) {
   return record.cancelled ? 'line-cancelled' : ''
 }
 
-watch(
-  () => [props.open, props.purchaseOrder?.id, props.pendingChange?.id],
-  ([visible]) => {
-    if (!visible) return
-    columnDisplayMode.value = 'all'
-    if (props.pendingChange) {
-      form.reasonType = props.pendingChange.reasonType
-      form.reason = props.pendingChange.reason || ''
-      taxModeExcluding.value = props.pendingChange.taxModeExcluding !== false
-      form.lines = (props.pendingChange.lines || []).map((row) =>
-        normalizePurchasePriceChangeLine(row, taxModeExcluding.value),
-      )
-      return
-    }
+function loadFromOrder(order) {
+  form.reasonType = undefined
+  form.reason = ''
+  taxModeExcluding.value = true
+  form.lines = buildPurchasePriceChangeDraftLines(order)
+}
+
+function loadFromPending(pending) {
+  form.reasonType = pending.reasonType
+  form.reason = pending.reason || ''
+  taxModeExcluding.value = pending.taxModeExcluding !== false
+  form.lines = (pending.lines || []).map((row) =>
+    normalizePurchasePriceChangeLine(row, taxModeExcluding.value),
+  )
+}
+
+function onPickOrder(id) {
+  const order = getPurchaseOrderById(id)
+  pickedOrder.value = order
+  if (order) loadFromOrder(order)
+  else {
+    form.lines = []
     form.reasonType = undefined
     form.reason = ''
-    taxModeExcluding.value = true
-    form.lines = buildPurchasePriceChangeDraftLines(props.purchaseOrder)
+  }
+}
+
+watch(
+  () => [
+    props.open,
+    props.pageMode,
+    props.purchaseOrder?.id,
+    props.pendingChange?.id,
+    props.initialPurchaseOrderId,
+  ],
+  () => {
+    if (!props.pageMode && !props.open) return
+    columnDisplayMode.value = 'all'
+    if (props.pendingChange) {
+      pickedOrderId.value = props.pendingChange.purchaseOrderId
+      pickedOrder.value = getPurchaseOrderById(props.pendingChange.purchaseOrderId)
+      loadFromPending(props.pendingChange)
+      return
+    }
+    if (!props.purchaseOrder && !props.pendingChange) {
+      pickedOrder.value = null
+      form.lines = []
+      form.reasonType = undefined
+      form.reason = ''
+      if (props.initialPurchaseOrderId) {
+        pickedOrderId.value = props.initialPurchaseOrderId
+        onPickOrder(props.initialPurchaseOrderId)
+      } else {
+        pickedOrderId.value = undefined
+      }
+      return
+    }
+    if (props.purchaseOrder) {
+      pickedOrderId.value = props.purchaseOrder.id
+      pickedOrder.value = props.purchaseOrder
+      loadFromOrder(props.purchaseOrder)
+    }
   },
+  { immediate: true },
 )
 
 function onPriceChange(record) {
@@ -383,56 +527,141 @@ function deltaClass(val) {
 }
 
 function handleCancel() {
-  emit('update:open', false)
+  shellCancel()
 }
 
-function handleSubmit() {
-  const res = submitPurchasePriceChange({
-    purchaseOrder: props.purchaseOrder,
+function buildSubmitArgs() {
+  return {
+    purchaseOrder: activeOrder.value,
     lines: form.lines,
     reasonType: form.reasonType,
     reason: form.reason,
     taxModeExcluding: taxModeExcluding.value,
-  })
+  }
+}
+
+/** 新建暂存草稿，或编辑态仅保存内容 */
+function handleSaveDraft() {
+  if (!activeOrder.value) {
+    message.warning('请先选择采购订单')
+    return
+  }
+  const args = buildSubmitArgs()
+  let res
+  if (isEditableExisting.value && activePending.value?.id) {
+    res = updatePurchasePriceChange(activePending.value.id, args)
+  } else {
+    res = submitPurchasePriceChange({ ...args, asDraft: true })
+  }
   if (!res.ok) {
     message.warning(res.message)
     return
   }
   message.success(res.message)
   emit('done')
-  emit('update:open', false)
+  closeAfterSave()
+}
+
+function handleSubmit() {
+  if (!activeOrder.value) {
+    message.warning('请先选择采购订单')
+    return
+  }
+  const args = buildSubmitArgs()
+  let res
+  if (isEditableExisting.value && activePending.value?.id) {
+    const saved = updatePurchasePriceChange(activePending.value.id, args)
+    if (!saved.ok) {
+      message.warning(saved.message)
+      return
+    }
+    res = submitExistingPurchasePriceChange(activePending.value.id)
+  } else {
+    res = submitPurchasePriceChange({ ...args, asDraft: false })
+  }
+  if (!res.ok) {
+    message.warning(res.message)
+    return
+  }
+  message.success(res.message)
+  emit('done')
+  closeAfterSave()
 }
 
 function handleApprove() {
-  const res = approvePurchasePriceChange(props.pendingChange.id)
+  const pending = activePending.value
+  if (!pending?.id) {
+    message.warning('未找到待审变更单')
+    return
+  }
+  const res = approvePurchasePriceChange(pending.id)
   if (!res.ok) {
     message.warning(res.message)
     return
   }
   message.success(res.message)
   emit('done')
-  emit('update:open', false)
+  closeAfterSave()
 }
 
 function handleReject() {
-  const res = rejectPurchasePriceChange(props.pendingChange.id)
+  const pending = activePending.value
+  if (!pending?.id) {
+    message.warning('未找到待审变更单')
+    return
+  }
+  const res = rejectPurchasePriceChange(pending.id)
   if (!res.ok) {
     message.warning(res.message)
     return
   }
   message.success(res.message)
   emit('done')
-  emit('update:open', false)
+  closeAfterSave()
 }
 </script>
 
 <style lang="less" scoped>
+.price-change-body {
+  min-height: 120px;
+}
+
+.pick-order-block {
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  background: #fff;
+  border: 1px solid #e5e6eb;
+  border-radius: 8px;
+}
+
+.section-title {
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #1f2329;
+}
+
+.field-tip {
+  margin-top: 8px;
+  font-size: 12px;
+  color: rgba(0, 0, 0, 0.45);
+}
+
 .pending-alert {
   margin-bottom: 12px;
 }
 
-.price-change-form {
-  margin-bottom: 4px;
+.reason-form {
+  width: 100%;
+  margin-bottom: 12px;
+}
+
+.horizontal-form {
+  width: 100%;
+
+  :deep(.ant-form-item) {
+    margin-bottom: 0;
+  }
 }
 
 .table-toolbar {

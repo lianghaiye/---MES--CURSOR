@@ -1,5 +1,6 @@
 /**
- * 设备管理一期：台账 / 点检 / 保养 / 维修 演示种子
+ * 设备管理：台账 / 分类 / 点检项与方案 / 保养项与方案 / 调度 / 维修 演示种子
+ * 对照原型补缺口；视觉仍走 IDOMS 列表规范，不照搬原型皮肤
  */
 import dayjs from 'dayjs'
 
@@ -15,6 +16,7 @@ export const EQUIPMENT_STATUS_OPTIONS = Object.values(EQUIPMENT_STATUS).map((v) 
   value: v,
 }))
 
+/** @deprecated 优先用 store 里可维护分类；保留常量作兜底与旧代码兼容 */
 export const EQUIPMENT_CATEGORY_OPTIONS = [
   { label: '机加工设备', value: '机加工设备' },
   { label: '焊接设备', value: '焊接设备' },
@@ -22,6 +24,24 @@ export const EQUIPMENT_CATEGORY_OPTIONS = [
   { label: '泵类测试台', value: '泵类测试台' },
   { label: '公用设备', value: '公用设备' },
 ]
+
+/** 调度规则触发类型 */
+export const SCHEDULE_KIND = {
+  INSPECTION: '点检',
+  MAINTAIN: '保养',
+}
+
+/** 生产日历日类型（简化，非完整排产日历） */
+export const CALENDAR_DAY_TYPE = {
+  WORK: '生产日',
+  REST: '休息日',
+  STOP: '停线日',
+}
+
+export const CALENDAR_DAY_TYPE_OPTIONS = Object.values(CALENDAR_DAY_TYPE).map((v) => ({
+  label: v,
+  value: v,
+}))
 
 export const INSPECTION_CYCLE_OPTIONS = [
   { label: '每班', value: '每班' },
@@ -39,7 +59,14 @@ export const MAINTAIN_TYPE_OPTIONS = [
   { label: '日常保养', value: '日常保养' },
   { label: '一级保养', value: '一级保养' },
   { label: '二级保养', value: '二级保养' },
+  { label: '外委校准', value: '外委校准' },
 ]
+
+/** 设备二维码深链接（演示）；真环境可换小程序码 / 短链 */
+export function buildDeviceQrPayload(code) {
+  const c = String(code || '').trim()
+  return c ? `idom://equipment/device?code=${encodeURIComponent(c)}` : ''
+}
 
 export const MAINTAIN_ORDER_STATUS = {
   PENDING: '待执行',
@@ -64,6 +91,330 @@ function nowText() {
   return dayjs().format('YYYY-MM-DD HH:mm:ss')
 }
 
+/** 设备分类种子：一级 + 叶子（叶子名称与历史台账 category 对齐） */
+export function createEquipmentCategorySeed() {
+  const t = nowText()
+  return [
+    {
+      id: 'eq-cat-root',
+      code: 'C01',
+      name: '生产设备',
+      parentId: null,
+      level: 1,
+      remark: '',
+      creator: '系统管理员',
+      createdAt: t,
+      updatedAt: t,
+    },
+    {
+      id: 'eq-cat-cnc',
+      code: 'C0101',
+      name: '机加工设备',
+      parentId: 'eq-cat-root',
+      level: 2,
+      remark: '',
+      creator: '系统管理员',
+      createdAt: t,
+      updatedAt: t,
+    },
+    {
+      id: 'eq-cat-weld',
+      code: 'C0102',
+      name: '焊接设备',
+      parentId: 'eq-cat-root',
+      level: 2,
+      remark: '',
+      creator: '系统管理员',
+      createdAt: t,
+      updatedAt: t,
+    },
+    {
+      id: 'eq-cat-crane',
+      code: 'C0103',
+      name: '起重设备',
+      parentId: 'eq-cat-root',
+      level: 2,
+      remark: '',
+      creator: '系统管理员',
+      createdAt: t,
+      updatedAt: t,
+    },
+    {
+      id: 'eq-cat-pump',
+      code: 'C0104',
+      name: '泵类测试台',
+      parentId: 'eq-cat-root',
+      level: 2,
+      remark: '',
+      creator: '系统管理员',
+      createdAt: t,
+      updatedAt: t,
+    },
+    {
+      id: 'eq-cat-util',
+      code: 'C02',
+      name: '公用设备',
+      parentId: null,
+      level: 1,
+      remark: '可作叶子直接挂台账',
+      creator: '系统管理员',
+      createdAt: t,
+      updatedAt: t,
+    },
+  ]
+}
+
+/** 点检项标准库 */
+export function createInspectionItemSeed() {
+  const t = nowText()
+  return [
+    {
+      id: 'eq-ii-1',
+      code: 'JC-01',
+      name: '急停按钮有效',
+      part: '操作面板',
+      method: '试按',
+      checkType: '勾选',
+      standard: '按下立即停机',
+      unit: '',
+      min: '',
+      max: '',
+      creator: '系统管理员',
+      createdAt: t,
+      updatedAt: t,
+    },
+    {
+      id: 'eq-ii-2',
+      code: 'JC-02',
+      name: '润滑油位',
+      part: '油箱',
+      method: '目视',
+      checkType: '勾选',
+      standard: '介于上下限之间',
+      unit: '',
+      min: '',
+      max: '',
+      creator: '系统管理员',
+      createdAt: t,
+      updatedAt: t,
+    },
+    {
+      id: 'eq-ii-3',
+      code: 'JC-03',
+      name: '主轴温升',
+      part: '主轴',
+      method: '仪表',
+      checkType: '数值',
+      standard: '≤60',
+      unit: '℃',
+      min: '',
+      max: '60',
+      creator: '系统管理员',
+      createdAt: t,
+      updatedAt: t,
+    },
+    {
+      id: 'eq-ii-4',
+      code: 'JC-04',
+      name: '防护罩完好',
+      part: '防护',
+      method: '目视',
+      checkType: '勾选',
+      standard: '无松动破损',
+      unit: '',
+      min: '',
+      max: '',
+      creator: '系统管理员',
+      createdAt: t,
+      updatedAt: t,
+    },
+    {
+      id: 'eq-ii-5',
+      code: 'JC-05',
+      name: '制动器灵敏',
+      part: '制动',
+      method: '试吊',
+      checkType: '勾选',
+      standard: '空载试吊正常',
+      unit: '',
+      min: '',
+      max: '',
+      creator: '系统管理员',
+      createdAt: t,
+      updatedAt: t,
+    },
+    {
+      id: 'eq-ii-6',
+      code: 'JC-06',
+      name: '钢丝绳无断丝',
+      part: '钢丝绳',
+      method: '目视',
+      checkType: '勾选',
+      standard: '目视合格',
+      unit: '',
+      min: '',
+      max: '',
+      creator: '系统管理员',
+      createdAt: t,
+      updatedAt: t,
+    },
+    {
+      id: 'eq-ii-7',
+      code: 'JC-07',
+      name: '限位开关',
+      part: '限位',
+      method: '试按',
+      checkType: '勾选',
+      standard: '上下限位有效',
+      unit: '',
+      min: '',
+      max: '',
+      creator: '系统管理员',
+      createdAt: t,
+      updatedAt: t,
+    },
+  ]
+}
+
+/** 保养项标准库 */
+export function createMaintainItemSeed() {
+  const t = nowText()
+  return [
+    {
+      id: 'eq-mi-1',
+      code: 'BY-01',
+      name: '清理导轨及防护罩',
+      maintainType: '一级保养',
+      content: '清除积屑、检查防护罩紧固',
+      hours: 0.5,
+      spare: '无',
+      creator: '系统管理员',
+      createdAt: t,
+      updatedAt: t,
+    },
+    {
+      id: 'eq-mi-2',
+      code: 'BY-02',
+      name: '检查液压油/切削液',
+      maintainType: '一级保养',
+      content: '目视液位与清洁度，不足则补充',
+      hours: 0.3,
+      spare: '切削液',
+      creator: '系统管理员',
+      createdAt: t,
+      updatedAt: t,
+    },
+    {
+      id: 'eq-mi-3',
+      code: 'BY-03',
+      name: '紧固松动螺栓',
+      maintainType: '日常保养',
+      content: '关键部位力矩复查',
+      hours: 0.4,
+      spare: '无',
+      creator: '系统管理员',
+      createdAt: t,
+      updatedAt: t,
+    },
+    {
+      id: 'eq-mi-4',
+      code: 'BY-04',
+      name: '清理焊枪嘴',
+      maintainType: '日常保养',
+      content: '清理飞溅、检查导电嘴磨损',
+      hours: 0.2,
+      spare: '导电嘴',
+      creator: '系统管理员',
+      createdAt: t,
+      updatedAt: t,
+    },
+    {
+      id: 'eq-mi-5',
+      code: 'BY-05',
+      name: '检查接地线',
+      maintainType: '日常保养',
+      content: '接地可靠、无破损',
+      hours: 0.2,
+      spare: '无',
+      creator: '系统管理员',
+      createdAt: t,
+      updatedAt: t,
+    },
+  ]
+}
+
+/** 保养方案：按分类 + 项组合 + 周期 */
+export function createMaintainPlanSeed() {
+  const t = nowText()
+  return [
+    {
+      id: 'eq-mp-1',
+      code: 'MP-CNC-M',
+      name: '数控设备月度一级保养',
+      category: '机加工设备',
+      cycleDays: 30,
+      leadDays: 3,
+      needStop: true,
+      role: '设备责任人',
+      itemIds: ['eq-mi-1', 'eq-mi-2', 'eq-mi-3'],
+      enabled: true,
+      remark: '',
+      creator: '系统管理员',
+      createdAt: t,
+      updatedAt: t,
+    },
+    {
+      id: 'eq-mp-2',
+      code: 'MP-WELD-D',
+      name: '焊机日常保养',
+      category: '焊接设备',
+      cycleDays: 1,
+      leadDays: 0,
+      needStop: false,
+      role: '操作工',
+      itemIds: ['eq-mi-4', 'eq-mi-5'],
+      enabled: true,
+      remark: '',
+      creator: '系统管理员',
+      createdAt: t,
+      updatedAt: t,
+    },
+  ]
+}
+
+/** 定时调度规则（简化：每日定点，不做完整生产日历） */
+export function createScheduleSeed() {
+  const t = nowText()
+  return [
+    {
+      id: 'eq-sch-1',
+      name: '每日点检任务生成',
+      kind: SCHEDULE_KIND.INSPECTION,
+      time: '07:30',
+      enabled: true,
+      remark: '按已启用点检方案匹配分类下设备生成当日任务',
+      lastRunAt: '',
+      lastResult: '',
+      creator: '系统管理员',
+      createdAt: t,
+      updatedAt: t,
+    },
+    {
+      id: 'eq-sch-2',
+      name: '保养方案到期生成',
+      kind: SCHEDULE_KIND.MAINTAIN,
+      time: '09:00',
+      enabled: true,
+      remark: '按保养方案周期与提前天数生成保养工单',
+      lastRunAt: '',
+      lastResult: '',
+      creator: '系统管理员',
+      createdAt: t,
+      updatedAt: t,
+    },
+  ]
+}
+
 export function createEquipmentDeviceSeed() {
   const t = nowText()
   return [
@@ -79,6 +430,8 @@ export function createEquipmentDeviceSeed() {
       responsible: '张工',
       manufacturer: '沈阳机床',
       installDate: '2023-03-15',
+      inspPlanId: 'eq-is-1',
+      mainPlanId: 'eq-mp-1',
       remark: '主轴轴承已于 2025 年更换',
       creator: '系统管理员',
       createdAt: t,
@@ -97,6 +450,8 @@ export function createEquipmentDeviceSeed() {
       responsible: '李师傅',
       manufacturer: '奥太',
       installDate: '2022-11-08',
+      inspPlanId: '',
+      mainPlanId: 'eq-mp-2',
       remark: '',
       creator: '系统管理员',
       createdAt: t,
@@ -115,6 +470,8 @@ export function createEquipmentDeviceSeed() {
       responsible: '王班长',
       manufacturer: '卫华',
       installDate: '2021-06-20',
+      inspPlanId: 'eq-is-2',
+      mainPlanId: '',
       remark: '特种设备，需年检',
       creator: '系统管理员',
       createdAt: t,
@@ -133,6 +490,8 @@ export function createEquipmentDeviceSeed() {
       responsible: '赵工',
       manufacturer: '自制',
       installDate: '2024-01-10',
+      inspPlanId: '',
+      mainPlanId: '',
       remark: '待校准压力传感器',
       creator: '系统管理员',
       createdAt: t,
@@ -152,23 +511,25 @@ export function createInspectionStandardSeed() {
       category: '机加工设备',
       cycle: '每日',
       enabled: true,
+      // 引用点检项库；执行时仍可回落嵌套 items 快照
+      itemIds: ['eq-ii-1', 'eq-ii-2', 'eq-ii-3', 'eq-ii-4'],
       items: [
         {
-          id: 'i1',
+          id: 'eq-ii-1',
           name: '急停按钮有效',
           checkType: '勾选',
           standard: '按下立即停机',
           required: true,
         },
         {
-          id: 'i2',
+          id: 'eq-ii-2',
           name: '润滑油位',
           checkType: '勾选',
           standard: '介于上下限之间',
           required: true,
         },
-        { id: 'i3', name: '主轴温升 ℃', checkType: '数值', standard: '≤60', required: true },
-        { id: 'i4', name: '防护罩完好', checkType: '勾选', standard: '无松动破损', required: true },
+        { id: 'eq-ii-3', name: '主轴温升', checkType: '数值', standard: '≤60', required: true },
+        { id: 'eq-ii-4', name: '防护罩完好', checkType: '勾选', standard: '无松动破损', required: true },
       ],
       remark: '',
       creator: '系统管理员',
@@ -183,16 +544,17 @@ export function createInspectionStandardSeed() {
       category: '起重设备',
       cycle: '每班',
       enabled: true,
+      itemIds: ['eq-ii-5', 'eq-ii-6', 'eq-ii-7'],
       items: [
         {
-          id: 'i1',
+          id: 'eq-ii-5',
           name: '制动器灵敏',
           checkType: '勾选',
           standard: '空载试吊正常',
           required: true,
         },
-        { id: 'i2', name: '钢丝绳无断丝', checkType: '勾选', standard: '目视合格', required: true },
-        { id: 'i3', name: '限位开关', checkType: '勾选', standard: '上下限位有效', required: true },
+        { id: 'eq-ii-6', name: '钢丝绳无断丝', checkType: '勾选', standard: '目视合格', required: true },
+        { id: 'eq-ii-7', name: '限位开关', checkType: '勾选', standard: '上下限位有效', required: true },
       ],
       remark: '',
       creator: '系统管理员',
@@ -332,10 +694,95 @@ export function normalizeDevice(row = {}) {
     responsible: row.responsible || '',
     manufacturer: row.manufacturer || '',
     installDate: row.installDate || '',
+    // 绑定点检方案(点检标准 id) / 保养方案 id
+    inspPlanId: row.inspPlanId || '',
+    mainPlanId: row.mainPlanId || '',
     remark: row.remark || '',
     creator: row.creator || 'admin1',
     createdAt: row.createdAt || nowText(),
     updater: row.updater || row.creator || 'admin1',
+    updatedAt: row.updatedAt || row.createdAt || nowText(),
+  }
+}
+
+export function normalizeCategory(row = {}) {
+  return {
+    id: row.id || `eq-cat-${Date.now()}`,
+    code: String(row.code || '').trim(),
+    name: String(row.name || '').trim(),
+    parentId: row.parentId || null,
+    level: Number(row.level) === 2 ? 2 : 1,
+    remark: row.remark || '',
+    creator: row.creator || 'admin1',
+    createdAt: row.createdAt || nowText(),
+    updatedAt: row.updatedAt || row.createdAt || nowText(),
+  }
+}
+
+export function normalizeInspectionItem(row = {}) {
+  return {
+    id: row.id || `eq-ii-${Date.now()}`,
+    code: String(row.code || '').trim(),
+    name: String(row.name || '').trim(),
+    part: row.part || '',
+    method: row.method || '',
+    checkType: row.checkType === '数值' ? '数值' : '勾选',
+    standard: row.standard || '',
+    unit: row.unit || '',
+    min: row.min ?? '',
+    max: row.max ?? '',
+    creator: row.creator || 'admin1',
+    createdAt: row.createdAt || nowText(),
+    updatedAt: row.updatedAt || row.createdAt || nowText(),
+  }
+}
+
+export function normalizeMaintainItem(row = {}) {
+  return {
+    id: row.id || `eq-mi-${Date.now()}`,
+    code: String(row.code || '').trim(),
+    name: String(row.name || '').trim(),
+    maintainType: row.maintainType || '日常保养',
+    content: row.content || '',
+    hours: Number(row.hours) || 0,
+    spare: row.spare || '无',
+    creator: row.creator || 'admin1',
+    createdAt: row.createdAt || nowText(),
+    updatedAt: row.updatedAt || row.createdAt || nowText(),
+  }
+}
+
+export function normalizeMaintainPlan(row = {}) {
+  return {
+    id: row.id || `eq-mp-${Date.now()}`,
+    code: String(row.code || '').trim(),
+    name: String(row.name || '').trim(),
+    category: row.category || '',
+    cycleDays: Number(row.cycleDays) > 0 ? Number(row.cycleDays) : 30,
+    leadDays: Number(row.leadDays) >= 0 ? Number(row.leadDays) : 0,
+    needStop: row.needStop !== false,
+    role: row.role || '',
+    itemIds: Array.isArray(row.itemIds) ? row.itemIds.filter(Boolean) : [],
+    enabled: row.enabled !== false,
+    remark: row.remark || '',
+    creator: row.creator || 'admin1',
+    createdAt: row.createdAt || nowText(),
+    updatedAt: row.updatedAt || row.createdAt || nowText(),
+  }
+}
+
+export function normalizeSchedule(row = {}) {
+  return {
+    id: row.id || `eq-sch-${Date.now()}`,
+    name: String(row.name || '').trim(),
+    kind: row.kind === SCHEDULE_KIND.MAINTAIN ? SCHEDULE_KIND.MAINTAIN : SCHEDULE_KIND.INSPECTION,
+    time: row.time || '08:00',
+    enabled: row.enabled !== false,
+    remark: row.remark || '',
+    lastRunAt: row.lastRunAt || '',
+    lastResult: row.lastResult || '',
+    creator: row.creator || 'admin1',
+    createdAt: row.createdAt || nowText(),
     updatedAt: row.updatedAt || row.createdAt || nowText(),
   }
 }
@@ -357,6 +804,7 @@ export function normalizeInspectionStandard(row = {}) {
     category: row.category || '',
     cycle: row.cycle || '每日',
     enabled: row.enabled !== false,
+    itemIds: Array.isArray(row.itemIds) ? row.itemIds.filter(Boolean) : items.map((i) => i.id),
     items,
     remark: row.remark || '',
     creator: row.creator || 'admin1',
