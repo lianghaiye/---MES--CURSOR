@@ -59,7 +59,15 @@
               :scroll="{ x: 1100 }"
             >
               <template #bodyCell="{ column, record: row }">
-                <template v-if="column.key === 'productCode'">{{
+                <template v-if="column.key === 'code'">
+                  <a
+                    v-if="row.code"
+                    class="doc-link"
+                    @click.prevent="goWorkOrder(row)"
+                  >{{ row.code }}</a>
+                  <span v-else>—</span>
+                </template>
+                <template v-else-if="column.key === 'productCode'">{{
                   row.productCode || '—'
                 }}</template>
                 <template v-else-if="column.key === 'specModel'">{{
@@ -197,6 +205,7 @@ import DetailSectionCard from '@/components/DetailSectionCard.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'
+import { useTabs } from '@/composables/useTabs'
 import {
   getMobileMaterialReqById,
   refreshMobileMaterialReqs,
@@ -222,6 +231,7 @@ import MaterialRequisitionPrintModal from './components/MaterialRequisitionPrint
 
 const route = useRoute()
 const router = useRouter()
+const { openTab } = useTabs()
 const activeTab = ref('basic')
 const printModalOpen = ref(false)
 
@@ -352,6 +362,30 @@ function goOutbound(link) {
     return
   }
   router.push(`/inventory/outbound/${link.id}`)
+}
+
+/**
+ * 工单清单：工单号蓝色可点，新标签打开对应工单列表并定位。
+ * 总装 / 生产分属两个列表，先按 id/code 判断归属。
+ */
+function goWorkOrder(row) {
+  const code = String(row?.code || '').trim()
+  if (!code) return
+  const wo = findLinkedWorkOrder(row)
+  const inAssembly =
+    Boolean(wo && assemblyWorkOrderState.orders.some((o) => o.id === wo.id)) ||
+    assemblyWorkOrderState.orders.some((o) => o.id === row.id || o.code === code)
+  const inProduction =
+    Boolean(wo && workOrderState.orders.some((o) => o.id === wo.id)) ||
+    workOrderState.orders.some((o) => o.id === row.id || o.code === code)
+  if (!inAssembly && !inProduction) {
+    message.info('未找到关联工单')
+    return
+  }
+  const basePath = inAssembly ? '/production/assembly-work-orders' : '/production/work-orders'
+  // 新标签打开工单列表页（带 code 定位选中行）
+  openTab(`${basePath}?code=${encodeURIComponent(code)}`, `工单 ${code}`)
+  router.push({ path: basePath, query: { code } })
 }
 
 function onApprove() {

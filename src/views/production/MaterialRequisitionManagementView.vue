@@ -187,6 +187,20 @@
           <template v-else-if="column.key === 'mode'">
             <a-tag :color="modeColor(record.mode)">{{ record.modeLabel }}</a-tag>
           </template>
+          <template v-else-if="column.key === 'workOrderText'">
+            <template v-if="workOrderLinksOf(record.req).length">
+              <a
+                v-for="(link, idx) in workOrderLinksOf(record.req)"
+                :key="link.id || link.code"
+                class="link-code"
+                @click.prevent="goWorkOrder(link)"
+              >
+                {{ link.code
+                }}<template v-if="idx < workOrderLinksOf(record.req).length - 1">、</template>
+              </a>
+            </template>
+            <span v-else class="muted">—</span>
+          </template>
           <template v-else-if="column.key === 'salesOrderNo'">
             {{ record.salesOrderText }}
           </template>
@@ -244,9 +258,19 @@
             <a-tag :color="modeColor(record.mode)">{{ record.modeLabel }}</a-tag>
           </template>
           <template v-else-if="column.key === 'workOrder'">
-            <span :title="relatedWorkOrderText(record)">{{
-              truncate(relatedWorkOrderText(record), 28)
-            }}</span>
+            <!-- 与出库单号一致：完整展示，多工单用顿号分隔并自然换行，不省略 -->
+            <template v-if="workOrderLinksOf(record).length">
+              <a
+                v-for="(link, idx) in workOrderLinksOf(record)"
+                :key="link.id || link.code"
+                class="link-code"
+                @click.prevent="goWorkOrder(link)"
+              >
+                {{ link.code
+                }}<template v-if="idx < workOrderLinksOf(record).length - 1">、</template>
+              </a>
+            </template>
+            <span v-else class="muted">—</span>
           </template>
           <template v-else-if="column.key === 'product'">
             <span :title="relatedProductText(record)">{{
@@ -331,6 +355,9 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'
 import { PrinterOutlined, ReloadOutlined } from '@ant-design/icons-vue'
+import { useTabs } from '@/composables/useTabs'
+import { workOrderState } from '@/store/workOrderStore'
+import { assemblyWorkOrderState } from '@/store/assemblyWorkOrderStore'
 import {
   listMobileMaterialReqs,
   refreshMobileMaterialReqs,
@@ -363,6 +390,7 @@ import {
 } from '@/utils/exportFields/materialRequisitionExport'
 
 const router = useRouter()
+const { openTab } = useTabs()
 
 // 视图：table=单据视图（一行一张申请单）；detail=明细视图（一行一个产品）
 const LAYOUT_STORAGE_KEY = 'i_doms_material_req_layout'
@@ -431,7 +459,8 @@ const columns = [
   { title: '出库状态', key: 'outboundStatus', width: 110 },
   { title: '申请单号', key: 'reqNo', width: 150, fixed: 'left' },
   { title: '领料方式', key: 'mode', width: 110 },
-  { title: '关联工单', key: 'workOrder', width: 180, ellipsis: true },
+  // 关联工单与出库单号一样完整展示、可换行，不用 ellipsis
+  { title: '关联工单', key: 'workOrder', width: 200 },
   { title: '产品/摘要', key: 'product', width: 160, ellipsis: true },
   // 类别紧跟产品信息；多物料时去重汇总，无类别为 —
   { title: '类别', key: 'category', width: 120, ellipsis: true },
@@ -613,13 +642,8 @@ const detailColumns = [
   { title: '出库状态', key: 'outboundStatus', width: 100, fixed: 'left' },
   { title: '申请单号', key: 'reqNo', width: 150, fixed: 'left' },
   { title: '领料方式', key: 'mode', width: 110 },
-  {
-    title: '关联工单',
-    key: 'workOrderText',
-    dataIndex: 'workOrderText',
-    width: 180,
-    ellipsis: true,
-  },
+  // 关联工单完整展示、可换行（单元格内自定义链接渲染）
+  { title: '关联工单', key: 'workOrderText', width: 200 },
   { title: '产品名称', key: 'itemName', dataIndex: 'itemName', width: 150, ellipsis: true },
   { title: '产品编号', key: 'itemCode', dataIndex: 'itemCode', width: 130, ellipsis: true },
   { title: '规格型号', key: 'specModel', dataIndex: 'specModel', width: 120, ellipsis: true },
@@ -828,6 +852,42 @@ function outboundLinksOf(record) {
     return [{ id: record.outboundId || '', docNo: record.outboundDocNo }]
   }
   return []
+}
+
+/** 领料单关联工单链接列表（多工单时逐个可点） */
+function workOrderLinksOf(record) {
+  if (!record) return []
+  const list = Array.isArray(record.workOrders) ? record.workOrders : []
+  if (list.length) {
+    return list
+      .map((w) => ({ id: w.id || w.workOrderId || '', code: w.code || w.workOrderCode || '' }))
+      .filter((w) => w.code)
+  }
+  if (record.workOrderCode) {
+    return [{ id: record.workOrderId || '', code: record.workOrderCode }]
+  }
+  return []
+}
+
+/**
+ * 关联工单号蓝色可点：新标签打开生产/总装工单列表，并按工单号定位。
+ */
+function goWorkOrder(link) {
+  const code = String(link?.code || '').trim()
+  if (!code) return
+  const inAssembly = assemblyWorkOrderState.orders.some(
+    (o) => (link.id && o.id === link.id) || o.code === code,
+  )
+  const inProduction = workOrderState.orders.some(
+    (o) => (link.id && o.id === link.id) || o.code === code,
+  )
+  if (!inAssembly && !inProduction) {
+    message.info('未找到关联工单')
+    return
+  }
+  const basePath = inAssembly ? '/production/assembly-work-orders' : '/production/work-orders'
+  openTab(`${basePath}?code=${encodeURIComponent(code)}`, `工单 ${code}`)
+  router.push({ path: basePath, query: { code } })
 }
 
 function onApprove(record) {
