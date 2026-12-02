@@ -240,7 +240,7 @@
       <template #message>
         <span>
           当前表格已选择
-          <strong>{{ isDetailView ? selectedDetailKeys.length : selectedRowKeys.length }}</strong>
+          <strong>{{ isDetailView ? selectedOrderIds.length : selectedRowKeys.length }}</strong>
           项
           <a-button type="link" size="small" @click="clearSelection">清空</a-button>
           <template v-if="isDetailView">共计 {{ detailRows.length }} 条明细</template>
@@ -704,6 +704,7 @@ import ListFilterBar from '@/components/ListFilterBar.vue'
 import ListFilterFields from '@/components/ListFilterFields.vue'
 import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
 import { useListFilterSettings } from '@/composables/useListFilterSettings'
+import { useMergedDetailSelection } from '@/composables/useMergedDetailSelection'
 import { useTableColumnSettings } from '@/composables/useTableColumnSettings'
 import { useTabs } from '@/composables/useTabs'
 import { openCreateTab } from '@/utils/openCreateTab'
@@ -1077,14 +1078,6 @@ const rowSelection = computed(() => ({
   },
 }))
 
-const detailRowSelection = computed(() => ({
-  fixed: true,
-  selectedRowKeys: selectedDetailKeys.value,
-  onChange: (keys) => {
-    selectedDetailKeys.value = keys
-  },
-}))
-
 const DETAIL_MERGE_KEYS = new Set([
   'status',
   'changeStatus',
@@ -1108,18 +1101,12 @@ const DETAIL_MERGE_KEYS = new Set([
   'action',
 ])
 
-const detailRowSpans = computed(() => {
-  const list = pagedDetailRows.value
-  const spans = new Array(list.length).fill(1)
-  let i = 0
-  while (i < list.length) {
-    let j = i + 1
-    while (j < list.length && list[j].orderId === list[i].orderId) j += 1
-    spans[i] = j - i
-    for (let k = i + 1; k < j; k += 1) spans[k] = 0
-    i = j
-  }
-  return spans
+/** 明细勾选：同采购单多行合并勾选框，勾选/取消整单联动 */
+const { detailRowSpans, detailRowSelection } = useMergedDetailSelection({
+  selectedKeysRef: selectedDetailKeys,
+  pagedRows: pagedDetailRows,
+  allRows: detailRows,
+  getGroupId: (row) => row.orderId,
 })
 
 const mergedDetailColumns = computed(() =>

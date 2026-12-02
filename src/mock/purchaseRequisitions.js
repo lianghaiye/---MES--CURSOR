@@ -732,6 +732,10 @@ export function clonePurchaseRequisitions() {
   return JSON.parse(JSON.stringify(mockPurchaseRequisitions))
 }
 
+/**
+ * 采购申请列表筛选。
+ * 产品名称/编码/规格/材质：任一明细行命中即保留该申请单。
+ */
 export function filterPurchaseRequisitions(list, filters) {
   return list.filter((item) => {
     const reqNoQ = String(filters.reqNo || '').trim()
@@ -748,14 +752,51 @@ export function filterPurchaseRequisitions(list, filters) {
       const no = String(item.sourceOrderNo || item.sourceWorkOrderNo || '').trim()
       if (!no.includes(q)) return false
     }
-    if (filters.urgency && item.urgency !== filters.urgency) return false
     if (filters.docStatus && item.docStatus !== filters.docStatus) return false
     if (filters.overdueStatus && item.overdueStatus !== filters.overdueStatus) return false
-    if (filters.operator && item.operator !== filters.operator) return false
-    if (filters.orderDateRange?.length === 2) {
-      const [start, end] = filters.orderDateRange
-      if (dayjs(item.orderDate).isBefore(start, 'day') || dayjs(item.orderDate).isAfter(end, 'day'))
+
+    const creatorQ = String(filters.creator || '').trim()
+    if (creatorQ && !String(item.creator || '').includes(creatorQ)) return false
+
+    // 产品类条件：作用于 lineItems，申请单至少一行命中
+    const nameQ = String(filters.productName || '')
+      .trim()
+      .toLowerCase()
+    const codeQ = String(filters.productCode || '')
+      .trim()
+      .toLowerCase()
+    const specQ = String(filters.specModel || '')
+      .trim()
+      .toLowerCase()
+    const materialQ = String(filters.material || '')
+      .trim()
+      .toLowerCase()
+    if (nameQ || codeQ || specQ || materialQ) {
+      const lines = Array.isArray(item.lineItems) ? item.lineItems : []
+      const hit = lines.some((line) => {
+        const name = String(line.inventoryName || line.productName || '').toLowerCase()
+        const code = String(line.inventoryCode || line.productCode || '').toLowerCase()
+        const spec = String(line.specModel || '').toLowerCase()
+        const material = String(line.material || '').toLowerCase()
+        if (nameQ && !name.includes(nameQ)) return false
+        if (codeQ && !code.includes(codeQ)) return false
+        if (specQ && !spec.includes(specQ)) return false
+        if (materialQ && !material.includes(materialQ)) return false
+        return true
+      })
+      if (!hit) return false
+    }
+
+    if (filters.createdDateRange?.length === 2) {
+      const [start, end] = filters.createdDateRange
+      const created = item.createdAt || item.orderDate
+      if (
+        !created ||
+        dayjs(created).isBefore(start, 'day') ||
+        dayjs(created).isAfter(end, 'day')
+      ) {
         return false
+      }
     }
     if (filters.deliveryDateRange?.length === 2) {
       const [start, end] = filters.deliveryDateRange

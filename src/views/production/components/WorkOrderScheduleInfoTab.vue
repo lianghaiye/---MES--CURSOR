@@ -1,10 +1,16 @@
 <template>
   <div class="wo-info-tab">
     <div class="tab-head">
-      <div class="tab-title">排产信息</div>
-      <span v-if="batchGroups.length" class="tab-summary">
-        共 {{ batchGroups.length }} 个批次 · {{ totalRowCount }} 条工序任务
-      </span>
+      <div class="tab-head-left">
+        <div class="tab-title">排产信息</div>
+        <span v-if="batchGroups.length" class="tab-summary">
+          共 {{ batchGroups.length }} 个批次 · {{ totalRowCount }} 条工序任务
+        </span>
+      </div>
+      <!-- 右侧视图操作：列显隐（生产/总装工单共用本 Tab） -->
+      <a-space :size="4" class="tab-head-right">
+        <TableColumnSettingButton @click="columnDrawerOpen = true" />
+      </a-space>
     </div>
 
     <a-empty v-if="!batchGroups.length" description="暂无排产批次，请在「工单下发」中排产并下发" />
@@ -36,10 +42,10 @@
         size="small"
         bordered
         row-key="id"
-        :columns="columns"
+        :columns="displayColumns"
         :data-source="group.rows"
         :pagination="false"
-        :scroll="{ x: 1600 }"
+        :scroll="{ x: tableScrollX }"
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'processConfig'">
@@ -121,6 +127,12 @@
         />
       </div>
     </a-modal>
+
+    <TableColumnSettingDrawer
+      v-model:open="columnDrawerOpen"
+      v-model:settings="columnSettings"
+      :default-settings="defaultColumnSettings"
+    />
   </div>
 </template>
 
@@ -128,6 +140,9 @@
 import { computed, ref } from 'vue'
 import { Modal, message } from 'ant-design-vue'
 import ExecutorTagPicker from './ExecutorTagPicker.vue'
+import TableColumnSettingButton from '@/components/TableColumnSettingButton.vue'
+import TableColumnSettingDrawer from '@/components/TableColumnSettingDrawer.vue'
+import { useTableColumnSettings } from '@/composables/useTableColumnSettings'
 import {
   buildWorkOrderScheduleInfoBatchGroups,
   scheduleTaskStatusColor,
@@ -158,23 +173,31 @@ const editingRow = ref(null)
 const editingExecutors = ref([])
 const editingResourceType = ref('工人')
 
-const columns = [
-  { title: '顺序', dataIndex: 'seq', width: 64, fixed: 'left' },
-  { title: '工序名', dataIndex: 'processName', width: 100, fixed: 'left' },
+// 排产工序任务表：顺序 / 工序名 / 操作固定展示，其余可列显隐与排序
+const baseColumns = [
+  { title: '顺序', key: 'seq', dataIndex: 'seq', width: 64, fixed: 'left' },
+  { title: '工序名', key: 'processName', dataIndex: 'processName', width: 100, fixed: 'left' },
   { title: '工序配置', key: 'processConfig', width: 120 },
   { title: '状态', key: 'status', width: 90 },
-  { title: '任务编号', dataIndex: 'taskNo', width: 180, ellipsis: true },
-  { title: '执行者', dataIndex: 'executor', width: 90 },
-  { title: '排产数量', dataIndex: 'scheduleQty', width: 88, align: 'right' },
-  { title: '报工数量', dataIndex: 'reportQty', width: 88, align: 'right' },
-  { title: '良品数', dataIndex: 'goodQty', width: 80, align: 'right' },
-  { title: '不良品数', dataIndex: 'badQty', width: 88, align: 'right' },
+  { title: '任务编号', key: 'taskNo', dataIndex: 'taskNo', width: 180, ellipsis: true },
+  { title: '执行者', key: 'executor', dataIndex: 'executor', width: 90 },
+  { title: '排产数量', key: 'scheduleQty', dataIndex: 'scheduleQty', width: 88, align: 'right' },
+  { title: '报工数量', key: 'reportQty', dataIndex: 'reportQty', width: 88, align: 'right' },
+  { title: '良品数', key: 'goodQty', dataIndex: 'goodQty', width: 80, align: 'right' },
+  { title: '不良品数', key: 'badQty', dataIndex: 'badQty', width: 88, align: 'right' },
   { title: '返工数', key: 'reworkQty', width: 80, align: 'right' },
-  { title: '报工时长', dataIndex: 'reportDuration', width: 90 },
-  { title: '报工时间', dataIndex: 'reportedAt', width: 140 },
+  { title: '报工时长', key: 'reportDuration', dataIndex: 'reportDuration', width: 90 },
+  { title: '报工时间', key: 'reportedAt', dataIndex: 'reportedAt', width: 140 },
   { title: '外协状态', key: 'outsourceStatus', width: 100 },
   { title: '操作', key: 'actions', width: 300, fixed: 'right' },
 ]
+
+const { columnSettings, columnDrawerOpen, displayColumns, tableScrollX, defaultColumnSettings } =
+  useTableColumnSettings('work-order-schedule-info-v1', baseColumns, {
+    // 仅「操作」固定不进抽屉；顺序/工序名默认可冻结，仍可在抽屉里显隐
+    excludeKeys: ['actions'],
+    minScrollX: 1200,
+  })
 
 function pendingReworkOf(record) {
   void reworkOrderState.orders
@@ -313,9 +336,21 @@ function saveExecutor() {
 .wo-info-tab {
   .tab-head {
     display: flex;
-    align-items: baseline;
+    align-items: center;
+    justify-content: space-between;
     gap: 8px;
     margin-bottom: 12px;
+  }
+
+  .tab-head-left {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .tab-head-right {
+    flex-shrink: 0;
   }
 
   .tab-title {

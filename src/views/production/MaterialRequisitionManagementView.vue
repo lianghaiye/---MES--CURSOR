@@ -144,7 +144,7 @@
       <template #message>
         <span>
           当前表格已选择
-          <strong>{{ isDetailView ? selectedDetailKeys.length : selectedRowKeys.length }}</strong>
+          <strong>{{ isDetailView ? selectedReqIds.length : selectedRowKeys.length }}</strong>
           项
           <a-button type="link" size="small" @click="clearSelection">清空</a-button>
           <template v-if="isDetailView">共计 {{ detailRows.length }} 条明细</template>
@@ -197,7 +197,19 @@
             <span v-else class="muted">—</span>
           </template>
           <template v-else-if="column.key === 'salesOrderNo'">
-            {{ record.salesOrderText }}
+            <!-- 与出库单号一致：蓝色可点，多单顿号分隔 -->
+            <template v-if="salesOrderLinksOf(record.req).length">
+              <a
+                v-for="(link, idx) in salesOrderLinksOf(record.req)"
+                :key="link.orderNo"
+                class="link-code"
+                @click.prevent="goSalesOrder(link.orderNo)"
+              >
+                {{ link.orderNo
+                }}<template v-if="idx < salesOrderLinksOf(record.req).length - 1">、</template>
+              </a>
+            </template>
+            <span v-else class="muted">—</span>
           </template>
           <template v-else-if="column.key === 'outboundDocNo'">
             <template v-if="outboundLinksOf(record.req).length">
@@ -274,7 +286,19 @@
           </template>
 
           <template v-else-if="column.key === 'salesOrderNo'">
-            {{ relatedSalesOrderText(record) }}
+            <!-- 与出库单号一致：蓝色可点，多单顿号分隔 -->
+            <template v-if="salesOrderLinksOf(record).length">
+              <a
+                v-for="(link, idx) in salesOrderLinksOf(record)"
+                :key="link.orderNo"
+                class="link-code"
+                @click.prevent="goSalesOrder(link.orderNo)"
+              >
+                {{ link.orderNo
+                }}<template v-if="idx < salesOrderLinksOf(record).length - 1">、</template>
+              </a>
+            </template>
+            <span v-else class="muted">—</span>
           </template>
           <template v-else-if="column.key === 'outboundDocNo'">
             <template v-if="outboundLinksOf(record).length">
@@ -369,6 +393,7 @@ import ListFilterBar from '@/components/ListFilterBar.vue'
 import ListFilterFields from '@/components/ListFilterFields.vue'
 import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
 import { useListFilterSettings } from '@/composables/useListFilterSettings'
+import { useMergedDetailSelection } from '@/composables/useMergedDetailSelection'
 import { getDefaultLayoutMode } from '@/utils/layoutModePreference'
 
 import MaterialRequisitionPrintModal from '@/views/production/components/MaterialRequisitionPrintModal.vue'
@@ -377,6 +402,7 @@ import {
   flattenMaterialRequisitionRows,
   materialRequisitionExportFields,
 } from '@/utils/exportFields/materialRequisitionExport'
+import { openSalesOrderByNo } from '@/utils/openSourceOrderLink'
 
 const router = useRouter()
 const { openTab } = useTabs()
@@ -469,8 +495,8 @@ const columns = [
   { title: '产品/摘要', key: 'product', width: 160, ellipsis: true },
 
   { title: '领用车间', dataIndex: 'workshop', key: 'workshop', width: 110 },
-  // 销售单号放在出库单号前；无关联时展示 —
-  { title: '销售单号', key: 'salesOrderNo', width: 140, ellipsis: true },
+  // 销售单号放在出库单号前；蓝链完整展示，多单可换行
+  { title: '销售单号', key: 'salesOrderNo', width: 160 },
   { title: '出库单号', key: 'outboundDocNo', width: 200 },
   { title: '申请人', dataIndex: 'applicant', key: 'applicant', width: 90 },
   { title: '申请时间', dataIndex: 'createdAt', key: 'createdAt', width: 170 },
@@ -644,8 +670,8 @@ const detailColumns = [
   { title: '图号', key: 'drawingNo', dataIndex: 'drawingNo', width: 110, ellipsis: true },
   { title: '申领数量', key: 'qtyText', dataIndex: 'qtyText', width: 100, align: 'right' },
   { title: '领用车间', key: 'workshop', dataIndex: 'workshop', width: 110 },
-  // 销售单号放在出库单号前；无关联时展示 —
-  { title: '销售单号', key: 'salesOrderNo', dataIndex: 'salesOrderText', width: 140, ellipsis: true },
+  // 销售单号放在出库单号前；蓝链完整展示，多单可换行
+  { title: '销售单号', key: 'salesOrderNo', width: 160 },
   { title: '出库单号', key: 'outboundDocNo', width: 200 },
   { title: '申请人', key: 'applicant', dataIndex: 'applicant', width: 90 },
   { title: '申请时间', key: 'createdAt', dataIndex: 'createdAt', width: 170 },
@@ -655,19 +681,12 @@ const detailColumns = [
 
 const detailScrollX = detailColumns.reduce((sum, c) => sum + (Number(c.width) || 0), 0)
 
-/** 当前页每行的 rowSpan：同申请单连续行的首行 = 该申请单在本页的行数，其余为 0 */
-const detailRowSpans = computed(() => {
-  const list = pagedDetailRows.value
-  const spans = new Array(list.length).fill(1)
-  let i = 0
-  while (i < list.length) {
-    let j = i + 1
-    while (j < list.length && list[j].reqId === list[i].reqId) j += 1
-    spans[i] = j - i
-    for (let k = i + 1; k < j; k += 1) spans[k] = 0
-    i = j
-  }
-  return spans
+/** 明细勾选：同领料申请多行合并勾选框，勾选/取消整单联动 */
+const { detailRowSpans, detailRowSelection } = useMergedDetailSelection({
+  selectedKeysRef: selectedDetailKeys,
+  pagedRows: pagedDetailRows,
+  allRows: detailRows,
+  getGroupId: (row) => row.reqId,
 })
 
 const mergedDetailColumns = computed(() =>
@@ -682,13 +701,6 @@ const mergedDetailColumns = computed(() =>
     }
   }),
 )
-
-const detailRowSelection = computed(() => ({
-  selectedRowKeys: selectedDetailKeys.value,
-  onChange: (keys) => {
-    selectedDetailKeys.value = keys
-  },
-}))
 
 const exportFlatRows = computed(() =>
   flattenMaterialRequisitionRows(filteredList.value, {
@@ -829,6 +841,27 @@ function goOutbound(linkOrRecord) {
     return
   }
   router.push(`/inventory/outbound/${link.id}`)
+}
+
+/**
+ * 领料单关联销售单号列表（MULTI 时从工单汇总去重，口径同 relatedSalesOrderText）。
+ */
+function salesOrderLinksOf(record) {
+  if (!record) return []
+  const so = String(record.salesOrderNo || '').trim()
+  if (so && so !== 'MULTI') return [{ orderNo: so }]
+  const fromWo = [
+    ...(record.workOrders || []).map((w) => w.salesOrderNo || w.sourceOrderNo),
+    record.sourceOrderNo,
+  ]
+    .map((v) => String(v || '').trim())
+    .filter((v) => v && v !== 'MULTI')
+  return [...new Set(fromWo)].map((orderNo) => ({ orderNo }))
+}
+
+/** 销售单号蓝链：打开销售订单详情 */
+function goSalesOrder(orderNo) {
+  openSalesOrderByNo({ orderNo, openTab, router })
 }
 
 function outboundLinksOf(record) {

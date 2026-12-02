@@ -451,16 +451,12 @@ function openApprove(record) {
   router.push(path)
 }
 
+/** 变更单号进入变更单独立详情，不跳销售订单 */
 function openChange(record) {
-  if (canApprove(record)) {
-    openApprove(record)
-    return
-  }
-  if (canEdit(record)) {
-    openEdit(record)
-    return
-  }
-  openOrderDetail(record)
+  if (!record?.id) return
+  const path = `/sales/order-changes/${record.id}`
+  openTab(path, `变更单详情 ${record.changeNo || ''}`.trim())
+  router.push(path)
 }
 
 function handleSubmit(record) {

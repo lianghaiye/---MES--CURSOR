@@ -12,6 +12,17 @@
           @open-filter-setting="openFilterSetting"
         >
           <ListFilterFields :keys="visibleFilterKeys">
+            <template #docStatus>
+              <a-form-item label="单据状态">
+                <a-select
+                  v-model:value="filters.docStatus"
+                  allow-clear
+                  placeholder="请选择"
+                  size="small"
+                  :options="docStatusOpts"
+                />
+              </a-form-item>
+            </template>
             <template #reqNo>
               <a-form-item label="申请单号">
                 <a-input
@@ -22,10 +33,60 @@
                 />
               </a-form-item>
             </template>
+            <template #productName>
+              <a-form-item label="产品名称">
+                <a-input
+                  v-model:value="filters.productName"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #productCode>
+              <a-form-item label="产品编码">
+                <a-input
+                  v-model:value="filters.productCode"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #specModel>
+              <a-form-item label="规格型号">
+                <a-input
+                  v-model:value="filters.specModel"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #material>
+              <a-form-item label="材质">
+                <a-input
+                  v-model:value="filters.material"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
             <template #salesOrderNo>
               <a-form-item label="销售单号">
                 <a-input
                   v-model:value="filters.salesOrderNo"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #sourceOrderNo>
+              <a-form-item label="来源单号">
+                <a-input
+                  v-model:value="filters.sourceOrderNo"
                   allow-clear
                   placeholder="请输入"
                   size="small"
@@ -43,56 +104,6 @@
                 />
               </a-form-item>
             </template>
-            <template #sourceOrderNo>
-              <a-form-item label="来源单号">
-                <a-input
-                  v-model:value="filters.sourceOrderNo"
-                  allow-clear
-                  placeholder="请输入"
-                  size="small"
-                />
-              </a-form-item>
-            </template>
-            <template #urgency>
-              <a-form-item label="紧急度">
-                <a-select
-                  v-model:value="filters.urgency"
-                  allow-clear
-                  placeholder="请选择"
-                  size="small"
-                  :options="urgencyOpts"
-                />
-              </a-form-item>
-            </template>
-            <template #docStatus>
-              <a-form-item label="单据状态">
-                <a-select
-                  v-model:value="filters.docStatus"
-                  allow-clear
-                  placeholder="请选择"
-                  size="small"
-                  :options="docStatusOpts"
-                />
-              </a-form-item>
-            </template>
-            <template #orderDateRange>
-              <a-form-item label="订单日期">
-                <a-range-picker
-                  v-model:value="filters.orderDateRange"
-                  size="small"
-                  style="width: 100%"
-                />
-              </a-form-item>
-            </template>
-            <template #deliveryDateRange>
-              <a-form-item label="交货日期">
-                <a-range-picker
-                  v-model:value="filters.deliveryDateRange"
-                  size="small"
-                  style="width: 100%"
-                />
-              </a-form-item>
-            </template>
             <template #overdueStatus>
               <a-form-item label="逾期状态">
                 <a-select
@@ -104,14 +115,31 @@
                 />
               </a-form-item>
             </template>
-            <template #operator>
-              <a-form-item label="更新人">
-                <a-select
-                  v-model:value="filters.operator"
+            <template #creator>
+              <a-form-item label="创建人">
+                <a-input
+                  v-model:value="filters.creator"
                   allow-clear
-                  placeholder="请选择"
+                  placeholder="请输入"
                   size="small"
-                  :options="operatorOpts"
+                />
+              </a-form-item>
+            </template>
+            <template #createdDateRange>
+              <a-form-item label="创建日期">
+                <a-range-picker
+                  v-model:value="filters.createdDateRange"
+                  size="small"
+                  style="width: 100%"
+                />
+              </a-form-item>
+            </template>
+            <template #deliveryDateRange>
+              <a-form-item label="交货日期">
+                <a-range-picker
+                  v-model:value="filters.deliveryDateRange"
+                  size="small"
+                  style="width: 100%"
                 />
               </a-form-item>
             </template>
@@ -173,7 +201,7 @@
       <template #message>
         <span>
           当前表格已选择
-          <strong>{{ isDetailView ? selectedDetailKeys.length : selectedRowKeys.length }}</strong>
+          <strong>{{ isDetailView ? selectedReqIds.length : selectedRowKeys.length }}</strong>
           项
           <a-button type="link" size="small" @click="clearSelection">清空</a-button>
           <template v-if="isDetailView">共计 {{ detailRows.length }} 条明细</template>
@@ -494,12 +522,7 @@ import {
   reconcilePurchaseRequisitionDraftStatuses,
   purchaseOrderState,
 } from '@/store/purchaseOrderStore'
-import {
-  docStatusOptions,
-  overdueStatusOptions,
-  operatorOptions,
-} from '@/mock/purchaseRequisitionOptions'
-import { getUrgencyOptions } from '@/constants/urgency'
+import { docStatusOptions, overdueStatusOptions } from '@/mock/purchaseRequisitionOptions'
 import {
   PROCUREMENT_DOC_SOURCE_OPTIONS,
   normalizeProcurementDocSource,
@@ -513,6 +536,7 @@ import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
 import { useListFilterSettings } from '@/composables/useListFilterSettings'
 import PurchaseRequisitionPrintModal from './components/PurchaseRequisitionPrintModal.vue'
 import { useTableColumnSettings } from '@/composables/useTableColumnSettings'
+import { useMergedDetailSelection } from '@/composables/useMergedDetailSelection'
 import { useTabs } from '@/composables/useTabs'
 import { openCreateTab } from '@/utils/openCreateTab'
 import { findCreatePageByListPath } from '@/config/createPages'
@@ -548,30 +572,36 @@ const layoutMode = ref(
 const isDetailView = computed(() => layoutMode.value === 'detail')
 
 const filters = reactive({
-  reqNo: '',
-  salesOrderNo: '',
-  source: undefined,
-  sourceOrderNo: '',
-  urgency: undefined,
   docStatus: undefined,
-  orderDateRange: null,
-  deliveryDateRange: null,
+  reqNo: '',
+  productName: '',
+  productCode: '',
+  specModel: '',
+  material: '',
+  salesOrderNo: '',
+  sourceOrderNo: '',
+  source: undefined,
   overdueStatus: undefined,
-  operator: undefined,
+  creator: '',
+  createdDateRange: null,
+  deliveryDateRange: null,
 })
 
-/** 搜索条件元数据：供条件设置弹窗显隐/排序，隐藏字段按 clearTo 清空 */
+/** 搜索条件元数据：顺序与业务清单一致；升 v2 避免旧偏好带回已删除条件 */
 const filterFieldDefs = [
-  { key: 'reqNo', label: '申请单号', defaultVisible: true, clearTo: '' },
-  { key: 'salesOrderNo', label: '销售单号', defaultVisible: true, clearTo: '' },
-  { key: 'source', label: '来源', defaultVisible: true, clearTo: undefined },
-  { key: 'sourceOrderNo', label: '来源单号', defaultVisible: true, clearTo: '' },
-  { key: 'urgency', label: '紧急度', defaultVisible: true, clearTo: undefined },
   { key: 'docStatus', label: '单据状态', defaultVisible: true, clearTo: undefined },
-  { key: 'orderDateRange', label: '订单日期', defaultVisible: true, clearTo: null },
-  { key: 'deliveryDateRange', label: '交货日期', defaultVisible: true, clearTo: null },
+  { key: 'reqNo', label: '申请单号', defaultVisible: true, clearTo: '' },
+  { key: 'productName', label: '产品名称', defaultVisible: true, clearTo: '' },
+  { key: 'productCode', label: '产品编码', defaultVisible: true, clearTo: '' },
+  { key: 'specModel', label: '规格型号', defaultVisible: true, clearTo: '' },
+  { key: 'material', label: '材质', defaultVisible: true, clearTo: '' },
+  { key: 'salesOrderNo', label: '销售单号', defaultVisible: true, clearTo: '' },
+  { key: 'sourceOrderNo', label: '来源单号', defaultVisible: true, clearTo: '' },
+  { key: 'source', label: '来源', defaultVisible: true, clearTo: undefined },
   { key: 'overdueStatus', label: '逾期状态', defaultVisible: true, clearTo: undefined },
-  { key: 'operator', label: '更新人', defaultVisible: true, clearTo: undefined },
+  { key: 'creator', label: '创建人', defaultVisible: true, clearTo: '' },
+  { key: 'createdDateRange', label: '创建日期', defaultVisible: true, clearTo: null },
+  { key: 'deliveryDateRange', label: '交货日期', defaultVisible: true, clearTo: null },
 ]
 
 const {
@@ -582,7 +612,7 @@ const {
   visibleFilterCount,
   applyFilterSettings,
   openFilterSetting,
-} = useListFilterSettings('purchase-req-filter-v1', filterFieldDefs, { filters })
+} = useListFilterSettings('purchase-req-filter-v2', filterFieldDefs, { filters })
 
 const appliedFilters = ref({ ...filters })
 const selectedRowKeys = ref([])
@@ -592,10 +622,8 @@ const pagination = reactive({ current: 1, pageSize: 10 })
 const printModalOpen = ref(false)
 const printTargets = ref([])
 
-const urgencyOpts = getUrgencyOptions()
 const docStatusOpts = docStatusOptions.map((v) => ({ label: v, value: v }))
 const overdueOpts = overdueStatusOptions.map((v) => ({ label: v, value: v }))
-const operatorOpts = operatorOptions.map((v) => ({ label: v, value: v }))
 const sourceOpts = PROCUREMENT_DOC_SOURCE_OPTIONS
 
 const baseColumns = [
@@ -634,8 +662,8 @@ const baseColumns = [
 ]
 
 /**
- * 明细视图列：单据级字段与单据视图对齐，并插入行级物料字段。
- * 升 v2：补齐此前缺失的单据级列，避免旧 localStorage 列序卡住。
+ * 明细视图列：单据级字段 + 行级产品字段。
+ * 升 v3：产品列紧跟来源信息，标题改为「产品名称/编码」；避免旧列偏好把产品列藏到末尾。
  */
 const detailBaseColumns = [
   { title: '序号', key: 'index', width: 56, align: 'center', fixed: 'left' },
@@ -644,6 +672,22 @@ const detailBaseColumns = [
   { title: '逾期状态', key: 'overdueStatus', width: 90 },
   { title: '紧急度', key: 'urgency', dataIndex: 'urgency', width: 80 },
   { title: '销售单号', key: 'salesOrderNo', dataIndex: 'salesOrderNo', width: 140, ellipsis: true },
+  { title: '来源单号', key: 'sourceOrderNo', width: 140, ellipsis: true },
+  { title: '来源', key: 'source', width: 110 },
+  // —— 行级产品字段（明细视图相对单据视图多出的列）——
+  { title: '产品名称', key: 'inventoryName', dataIndex: 'inventoryName', width: 150, ellipsis: true },
+  { title: '产品编码', key: 'inventoryCode', dataIndex: 'inventoryCode', width: 130, ellipsis: true },
+  { title: '规格型号', key: 'specModel', dataIndex: 'specModel', width: 120, ellipsis: true },
+  { title: '材质', key: 'material', dataIndex: 'material', width: 90, ellipsis: true },
+  {
+    title: '计划采购数量',
+    key: 'planPurchaseQty',
+    dataIndex: 'planPurchaseQty',
+    width: 120,
+    align: 'right',
+  },
+  { title: '单位', key: 'unit', dataIndex: 'unit', width: 70 },
+  { title: '供应商', key: 'supplierName', dataIndex: 'supplierName', width: 140, ellipsis: true },
   {
     title: '采购单号/草稿号',
     key: 'purchaseOrderNo',
@@ -656,22 +700,6 @@ const detailBaseColumns = [
   { title: '交货日期', key: 'deliveryDate', dataIndex: 'deliveryDate', width: 110 },
   { title: '预计到货日期', key: 'estimatedArrivalDate', dataIndex: 'estimatedArrivalDate', width: 120 },
   { title: '采购员', key: 'salesperson', dataIndex: 'salesperson', width: 90 },
-  { title: '来源', key: 'source', width: 110 },
-  { title: '来源单号', key: 'sourceOrderNo', width: 140, ellipsis: true },
-  // —— 以下为行级物料字段 ——
-  { title: '物料名称', key: 'inventoryName', dataIndex: 'inventoryName', width: 150, ellipsis: true },
-  { title: '物料编码', key: 'inventoryCode', dataIndex: 'inventoryCode', width: 130, ellipsis: true },
-  { title: '规格型号', key: 'specModel', dataIndex: 'specModel', width: 120, ellipsis: true },
-  { title: '材质', key: 'material', dataIndex: 'material', width: 90, ellipsis: true },
-  {
-    title: '计划采购数量',
-    key: 'planPurchaseQty',
-    dataIndex: 'planPurchaseQty',
-    width: 120,
-    align: 'right',
-  },
-  { title: '单位', key: 'unit', dataIndex: 'unit', width: 70 },
-  { title: '供应商', key: 'supplierName', dataIndex: 'supplierName', width: 140, ellipsis: true },
   { title: '创建人', key: 'creator', dataIndex: 'creator', width: 90 },
   { title: '创建时间', key: 'createdAt', dataIndex: 'createdAt', width: 140 },
   { title: '更新人', key: 'updater', width: 90 },
@@ -687,7 +715,7 @@ const {
   displayColumns: detailDisplayColumns,
   tableScrollX: detailTableScrollX,
   defaultColumnSettings: detailDefaultColumnSettings,
-} = useTableColumnSettings('purchase-req-detail-v2', detailBaseColumns)
+} = useTableColumnSettings('purchase-req-detail-v3', detailBaseColumns)
 
 /** 列显隐抽屉：随当前视图切换绑定单据 / 明细配置 */
 const columnDrawerOpen = ref(false)
@@ -702,17 +730,16 @@ const activeDefaultColumnSettings = computed(() =>
   isDetailView.value ? detailDefaultColumnSettings : defaultColumnSettings,
 )
 
-const filteredList = computed(() => {
-  void purchaseOrderState.orders
-
-  const f = { ...appliedFilters.value }
-  if (f.orderDateRange?.length === 2) {
-    f.orderDateRange = [
-      f.orderDateRange[0].format('YYYY-MM-DD'),
-      f.orderDateRange[1].format('YYYY-MM-DD'),
+/** 把区间筛选项格式化为 YYYY-MM-DD，供 filter 使用 */
+function normalizeAppliedFilters(raw) {
+  const f = { ...raw }
+  if (f.createdDateRange?.length === 2) {
+    f.createdDateRange = [
+      f.createdDateRange[0].format('YYYY-MM-DD'),
+      f.createdDateRange[1].format('YYYY-MM-DD'),
     ]
   } else {
-    f.orderDateRange = null
+    f.createdDateRange = null
   }
   if (f.deliveryDateRange?.length === 2) {
     f.deliveryDateRange = [
@@ -722,6 +749,13 @@ const filteredList = computed(() => {
   } else {
     f.deliveryDateRange = null
   }
+  return f
+}
+
+const filteredList = computed(() => {
+  void purchaseOrderState.orders
+
+  const f = normalizeAppliedFilters(appliedFilters.value)
 
   const requisitions = filterPurchaseRequisitions(purchaseRequisitionState.requisitions, f)
   const draftRows = buildGenerateDraftListRows().filter((row) => {
@@ -733,7 +767,7 @@ const filteredList = computed(() => {
     }
     if (f.docStatus && row.docStatus !== f.docStatus) return false
     if (f.salesOrderNo && !String(row.salesOrderNo || '').includes(f.salesOrderNo)) return false
-    if (f.operator && row.operator !== f.operator) return false
+    if (f.creator && !String(row.creator || '').includes(String(f.creator).trim())) return false
     return true
   })
 
@@ -748,13 +782,42 @@ const filteredList = computed(() => {
   })
 })
 
+/** 明细行是否命中当前产品类搜索条件（未填则恒为真） */
+function lineMatchesProductFilter(line, f) {
+  const nameQ = String(f.productName || '')
+    .trim()
+    .toLowerCase()
+  const codeQ = String(f.productCode || '')
+    .trim()
+    .toLowerCase()
+  const specQ = String(f.specModel || '')
+    .trim()
+    .toLowerCase()
+  const materialQ = String(f.material || '')
+    .trim()
+    .toLowerCase()
+  if (!nameQ && !codeQ && !specQ && !materialQ) return true
+  const name = String(line.inventoryName || line.productName || '').toLowerCase()
+  const code = String(line.inventoryCode || line.productCode || '').toLowerCase()
+  const spec = String(line.specModel || '').toLowerCase()
+  const material = String(line.material || '').toLowerCase()
+  if (nameQ && !name.includes(nameQ)) return false
+  if (codeQ && !code.includes(codeQ)) return false
+  if (specQ && !spec.includes(specQ)) return false
+  if (materialQ && !material.includes(materialQ)) return false
+  return true
+}
+
 /**
- * 明细视图：按 lineItems 拆成一行一物料；无明细仍占一行，避免单据消失。
+ * 明细视图：按 lineItems 拆成一行一产品；有产品筛选时只保留命中行。
  */
 const detailRows = computed(() => {
   const rows = []
+  const f = appliedFilters.value
   filteredList.value.forEach((r) => {
-    const lines = Array.isArray(r.lineItems) ? r.lineItems : []
+    const allLines = Array.isArray(r.lineItems) ? r.lineItems : []
+    // 明细视图只展示命中产品条件的行
+    const lines = allLines.filter((line) => lineMatchesProductFilter(line, f))
     const sourceOrderText = sourceOrderNoOf(r)
     // 单据级字段带入每一明细行，供合并单元格展示
     const base = {
@@ -781,6 +844,8 @@ const detailRows = computed(() => {
       isGeneratePoDraft: Boolean(r.isGeneratePoDraft),
     }
     if (!lines.length) {
+      // 无明细或产品条件筛空：单据视图已过滤；此处仅无明细占位
+      if (allLines.length) return
       rows.push({
         ...base,
         rowKey: `${r.id}-0`,
@@ -843,20 +908,20 @@ const rowSelection = computed(() => ({
   }),
 }))
 
-const detailRowSelection = computed(() => ({
-  fixed: true,
-  selectedRowKeys: selectedDetailKeys.value,
-  onChange: (keys) => {
-    selectedDetailKeys.value = keys
-  },
+// 明细勾选：同申请单多行合并为一个勾选框，整组联动
+const { detailRowSpans, detailRowSelection } = useMergedDetailSelection({
+  selectedKeysRef: selectedDetailKeys,
+  pagedRows: pagedDetailRows,
+  allRows: detailRows,
+  getGroupId: (row) => row.reqId,
   getCheckboxProps: (record) => ({
     disabled: Boolean(
       record.isGeneratePoDraft || isPurchaseRequisitionDraftLocked(record.req),
     ),
   }),
-}))
+})
 
-// 申请单级字段：同一申请单多行合并（仅当前页）；行级物料列不合并
+// 申请单级字段：同一申请单多行合并（仅当前页）；行级产品列不合并
 const DETAIL_MERGE_KEYS = new Set([
   'docStatus',
   'reqNo',
@@ -877,21 +942,6 @@ const DETAIL_MERGE_KEYS = new Set([
   'updatedAt',
   'action',
 ])
-
-/** 当前页同申请单连续行的 rowSpan */
-const detailRowSpans = computed(() => {
-  const list = pagedDetailRows.value
-  const spans = new Array(list.length).fill(1)
-  let i = 0
-  while (i < list.length) {
-    let j = i + 1
-    while (j < list.length && list[j].reqId === list[i].reqId) j += 1
-    spans[i] = j - i
-    for (let k = i + 1; k < j; k += 1) spans[k] = 0
-    i = j
-  }
-  return spans
-})
 
 /** 明细列 = 列显隐结果 + 合并单元格 */
 const mergedDetailColumns = computed(() =>
@@ -967,16 +1017,19 @@ function handleSearch() {
 }
 
 function handleReset() {
-  filters.reqNo = ''
-  filters.salesOrderNo = ''
-  filters.source = undefined
-  filters.sourceOrderNo = ''
-  filters.urgency = undefined
   filters.docStatus = undefined
-  filters.orderDateRange = null
-  filters.deliveryDateRange = null
+  filters.reqNo = ''
+  filters.productName = ''
+  filters.productCode = ''
+  filters.specModel = ''
+  filters.material = ''
+  filters.salesOrderNo = ''
+  filters.sourceOrderNo = ''
+  filters.source = undefined
   filters.overdueStatus = undefined
-  filters.operator = undefined
+  filters.creator = ''
+  filters.createdDateRange = null
+  filters.deliveryDateRange = null
   appliedFilters.value = { ...filters }
   pagination.current = 1
 }

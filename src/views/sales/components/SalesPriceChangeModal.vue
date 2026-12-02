@@ -10,7 +10,7 @@
     @cancel="handleCancel"
     @update:open="(val) => emit('update:open', val)"
   >
-    <div class="price-change-body" :class="{ 'is-review': isReview }">
+    <div class="price-change-body" :class="{ 'is-review': isLocked }">
       <div v-if="needPickOrder" class="section-block pick-order-block">
         <div class="section-title-row">
           <span class="section-title">选择销售订单</span>
@@ -42,12 +42,19 @@
           class="pending-alert"
           message="待审核：通过后将回写基本信息与销售明细（数量、交期、税率、单价、折扣、取消行）。后续发货按变更后数量与单价计算。"
         />
+        <a-alert
+          v-else-if="readOnly && pendingChange"
+          type="info"
+          show-icon
+          class="pending-alert"
+          :message="`变更单状态：${pendingChange.status || '—'}；关联销售单 ${pendingChange.salesOrderNo || '—'}。`"
+        />
 
         <div class="section-block reason-block">
           <div class="section-title-row">
             <span class="section-title">变更原因</span>
           </div>
-          <div v-if="isReview" class="meta-display reason-meta">
+          <div v-if="isLocked" class="meta-display reason-meta">
             <div class="header-display-item">
               <span class="field-name">变更原因：</span>
               <span class="field-value">{{ formatReasonTypes(form.reasonType) }}</span>
@@ -92,7 +99,7 @@
               {{ basicInfoCollapsed ? '展开' : '收起' }}
             </a-button>
           </div>
-          <div v-show="!basicInfoCollapsed && isReview" class="header-display">
+          <div v-show="!basicInfoCollapsed && isLocked" class="header-display">
             <div
               v-for="field in headerDisplayFields"
               :key="field.key"
@@ -106,7 +113,7 @@
               <FieldChangeHint :diff="field.diff" />
             </div>
           </div>
-          <a-form v-show="!basicInfoCollapsed && !isReview" layout="inline" class="header-form">
+          <a-form v-show="!basicInfoCollapsed && !isLocked" layout="inline" class="header-form">
             <a-row :gutter="[12, 8]" style="width: 100%">
               <a-col :span="6">
                 <a-form-item label="销售单号">
@@ -373,7 +380,7 @@
               </template>
               <template v-else-if="column.key === 'newQty'">
                 <a-input-number
-                  v-if="!isReview && !record.cancelled"
+                  v-if="!isLocked && !record.cancelled"
                   v-model:value="record.newQty"
                   :min="Number(record.appliedShipQty) || 0"
                   :precision="4"
@@ -390,7 +397,7 @@
               </template>
               <template v-else-if="column.key === 'newDeliveryDate'">
                 <a-date-picker
-                  v-if="!isReview"
+                  v-if="!isLocked"
                   :value="record.newDeliveryDate ? dayjs(record.newDeliveryDate) : null"
                   size="small"
                   style="width: 100%"
@@ -401,7 +408,7 @@
               </template>
               <template v-else-if="column.key === 'newTaxRate'">
                 <a-input-number
-                  v-if="!isReview"
+                  v-if="!isLocked"
                   v-model:value="record.newTaxRate"
                   :min="0"
                   :max="100"
@@ -418,7 +425,7 @@
               </template>
               <template v-else-if="column.key === 'newUnitPriceExTax'">
                 <a-input-number
-                  v-if="!isReview && taxModeExcluding"
+                  v-if="!isLocked && taxModeExcluding"
                   v-model:value="record.newUnitPriceExTax"
                   :min="0"
                   :precision="2"
@@ -436,7 +443,7 @@
               </template>
               <template v-else-if="column.key === 'newUnitPriceInTax'">
                 <a-input-number
-                  v-if="!isReview && !taxModeExcluding"
+                  v-if="!isLocked && !taxModeExcluding"
                   v-model:value="record.newUnitPriceInTax"
                   :min="0"
                   :precision="2"
@@ -476,7 +483,7 @@
                 </span>
               </template>
               <template v-else-if="column.key === 'action'">
-                <template v-if="isReview">
+                <template v-if="isLocked">
                   <a-tag v-if="record.cancelled" color="default">已取消</a-tag>
                   <span v-else>—</span>
                 </template>
@@ -537,14 +544,14 @@
     </div>
 
     <template #footer>
-      <a-button size="small" @click="handleCancel">取消</a-button>
+      <a-button size="small" @click="handleCancel">{{ readOnly ? '返回' : '取消' }}</a-button>
       <template v-if="isReview">
         <a-button size="small" danger :disabled="!activeOrder" @click="handleReject">驳回</a-button>
         <a-button type="primary" size="small" :disabled="!activeOrder" @click="handleApprove">
           通过
         </a-button>
       </template>
-      <template v-else>
+      <template v-else-if="!readOnly">
         <!-- 新建：暂存草稿；编辑草稿/驳回：保存内容 -->
         <a-button size="small" :disabled="!activeOrder" @click="handleSaveDraft">
           {{ isEditableExisting ? '保存' : '暂存' }}
@@ -644,6 +651,8 @@ const props = defineProps({
   pendingChange: { type: Object, default: null },
   /** 新建页预选销售订单 id */
   initialSalesOrderId: { type: String, default: '' },
+  /** 变更单独立详情：只读，不跳销售订单 */
+  readOnly: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['update:open', 'done'])
@@ -653,17 +662,24 @@ const pickedOrder = ref(null)
 
 const activeOrder = computed(() => props.salesOrder || pickedOrder.value)
 const activePending = computed(() => props.pendingChange || null)
-const isReview = computed(() => activePending.value?.status === PRICE_CHANGE_STATUS.PENDING)
+const isReview = computed(
+  () => !props.readOnly && activePending.value?.status === PRICE_CHANGE_STATUS.PENDING,
+)
+/** 审核页或详情页：只读展示 */
+const isLocked = computed(() => props.readOnly || isReview.value)
 /** 草稿/已驳回进入编辑页：表单可改，页脚为保存 + 提交 */
 const isEditableExisting = computed(
   () =>
-    activePending.value?.status === PRICE_CHANGE_STATUS.DRAFT ||
-    activePending.value?.status === PRICE_CHANGE_STATUS.REJECTED,
+    !props.readOnly &&
+    (activePending.value?.status === PRICE_CHANGE_STATUS.DRAFT ||
+      activePending.value?.status === PRICE_CHANGE_STATUS.REJECTED),
 )
 const isRejectedExisting = computed(
   () => activePending.value?.status === PRICE_CHANGE_STATUS.REJECTED,
 )
-const needPickOrder = computed(() => props.pageMode && !props.pendingChange && !activeOrder.value)
+const needPickOrder = computed(
+  () => props.pageMode && !props.pendingChange && !activeOrder.value && !props.readOnly,
+)
 
 const {
   shellTitle,
@@ -672,6 +688,9 @@ const {
 } = useFormCreateModal(props, emit, {
   listPath: props.listPath,
   getTitle: () => {
+    if (props.readOnly && activePending.value?.changeNo) {
+      return `变更单详情 · ${activePending.value.changeNo}`
+    }
     if (isReview.value && activePending.value?.changeNo) {
       return `审核订单变更 · ${activePending.value.changeNo}`
     }
@@ -735,7 +754,7 @@ const taxModeHint = computed(() =>
 const canEditDiscount = computed(
   () =>
     isSalesOrderDiscountEnabled() &&
-    !isReview.value &&
+    !isLocked.value &&
     !isLineDiscountDisabled(activeOrder.value?.discountStrategy),
 )
 
@@ -1180,7 +1199,14 @@ function handleReject() {
 
 <style lang="less" scoped>
 .pending-alert {
-  margin-bottom: 12px;
+  margin-bottom: 8px;
+}
+
+/* 盒子与盒子垂直间距 8px（对齐列表/详情白盒间距） */
+.price-change-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .reason-form {
@@ -1209,7 +1235,7 @@ function handleReject() {
 }
 
 .section-block {
-  margin-bottom: 12px;
+  margin-bottom: 0;
   padding: 8px 12px 12px;
   border: 1px solid #f0f0f0;
   border-radius: 6px;

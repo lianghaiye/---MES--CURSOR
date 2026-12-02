@@ -1,23 +1,29 @@
 /**
- * 采购订单价格变更：申请 / 审核 / 回写订单有效价
+ * 采购订单变更：申请 / 审核 / 回写订单；支持草稿、供应商、数量/交期
  */
 import { reactive, watch } from 'vue'
 import dayjs from 'dayjs'
 import { getPurchaseOrderById, recalcPoLine } from '@/store/purchaseOrderStore'
 import { recalcPurchaseOrderTotals } from '@/mock/purchaseOrders'
 import { AUTO_APPROVE_TYPES, isAutoApproveEnabled } from '@/store/functionParamStore'
+import { hasSettleUnit } from '@/utils/settleUnit'
 import { poLineHasReceiptOrInboundDoc } from '@/utils/purchaseLineInbound'
 import {
   PURCHASE_PRICE_CHANGE_NO_PREFIX,
   PURCHASE_PRICE_CHANGE_STATUS,
   isPurchasePriceChangeLineChanged,
+  isPurchasePriceChangeSupplierChanged,
   normalizePurchasePriceChangeRecord,
+  purchaseOrderHasAnyReceiptOrInbound,
   recalcPurchasePriceChangeLine,
+  resolveLatestDeliveryDateFromLines,
+  resolvePurchasePriceChangeSupplierFields,
   summarizePurchasePriceChangeLines,
 } from '@/utils/purchasePriceChange'
 
 const STORAGE_KEY = 'i_doms_purchase_price_changes'
-const DATA_VERSION = 1
+/** 存储版本 +1：扩展供应商/数量/交期字段后旧缓存作废 */
+const DATA_VERSION = 2
 
 function loadFromStorage() {
   try {
@@ -44,13 +50,16 @@ function persist() {
 }
 
 function buildSeed() {
+  const supplierFields = resolvePurchasePriceChangeSupplierFields({
+    supplier: '多功能供应商01',
+  })
   return [
     normalizePurchasePriceChangeRecord({
       id: 'ppc-seed-1',
       changeNo: 'CGJGBG20260810001',
       purchaseOrderId: 'po-3',
       purchaseOrderNo: 'CG20260803001',
-      supplierName: '多功能供应商01',
+      ...supplierFields,
       status: PURCHASE_PRICE_CHANGE_STATUS.APPROVED,
       reasonType: '供应商调价',
       reason: '钢管原料涨价，未入库部分按新单价执行。',
@@ -168,16 +177,33 @@ export function canApplyPurchasePriceChange(order) {
   return status === '进行中' || status === '已完成'
 }
 
-/** 组装并校验采购变更行；失败返回 { ok:false } */
+function normalizeSupplierPayload(purchaseOrder, newSupplierId) {
+  const base = resolvePurchasePriceChangeSupplierFields(purchaseOrder)
+  const nextId = String(newSupplierId || '').trim()
+  return {
+    ...base,
+    newSupplierId: nextId,
+    newSupplierName: nextId,
+  }
+}
+
+/** 组装并校验采购变更；失败返回 { ok: false } */
 function buildPurchasePriceChangePayload({
   purchaseOrder,
   lines,
   reasonType,
   reason,
   taxModeExcluding = true,
+  newSupplierId,
 }) {
   if (!canApplyPurchasePriceChange(purchaseOrder)) {
     return { ok: false, message: '仅「进行中 / 已完成」的采购订单可申请订单变更' }
+  }
+  const supplierFields = normalizeSupplierPayload(purchaseOrder, newSupplierId)
+  if (isPurchasePriceChangeSupplierChanged(supplierFields)) {
+    if (purchaseOrderHasAnyReceiptOrInbound(purchaseOrder)) {
+      return { ok: false, message: '订单已有收货/入库，不可更换供应商' }
+    }
   }
   const prepared = (lines || []).map((row) =>
     recalcPurchasePriceChangeLine({ ...row }, { taxModeExcluding: taxModeExcluding !== false }),
@@ -192,9 +218,21 @@ function buildPurchasePriceChangePayload({
       }
     }
   }
+  for (const row of prepared) {
+    if (row.cancelled) continue
+    const minQty = Number(row.receivedOrInboundQty) || 0
+    const nextQty = Number(row.newQty) || 0
+    if (nextQty + 1e-9 < minQty) {
+      return {
+        ok: false,
+        message: `明细「${row.productName || row.productCode || row.poLineId}」新数量不能小于已收/已入数量 ${minQty}`,
+      }
+    }
+  }
   const summary = summarizePurchasePriceChangeLines(prepared)
-  if (!summary.changedCount) {
-    return { ok: false, message: '请至少修改一行单价或取消一行' }
+  const supplierChanged = isPurchasePriceChangeSupplierChanged(supplierFields)
+  if (!summary.changedCount && !supplierChanged) {
+    return { ok: false, message: '请至少修改一行明细或更换供应商' }
   }
   if (!reasonType) {
     return { ok: false, message: '请选择变更原因' }
@@ -203,6 +241,7 @@ function buildPurchasePriceChangePayload({
     ok: true,
     prepared,
     summary,
+    supplierFields,
     reasonType,
     reasonText: String(reason || '').trim(),
     taxModeExcluding: taxModeExcluding !== false,
@@ -220,6 +259,7 @@ export function submitPurchasePriceChange({
   taxModeExcluding = true,
   operator = 'admin1',
   asDraft = false,
+  newSupplierId,
 }) {
   if (getBlockingPurchasePriceChange(purchaseOrder.id)) {
     return { ok: false, message: '已有草稿或待审核的订单变更，请先处理后再发起' }
@@ -230,6 +270,7 @@ export function submitPurchasePriceChange({
     reasonType,
     reason,
     taxModeExcluding,
+    newSupplierId,
   })
   if (!built.ok) return built
 
@@ -239,8 +280,7 @@ export function submitPurchasePriceChange({
     changeNo: nextChangeNo(),
     purchaseOrderId: purchaseOrder.id,
     purchaseOrderNo: purchaseOrder.orderNo,
-    // 列表筛供应商用；旧数据可从 PO 反查兜底
-    supplierName: purchaseOrder.supplier || '',
+    ...built.supplierFields,
     status: asDraft ? PURCHASE_PRICE_CHANGE_STATUS.DRAFT : PURCHASE_PRICE_CHANGE_STATUS.PENDING,
     reasonType: built.reasonType,
     reason: built.reasonText,
@@ -287,7 +327,7 @@ export function submitPurchasePriceChange({
 /** 更新草稿/已驳回采购变更内容 */
 export function updatePurchasePriceChange(
   id,
-  { purchaseOrder, lines, reasonType, reason, taxModeExcluding = true },
+  { purchaseOrder, lines, reasonType, reason, taxModeExcluding = true, newSupplierId },
 ) {
   const change = purchasePriceChangeState.orders.find((o) => o.id === id)
   if (!change) return { ok: false, message: '订单变更单不存在' }
@@ -305,8 +345,10 @@ export function updatePurchasePriceChange(
     reasonType,
     reason,
     taxModeExcluding,
+    newSupplierId,
   })
   if (!built.ok) return built
+  Object.assign(change, built.supplierFields)
   change.reasonType = built.reasonType
   change.reason = built.reasonText
   change.taxModeExcluding = built.taxModeExcluding
@@ -331,6 +373,18 @@ export function submitExistingPurchasePriceChange(id, operator = 'admin1') {
   ) {
     return { ok: false, message: '仅草稿或已驳回可提交审核' }
   }
+  const order = getPurchaseOrderById(change.purchaseOrderId)
+  if (!order) return { ok: false, message: '采购订单不存在' }
+  const built = buildPurchasePriceChangePayload({
+    purchaseOrder: order,
+    lines: change.lines,
+    reasonType: change.reasonType,
+    reason: change.reason,
+    taxModeExcluding: change.taxModeExcluding,
+    newSupplierId: change.newSupplierId,
+  })
+  if (!built.ok) return built
+
   const now = dayjs().format('YYYY-MM-DD HH:mm')
   change.status = PURCHASE_PRICE_CHANGE_STATUS.PENDING
   change.submitter = operator
@@ -339,6 +393,7 @@ export function submitExistingPurchasePriceChange(id, operator = 'admin1') {
   change.approvedAt = ''
   change.opinion = ''
   change.autoApproved = false
+  change.lines = built.prepared
   persist()
 
   if (isAutoApproveEnabled(AUTO_APPROVE_TYPES.PURCHASE_ORDER_PRICE_CHANGE)) {
@@ -401,11 +456,34 @@ function findPoLineForPriceChange(order, row) {
   return hits.length === 1 ? hits[0] : null
 }
 
+function applySupplierHeader(order, change) {
+  if (!isPurchasePriceChangeSupplierChanged(change)) return false
+  const name = String(change.newSupplierName || change.newSupplierId || '').trim()
+  if (!name) return false
+  order.supplier = name
+  for (const line of order.lineItems || []) {
+    if (line.supplier != null) line.supplier = name
+  }
+  return true
+}
+
+/** 未取消行行交期最晚值回写订单头 deliveryDate */
+function syncPurchaseOrderHeaderDeliveryDate(order, changeLines) {
+  const latest = resolveLatestDeliveryDateFromLines(changeLines)
+  if (!latest) return
+  order.deliveryDate = latest
+}
+
 function applyApprovedPrices(change) {
   const order = getPurchaseOrderById(change.purchaseOrderId)
   if (!order) return { ok: false, message: '采购订单不存在' }
   const taxModeExcluding = change.taxModeExcluding !== false
   let appliedCount = 0
+
+  if (applySupplierHeader(order, change)) {
+    appliedCount += 1
+  }
+
   for (const row of change.lines || []) {
     const line = findPoLineForPriceChange(order, row)
     if (!line || !isPurchasePriceChangeLineChanged(row)) continue
@@ -414,8 +492,26 @@ function applyApprovedPrices(change) {
     if (row.cancelled) {
       line.purchaseQty = 0
       if (line.settleQty != null) line.settleQty = 0
+    } else if (row.newQty != null && Number.isFinite(Number(row.newQty))) {
+      const newQ = Number(row.newQty) || 0
+      if (hasSettleUnit(line)) {
+        line.settleQty = newQ
+        const oldQ = Number(row.oldQty) || 0
+        const oldPQ = Number(row.oldPurchaseQty) || Number(line.purchaseQty) || 0
+        line.purchaseQty =
+          oldQ > 0
+            ? Math.round((oldPQ * (newQ / oldQ)) * 10000) / 10000
+            : Number(row.newPurchaseQty) || 0
+      } else {
+        line.purchaseQty = newQ
+      }
     } else if (row.newPurchaseQty != null && Number.isFinite(Number(row.newPurchaseQty))) {
       line.purchaseQty = Number(row.newPurchaseQty) || 0
+    }
+
+    const delivery = String(row.newDeliveryDate || '').trim()
+    if (!row.cancelled && delivery) {
+      line.deliveryDate = delivery
     }
 
     const priceChanged =
@@ -440,6 +536,9 @@ function applyApprovedPrices(change) {
     row.poLineId = line.id
     appliedCount += 1
   }
+
+  syncPurchaseOrderHeaderDeliveryDate(order, change.lines || [])
+
   if (!appliedCount) {
     return { ok: false, message: '未能回写订单（未匹配到采购明细行），请重新发起订单变更' }
   }
