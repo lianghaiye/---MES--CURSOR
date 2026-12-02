@@ -23,7 +23,7 @@
 
 <script setup>
 import { computed } from 'vue'
-import { MATERIAL_REQ_AUDIT } from '@/store/mobileMaterialReqStore'
+import { MATERIAL_REQ_AUDIT, relatedSalesOrderText } from '@/store/mobileMaterialReqStore'
 
 const props = defineProps({
   record: { type: Object, required: true },
@@ -38,6 +38,7 @@ function fieldText(field) {
   return display(props.record[field.key])
 }
 
+// meta 栏顺序与列表一致：申请状态 → 出库状态 → 申请人 / 申请时间
 const metaItems = computed(() => {
   const r = props.record
   return [
@@ -53,10 +54,11 @@ const fields = computed(() => {
   return [
     { key: 'reqNo', label: '申请单号' },
     { key: 'modeLabel', label: '领料方式' },
+    // 销售单号口径与列表一致：MULTI 时从关联工单汇总；快速领料无单显示 —
     {
       key: 'salesOrderNo',
-      label: '销售订单',
-      format: () => (r.salesOrderNo && r.salesOrderNo !== 'MULTI' ? display(r.salesOrderNo) : '—'),
+      label: '销售单号',
+      format: () => relatedSalesOrderText(r),
     },
     { key: 'workshop', label: '领用车间' },
     { key: 'receiveWarehouse', label: '领入仓库' },

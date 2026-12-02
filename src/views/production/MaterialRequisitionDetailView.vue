@@ -83,7 +83,7 @@
               size="small"
               bordered
               :pagination="false"
-              :scroll="{ x: 1460 }"
+              :scroll="{ x: 1580 }"
               :locale="{ emptyText: '暂无领料明细' }"
             >
               <template #bodyCell="{ column, record: line, index }">
@@ -96,6 +96,9 @@
                 </template>
                 <template v-else-if="column.key === 'drawingNo'">
                   {{ line.drawingNo || '—' }}
+                </template>
+                <template v-else-if="column.key === 'category'">
+                  {{ resolveMaterialReqLineCategoryText(line) }}
                 </template>
                 <template v-else-if="column.key === 'blankSizeText'">
                   <template v-if="line.blankSizeText">
@@ -201,6 +204,7 @@ import {
   rejectMaterialRequisition,
   MATERIAL_REQ_MODES,
   MATERIAL_REQ_AUDIT,
+  resolveMaterialReqLineCategoryText,
 } from '@/store/mobileMaterialReqStore'
 import { outboundState } from '@/store/outboundStore'
 import { workOrderState } from '@/store/workOrderStore'
@@ -306,6 +310,8 @@ const lineColumns = [
   { title: '材质', key: 'material', width: 90 },
   { title: '变体属性', key: 'variantAttr', width: 140, ellipsis: true },
   { title: '图号', key: 'drawingNo', width: 110 },
+  // 类别紧跟产品信息，文案与列表一致：`(编码) 名称`
+  { title: '类别', key: 'category', width: 120, ellipsis: true },
   { title: '下料尺寸', key: 'blankSizeText', width: 160, ellipsis: true },
   { title: '领料数量', dataIndex: 'shipQty', key: 'shipQty', width: 90, align: 'right' },
   { title: '单位', dataIndex: 'unit', key: 'unit', width: 60 },
