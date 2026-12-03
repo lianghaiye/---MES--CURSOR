@@ -1,6 +1,10 @@
 import dayjs from 'dayjs'
+import { resolveSalesOrderDisplayProgressStatus } from '@/store/salesPriceChangeStore'
 import { calcSalesLineShippedQty } from '@/utils/salesLineShipped'
-import { normalizeSalesOrderProgressStatus } from '@/utils/salesOrderStatus'
+import {
+  normalizeSalesOrderProgressStatus,
+  SALES_ORDER_STATUS,
+} from '@/utils/salesOrderStatus'
 import { stockFulfillmentModeLabel } from '@/utils/salesStockFulfillment'
 import { normalizeDeliveryMode } from '@/utils/salesDeliveryMode'
 
@@ -32,6 +36,40 @@ export function resolveSalesLineDeliveryStatus(order, line) {
 }
 
 /**
+ * 销售订单是否发货逾期：存在未取消行，交付日（行 deliveryDate，否则整单 reminderDate）已过，
+ * 且该行尚未发齐；整单已发货/已签收或已作废不算逾期。
+ */
+export function isSalesOrderShipOverdue(order) {
+  const progress = normalizeSalesOrderProgressStatus(order?.progressStatus)
+  if (progress === SALES_ORDER_STATUS.VOIDED) return false
+  const ds = order?.deliveryStatus
+  if (ds === '已发货' || ds === '已签收') return false
+
+  const lines = Array.isArray(order?.lineItems) ? order.lineItems : []
+  const today = dayjs().startOf('day')
+  for (const line of lines) {
+    if (line?.cancelled) continue
+    const raw = line.deliveryDate || order?.reminderDate
+    if (!raw) continue
+    const d = dayjs(raw)
+    if (!d.isValid() || !d.isBefore(today, 'day')) continue
+    if (resolveSalesLineDeliveryStatus(order, line) !== SALES_LINE_DELIVERY_STATUS.SHIPPED) {
+      return true
+    }
+  }
+  return false
+}
+
+/** 逾期状态文案：逾期 / 未逾期 */
+export function resolveSalesOrderOverdueStatus(order) {
+  return isSalesOrderShipOverdue(order) ? '逾期' : '未逾期'
+}
+
+export function salesOrderOverdueStatusColor(label) {
+  return label === '逾期' ? 'error' : 'default'
+}
+
+/**
  * 将销售订单展平为销售明细行（头字段冗余到行）
  * @param {object[]} orders
  * @returns {object[]}
@@ -50,7 +88,8 @@ export function flattenSalesOrderLines(orders = []) {
         lineIndex,
         orderId: order.id,
         orderNo: order.orderNo || '',
-        progressStatus: normalizeSalesOrderProgressStatus(order.progressStatus),
+        // 与销售订单列表一致：展示态含变更中/变更已拒绝
+        progressStatus: resolveSalesOrderDisplayProgressStatus(order),
         customerName: order.customerName || '',
         salesperson: order.salesperson || '',
         region: order.region || '',

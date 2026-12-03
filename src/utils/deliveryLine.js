@@ -81,7 +81,9 @@ export function formatShipProgress(confirmedOutboundQty, appliedShipQty, orderQt
   return `${formatNumber(confirmedOutboundQty, 4, { empty: '-' })} / ${formatNumber(pending, 4, { empty: '-' })} / ${formatNumber(orderQty, 4, { empty: '-' })}`
 }
 
-export const SHIP_PROGRESS_TOOLTIP = '已出库数量 / 待发货（待出库申请占用，未确认出库） / 销售数量'
+/** 发货进度表头说明（与销售订单列表/发货单一致） */
+export const SHIP_PROGRESS_TOOLTIP =
+  '已确认出库数量 / 未出库占用数量 / 订单数量（不含已出库部分; 有待出库单按出库申请量; 无出库单按累计发货申请量减已出库）'
 
 /**
  * 是否锁定不可再申请：

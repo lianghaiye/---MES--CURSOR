@@ -17,8 +17,13 @@ import {
   snapshotOrderChangeHeader,
   summarizePriceChangeLines,
 } from '@/utils/salesPriceChange'
-import { SALES_ORDER_STATUS, normalizeSalesOrderProgressStatus } from '@/utils/salesOrderStatus'
+import {
+  SALES_ORDER_STATUS,
+  SALES_ORDER_DISPLAY_STATUS,
+  normalizeSalesOrderProgressStatus,
+} from '@/utils/salesOrderStatus'
 import { ensureSalesApprovalDemoPriceChanges } from '@/mock/salesApprovalDemoSeed'
+import { ensureSalesOrderChangeFullDiffDemoPriceChanges } from '@/mock/salesOrderChangeFullDiffDemoSeed'
 
 const STORAGE_KEY = 'i_doms_sales_price_changes'
 const DATA_VERSION = 4
@@ -91,7 +96,10 @@ function buildSeed() {
 const stored = loadFromStorage()
 
 export const salesPriceChangeState = reactive({
-  orders: ensureSalesApprovalDemoPriceChanges(stored || buildSeed()),
+  // 审批演示变更 + 全字段改动演示变更（按 id 注入/覆盖）
+  orders: ensureSalesOrderChangeFullDiffDemoPriceChanges(
+    ensureSalesApprovalDemoPriceChanges(stored || buildSeed()),
+  ),
 })
 
 watch(() => salesPriceChangeState.orders, persist, { deep: true })
@@ -141,7 +149,7 @@ export function getBlockingPriceChange(salesOrderId) {
 }
 
 /**
- * 订单变更状态（列表用）：
+ * 订单变更状态（变更单选择器等仍可用；销售订单列表已并入单据状态列）
  * 未发起 → `-`；草稿 → `变更草稿`；待审核 → `变更审核中`；最近一次已审结 → `已通过` / `已拒绝`
  */
 export function resolveSalesOrderChangeStatus(salesOrderId) {
@@ -156,6 +164,27 @@ export function resolveSalesOrderChangeStatus(salesOrderId) {
   if (latest.status === PRICE_CHANGE_STATUS.APPROVED) return '已通过'
   if (latest.status === PRICE_CHANGE_STATUS.REJECTED) return '已拒绝'
   return '-'
+}
+
+/**
+ * 销售订单「单据状态」展示值：待审变更覆盖为「变更中」，驳回为「拒绝变更」，通过后回落落库态。
+ * 草稿变更不覆盖（仍显示进行中等）。不改写 order.progressStatus(单据状态)。
+ * @param {object|null} order 销售订单
+ * @returns {string}
+ */
+export function resolveSalesOrderDisplayProgressStatus(order) {
+  const base = normalizeSalesOrderProgressStatus(order?.progressStatus)
+  const id = order?.id
+  if (!id) return base
+  // 仅待审 → 「变更中」；草稿仍展示进行中等落库态
+  if (getPendingPriceChange(id)) return SALES_ORDER_DISPLAY_STATUS.CHANGE_IN_PROGRESS
+  const latest = listPriceChangesByOrderId(id)[0]
+  // 最近一次已驳回且当前无待审 → 「拒绝变更」
+  if (latest?.status === PRICE_CHANGE_STATUS.REJECTED) {
+    return SALES_ORDER_DISPLAY_STATUS.CHANGE_REJECTED
+  }
+  // 已通过 / 草稿占用 / 已作废 / 无变更 → 落库 progressStatus
+  return base
 }
 
 export function getPendingPriceChangeDeliveryBlock(salesOrderId) {

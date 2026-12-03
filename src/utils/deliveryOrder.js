@@ -179,6 +179,36 @@ export function mapApplicationToDeliveryOrder(application, salesOrder) {
   return row
 }
 
+/** 发货单下整机行 + 散件行是否命中产品类筛选（任一明细满足已填条件） */
+function deliveryOrderMatchesProductFilters(order, filters = {}) {
+  const productName = String(filters.productName || '').trim().toLowerCase()
+  const productCode = String(filters.productCode || '').trim().toLowerCase()
+  const specModel = String(filters.specModel || '').trim().toLowerCase()
+  const material = String(filters.material || '').trim().toLowerCase()
+  if (!productName && !productCode && !specModel && !material) return true
+
+  const hitLine = (line) => {
+    if (!line) return false
+    if (productName && !String(line.productName || line.itemName || '').toLowerCase().includes(productName)) {
+      return false
+    }
+    if (
+      productCode &&
+      !String(line.productCode || line.itemCode || '').toLowerCase().includes(productCode)
+    ) {
+      return false
+    }
+    if (specModel && !String(line.specModel || '').toLowerCase().includes(specModel)) return false
+    if (material && !String(line.material || '').toLowerCase().includes(material)) return false
+    return true
+  }
+
+  const lines = Array.isArray(order?.lineItems) ? order.lineItems : []
+  if (lines.some(hitLine)) return true
+  const scatter = Array.isArray(order?.scatterShipments) ? order.scatterShipments : []
+  return scatter.some(hitLine)
+}
+
 export function filterDeliveryOrders(list, filters = {}) {
   return (list || []).filter((row) => {
     if (filters.deliveryCode && !row.deliveryCode?.includes(filters.deliveryCode)) return false
@@ -190,6 +220,112 @@ export function filterDeliveryOrders(list, filters = {}) {
       const d = row.documentDate || ''
       if (d < filters.documentDateRange[0] || d > filters.documentDateRange[1]) return false
     }
+    // 产品四条件：任一明细命中且已填项全部满足
+    if (!deliveryOrderMatchesProductFilters(row, filters)) return false
     return true
   })
+}
+
+/**
+ * 发货管理「明细视图」：按整机行 + 散件行拆成一行一物料；头字段冗余便于合并单元格。
+ * 无明细时仍占一行（物料字段为 —），对齐销售订单明细视图。
+ * @param {object[]} orders 筛选后的发货单
+ * @returns {object[]}
+ */
+export function flattenDeliveryOrderDetailRows(orders = []) {
+  const rows = []
+  ;(orders || []).forEach((order) => {
+    const base = {
+      delivery: order,
+      deliveryId: order.id,
+      deliveryCode: order.deliveryCode || '',
+      deliveryStatus: order.deliveryStatus || '',
+      sourceOrderNo: order.sourceOrderNo || order.salesOrderNo || '',
+      customerName: order.customerName || '',
+      salesperson: order.salesperson || '',
+      applyShipQty: order.applyShipQty,
+      actualOutboundQty: order.actualOutboundQty,
+      totalShipWeight: order.shipWeight,
+      totalAmountInTax: order.totalAmountInTax,
+      totalAmountExTax: order.totalAmountExTax,
+      shipmentMethod: order.shipmentMethod || '',
+      logisticsNo: order.logisticsNo || '',
+      freightAmount: order.freightAmount,
+      contactPerson: order.contactPerson || '',
+      contactPhone: order.contactPhone || '',
+      deliveryAddress: order.deliveryAddress || '',
+      driverName: order.driverName || '',
+      driverPhone: order.driverPhone || '',
+      plateNo: order.plateNo || '',
+      creator: order.creator || '',
+      createdAt: order.createdAt || '',
+      operator: order.operator || '',
+      operatedAt: order.operatedAt || '',
+    }
+
+    const lineItems = Array.isArray(order.lineItems) ? order.lineItems : []
+    const scatter = Array.isArray(order.scatterShipments) ? order.scatterShipments : []
+
+    if (!lineItems.length && !scatter.length) {
+      rows.push({
+        ...base,
+        rowKey: `${order.id}__empty`,
+        lineKind: 'empty',
+        productName: '—',
+        productCode: '—',
+        specModel: '—',
+        material: '—',
+        deliveryMode: '—',
+        unit: '—',
+        shipWarehouse: '—',
+        lineShipQty: null,
+        lineShipWeight: null,
+        lineAmountInTax: null,
+        lineAmountExTax: null,
+      })
+      return
+    }
+
+    lineItems.forEach((line, idx) => {
+      rows.push({
+        ...base,
+        rowKey: `${order.id}__line__${line.id || idx}`,
+        lineKind: 'whole',
+        productName: line.productName || line.itemName || '—',
+        productCode: line.productCode || line.itemCode || '—',
+        specModel: line.specModel || '—',
+        material: line.material || '—',
+        deliveryMode: line.deliveryMode || '整件',
+        unit: line.unit || '',
+        shipWarehouse: line.shipWarehouse || order.outboundWarehouse || '—',
+        lineShipQty: Number(line.shipQty) || 0,
+        lineShipWeight: Number(line.shipWeight) || 0,
+        lineAmountInTax: Number(line.deliveryAmountInTax) || 0,
+        lineAmountExTax: Number(line.deliveryAmountExTax) || 0,
+      })
+    })
+
+    scatter.forEach((ship, idx) => {
+      const sets = Number(ship.shipSets) || 0
+      const qty = sumSelectedShipQty(ship)
+      rows.push({
+        ...base,
+        rowKey: `${order.id}__scatter__${ship.id || ship.salesLineId || idx}`,
+        lineKind: 'scatter',
+        productName: ship.productName || ship.itemName || '—',
+        productCode: ship.productCode || ship.itemCode || '—',
+        specModel: ship.specModel || '—',
+        material: ship.material || '—',
+        deliveryMode: '散件',
+        unit: ship.unit || '',
+        shipWarehouse: ship.shipWarehouse || order.outboundWarehouse || '—',
+        // 散件：数量展示优先套数，无套数则用勾选物料合计数量
+        lineShipQty: sets > 0 ? sets : qty,
+        lineShipWeight: Number(ship.shipWeight) || 0,
+        lineAmountInTax: Number(ship.deliveryAmountInTax) || 0,
+        lineAmountExTax: Number(ship.deliveryAmountExTax) || 0,
+      })
+    })
+  })
+  return rows
 }

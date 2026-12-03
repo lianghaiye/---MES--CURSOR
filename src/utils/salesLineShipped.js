@@ -98,6 +98,34 @@ export function calcSalesLineAvailableQty(order, line, opts = {}) {
   return Math.max(0, orderQty - occupiedQty)
 }
 
+/**
+ * 整单发货进度三段：已确认出库 / 已占用（含待出库） / 订单数量
+ * 供列表单据视图 formatShipProgress 使用（中段会再折成「未出库占用」）
+ */
+export function calcSalesOrderShipProgressParts(order, opts = {}) {
+  const lines = Array.isArray(order?.lineItems) ? order.lineItems : []
+  let confirmed = 0
+  let applied = 0
+  let orderQty = 0
+  if (lines.length) {
+    for (const line of lines) {
+      confirmed += calcSalesLineShippedQty(order, line, opts)
+      applied += calcSalesLineAppliedShipQty(order, line, opts)
+      orderQty += Number(line.salesQty ?? line.qty ?? line.orderQty) || 0
+    }
+  } else {
+    // 无明细时回落整单快照字段
+    confirmed = Number(order?.totalIssuedQty) || 0
+    applied = confirmed
+    orderQty = Number(order?.totalQty) || 0
+  }
+  return {
+    confirmedOutboundQty: Math.round(confirmed * 10000) / 10000,
+    appliedShipQty: Math.round(applied * 10000) / 10000,
+    orderQty: Math.round(orderQty * 10000) / 10000,
+  }
+}
+
 /** 散件物料：从历史发货申请汇总已申请/占用数量 */
 export function calcScatterMaterialAppliedQty(order, salesLineId, materialId, opts = {}) {
   if (!order || !salesLineId || !materialId) return 0

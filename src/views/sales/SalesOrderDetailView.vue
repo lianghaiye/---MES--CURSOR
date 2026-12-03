@@ -6,8 +6,8 @@
           <div class="page-header">
             <div class="header-left">
               <span class="order-no">{{ order.orderNo }}</span>
-              <a-tag :color="salesOrderStatusColor(order.progressStatus)">{{
-                order.progressStatus
+              <a-tag :color="salesOrderStatusColor(displayProgressStatus)">{{
+                displayProgressStatus
               }}</a-tag>
               <SalesOrderFulfillmentTags :order="order" />
             </div>
@@ -1311,6 +1311,7 @@ import {
   getPendingPriceChange,
   getPendingPriceChangeDeliveryBlock,
   listPriceChangesByOrderId,
+  resolveSalesOrderDisplayProgressStatus,
   salesPriceChangeState,
 } from '@/store/salesPriceChangeStore'
 import {
@@ -1403,6 +1404,11 @@ const industrialQrLabel = ref(null)
 const pendingPriceChange = computed(() => {
   void salesPriceChangeState.orders
   return getPendingPriceChange(order.value?.id)
+})
+/** 页头单据状态：变更占用/驳回时覆盖为变更中/变更已拒绝 */
+const displayProgressStatus = computed(() => {
+  void salesPriceChangeState.orders
+  return resolveSalesOrderDisplayProgressStatus(order.value)
 })
 const priceChangePending = computed(() => getPendingPriceChange(priceChangeOrder.value?.id))
 const priceChangeRecords = computed(() => {

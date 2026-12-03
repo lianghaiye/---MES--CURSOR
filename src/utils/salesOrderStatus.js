@@ -1,4 +1,4 @@
-/** 销售订单状态（与采购订单对齐） */
+/** 销售订单状态（与采购订单对齐；落库用，不含变更覆盖态） */
 export const SALES_ORDER_STATUS = {
   DRAFT: '待提交',
   PENDING: '待审核',
@@ -8,11 +8,23 @@ export const SALES_ORDER_STATUS = {
   VOIDED: '已作废',
 }
 
+/**
+ * 展示用覆盖态：叠到「单据状态」列，不写回 progressStatus(单据状态)
+ * - 变更中：仅待审变更单（草稿不覆盖，仍显示进行中等落库态）
+ * - 拒绝变更：最近一次变更已驳回且当前无待审
+ */
+export const SALES_ORDER_DISPLAY_STATUS = {
+  CHANGE_IN_PROGRESS: '变更中',
+  CHANGE_REJECTED: '拒绝变更',
+}
+
 export const SALES_ORDER_STATUS_OPTIONS = [
   SALES_ORDER_STATUS.DRAFT,
   SALES_ORDER_STATUS.PENDING,
   SALES_ORDER_STATUS.REJECTED,
   SALES_ORDER_STATUS.IN_PROGRESS,
+  SALES_ORDER_DISPLAY_STATUS.CHANGE_IN_PROGRESS,
+  SALES_ORDER_DISPLAY_STATUS.CHANGE_REJECTED,
   SALES_ORDER_STATUS.COMPLETED,
   SALES_ORDER_STATUS.VOIDED,
 ]
@@ -35,8 +47,19 @@ export function salesOrderStatusColor(status) {
     待审核: 'warning',
     已拒绝: 'error',
     进行中: 'processing',
+    变更中: 'warning',
+    拒绝变更: 'error',
+    变更已拒绝: 'error', // 兼容旧文案
     已完成: 'success',
     已作废: 'default',
+  }
+  // 展示覆盖态不走落库归一化，直接取色
+  if (
+    status === SALES_ORDER_DISPLAY_STATUS.CHANGE_IN_PROGRESS ||
+    status === SALES_ORDER_DISPLAY_STATUS.CHANGE_REJECTED ||
+    status === '变更已拒绝'
+  ) {
+    return map[status] || 'error'
   }
   return map[normalizeSalesOrderProgressStatus(status)] || 'default'
 }

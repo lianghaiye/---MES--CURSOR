@@ -1,5 +1,8 @@
 import { cell, numCell } from './exportFieldHelpers'
 
+import { resolveSalesOrderDisplayProgressStatus } from '@/store/salesPriceChangeStore'
+import { formatShipProgress } from '@/utils/deliveryLine'
+import { calcSalesOrderShipProgressParts } from '@/utils/salesLineShipped'
 import { DISCOUNT_STRATEGY_LABELS } from '@/utils/salesOrderPricing'
 import { formatSalesOrderFulfillmentStatus } from '@/utils/salesOrderFulfillmentStatus'
 
@@ -9,7 +12,12 @@ function formatDateTime(val) {
 }
 
 export const salesOrderExportFields = [
-  { key: 'progressStatus', title: '状态', getValue: (row) => cell(row, 'progressStatus') },
+  // 与列表一致：变更占用/驳回时导出覆盖展示态
+  {
+    key: 'progressStatus',
+    title: '状态',
+    getValue: (row) => resolveSalesOrderDisplayProgressStatus(row),
+  },
   { key: 'orderNo', title: '销售单号', getValue: (row) => cell(row, 'orderNo') },
   { key: 'customerName', title: '客户名称', getValue: (row) => cell(row, 'customerName') },
   {
@@ -19,9 +27,12 @@ export const salesOrderExportFields = [
   },
   { key: 'totalQty', title: '销售数量', getValue: (row) => numCell(row.totalQty, 0) },
   {
-    key: 'totalIssuedQty',
-    title: '发货数量',
-    getValue: (row) => numCell(row.totalIssuedQty, 0),
+    key: 'shipProgress',
+    title: '发货进度',
+    getValue: (row) => {
+      const parts = calcSalesOrderShipProgressParts(row)
+      return formatShipProgress(parts.confirmedOutboundQty, parts.appliedShipQty, parts.orderQty)
+    },
   },
   {
     key: 'lineAmountInTax',

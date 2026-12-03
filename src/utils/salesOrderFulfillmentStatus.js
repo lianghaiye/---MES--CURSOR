@@ -1,5 +1,10 @@
 import { outboundState } from '@/store/outboundStore'
 import { normalizeOutboundStatus, outboundStatusColor } from '@/mock/outboundOptions'
+import { calcSalesLineAppliedShipQty } from '@/utils/salesLineShipped'
+import {
+  resolveSalesLineDeliveryStatus,
+  SALES_LINE_DELIVERY_STATUS,
+} from '@/utils/salesOrderLineList'
 import { salesDeliveryStatusColor } from '@/utils/salesOrderStatus'
 
 /** 合并展示里出库段的固定顺序：待出库 → 部分出库 → 已出库 */
@@ -76,6 +81,66 @@ export function resolveSalesOrderFulfillmentParts(order) {
 /** 导出、打印、纯文本处用斜杠拼成一串 */
 export function formatSalesOrderFulfillmentStatus(order) {
   return resolveSalesOrderFulfillmentParts(order).join('/')
+}
+
+/**
+ * 出库明细是否对上某销售行（优先 salesLineId，其次产品编码）
+ */
+function outboundLineMatchesSalesLine(obLine, salesLine) {
+  if (!obLine || !salesLine) return false
+  const salesLineId = String(salesLine.id || '').trim()
+  if (salesLineId && String(obLine.salesLineId || '') === salesLineId) return true
+  const code = String(salesLine.productCode || salesLine.itemCode || '').trim()
+  if (!code) return false
+  return (
+    String(obLine.productCode || obLine.itemCode || '').trim() === code ||
+    String(obLine.itemCode || '').trim() === code
+  )
+}
+
+/**
+ * 某销售行当前挂着的出库状态段（待出库 / 部分出库 / 已出库）
+ * 只统计归属本销售单、且明细能对上该行的销售出库单。
+ */
+export function listSalesLineOutboundStatusParts(order, salesLine) {
+  if (!order || !salesLine) return []
+  const found = new Set()
+  for (const outbound of outboundState.orders || []) {
+    if (!outboundBelongsToSalesOrder(outbound, order)) continue
+    const lines = Array.isArray(outbound.lineItems) ? outbound.lineItems : []
+    if (!lines.some((li) => outboundLineMatchesSalesLine(li, salesLine))) continue
+    const part = toDisplayOutboundPart(outbound.status)
+    if (part) found.add(part)
+  }
+  return OUTBOUND_PARTS.filter((part) => found.has(part))
+}
+
+/**
+ * 行发货状态与出库状态合并展示段（对齐整单口径，作用在销售行上）。
+ * 未发货且无申请/无出库 → 未发货；有申请或出库时发货段为部分发货/已发货，再接出库段。
+ */
+export function resolveSalesLineFulfillmentParts(order, salesLine) {
+  if (!order || !salesLine) return ['未发货']
+  const lineStatus = resolveSalesLineDeliveryStatus(order, salesLine)
+  const outboundParts = listSalesLineOutboundStatusParts(order, salesLine)
+  const applied = calcSalesLineAppliedShipQty(order, salesLine)
+  const hasShipment = outboundParts.length > 0 || applied > 1e-9
+
+  if (!hasShipment && lineStatus === SALES_LINE_DELIVERY_STATUS.NOT_SHIPPED) {
+    return [SALES_LINE_DELIVERY_STATUS.NOT_SHIPPED]
+  }
+
+  // 已确认出齐 → 已发货；有占用/出库但确认未齐 → 部分发货（含头上仍像未发货的历史数据）
+  const delivery =
+    lineStatus === SALES_LINE_DELIVERY_STATUS.SHIPPED
+      ? SALES_LINE_DELIVERY_STATUS.SHIPPED
+      : SALES_LINE_DELIVERY_STATUS.PARTIAL
+  return outboundParts.length ? [delivery, ...outboundParts] : [delivery]
+}
+
+/** 行发货合并文本（导出等） */
+export function formatSalesLineFulfillmentStatus(order, salesLine) {
+  return resolveSalesLineFulfillmentParts(order, salesLine).join('/')
 }
 
 /** 发货段沿用发货状态色，出库段沿用出库状态色 */

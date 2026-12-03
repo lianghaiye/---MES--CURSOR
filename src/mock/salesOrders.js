@@ -2,6 +2,15 @@ import dayjs from 'dayjs'
 import { getSalesOrderStockFulfillmentDefault } from '@/store/functionParamStore'
 import { normalizeStockFulfillmentMode } from '@/utils/salesStockFulfillment'
 
+/**
+ * 延迟取展示态，避免顶层 import salesPriceChangeStore：
+ * salesOrders → salesPriceChangeStore → salesOrderStore → salesOrders 循环依赖，
+ * 会导致 createLineItem 初始化时 normalizeStockFulfillmentMode 所在模块尚未就绪。
+ */
+function resolveDisplayProgressStatus(order) {
+  return require('@/store/salesPriceChangeStore').resolveSalesOrderDisplayProgressStatus(order)
+}
+
 function createLineItem(partial = {}) {
   const salesQty = partial.salesQty ?? partial.qty ?? 1
   const hasExplicitMode = Object.prototype.hasOwnProperty.call(partial, 'stockFulfillmentMode')
@@ -245,7 +254,10 @@ export function filterSalesOrders(list, filters) {
     if (filters.customerName && order.customerName !== filters.customerName) return false
     if (filters.orderSource && order.orderSource !== filters.orderSource) return false
     if (filters.salesperson && order.salesperson !== filters.salesperson) return false
-    if (filters.progressStatus && order.progressStatus !== filters.progressStatus) return false
+    // 状态筛选项含「变更中/变更已拒绝」，按展示态比对（与列表列一致）
+    if (filters.progressStatus && resolveDisplayProgressStatus(order) !== filters.progressStatus) {
+      return false
+    }
     if (filters.deliveryStatus && order.deliveryStatus !== filters.deliveryStatus) return false
     if (filters.documentDateRange?.length === 2) {
       const [start, end] = filters.documentDateRange

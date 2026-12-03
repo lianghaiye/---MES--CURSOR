@@ -34,7 +34,8 @@
         </a-form>
       </div>
 
-      <template v-if="activeOrder">
+      <!-- 详情页可仅有变更单；发起/编辑/审核需销售订单 -->
+      <template v-if="activeOrder || (readOnly && activePending)">
         <a-alert
           v-if="isReview"
           type="warning"
@@ -43,11 +44,11 @@
           message="待审核：通过后将回写基本信息与销售明细（数量、交期、税率、单价、折扣、取消行）。后续发货按变更后数量与单价计算。"
         />
         <a-alert
-          v-else-if="readOnly && pendingChange"
+          v-else-if="readOnly && activePending"
           type="info"
           show-icon
           class="pending-alert"
-          :message="`变更单状态：${pendingChange.status || '—'}；关联销售单 ${pendingChange.salesOrderNo || '—'}。`"
+          :message="`变更单状态：${activePending.status || '—'}；关联销售单 ${activePending.salesOrderNo || '—'}。`"
         />
 
         <div class="section-block reason-block">
@@ -110,7 +111,10 @@
                 <span class="field-name">{{ field.label }}：</span>
                 <span class="field-value">{{ field.value }}</span>
               </div>
-              <FieldChangeHint :diff="field.diff" />
+              <!-- 变更过的字段下只展示原值（新值已在上方字段展示，避免重复） -->
+              <div v-if="field.diff" class="field-change-hint">
+                原{{ field.diff.label }}：{{ field.diff.oldValue }}
+              </div>
             </div>
           </div>
           <a-form v-show="!basicInfoCollapsed && !isLocked" layout="inline" class="header-form">
@@ -626,6 +630,7 @@ import FormCreateShell from '@/components/FormCreateShell.vue'
 import { useFormCreateModal } from '@/composables/useFormCreateModal'
 import CustomerSelect from './CustomerSelect.vue'
 
+/** 变更字段下方橙色提示：仅展示原值（控件/只读行已是新值） */
 const FieldChangeHint = defineComponent({
   name: 'FieldChangeHint',
   props: {
@@ -634,11 +639,7 @@ const FieldChangeHint = defineComponent({
   setup(props) {
     return () => {
       if (!props.diff) return null
-      return h('div', { class: 'field-change-hint' }, [
-        h('span', `原${props.diff.label}：${props.diff.oldValue}`),
-        h('span', { class: 'hint-arrow', 'aria-hidden': 'true' }, '→'),
-        h('span', `新${props.diff.label}：${props.diff.newValue}`),
-      ])
+      return h('div', { class: 'field-change-hint' }, `原${props.diff.label}：${props.diff.oldValue}`)
     }
   },
 })
@@ -938,21 +939,31 @@ function loadFromPending(change, order) {
   form.reasonType = normalizeReasonTypes(change.reasonType)
   form.reason = change.reason || ''
   form.orderNo = change.salesOrderNo || order?.orderNo || ''
+  // 优先用变更单落库的 headerOld / headerNew，保证详情能算出「原→新」
   form.headerOld = snapshotOrderChangeHeader(
     change.headerOld || {
       customerName: change.oldCustomerName || order?.customerName,
     },
   )
-  form.header = toHeaderDraft(
-    change.headerNew || {
-      ...(order || {}),
+  if (change.headerNew) {
+    form.header = toHeaderDraft(change.headerNew)
+  } else if (!props.readOnly && order) {
+    // 编辑草稿/待审且缺 headerNew：以当前订单为底稿
+    form.header = toHeaderDraft({
+      ...order,
+      customerName: change.newCustomerName || form.headerOld.customerName || order.customerName,
+    })
+  } else {
+    // 详情/审核只读且缺 headerNew：勿用整单现态当新值（会误标大量「变更」），在旧头上叠客户名
+    form.header = toHeaderDraft({
+      ...form.headerOld,
       customerName: change.newCustomerName || form.headerOld.customerName,
-    },
-  )
+    })
+  }
   form.oldCustomerName = String(form.headerOld.customerName || '').trim()
   form.newCustomerName = String(form.header.customerName || form.oldCustomerName).trim()
   taxModeExcluding.value = change.taxModeExcluding !== false
-  form.lines = attachDiscountPercent(change.lines)
+  form.lines = attachDiscountPercent(change.lines || [])
 }
 
 function hydrateForm() {
@@ -1354,6 +1365,8 @@ function handleReject() {
   }
 }
 
+/* 编辑表单 / 详情只读：变更字段下仅展示原值 */
+.field-change-hint,
 :deep(.field-change-hint) {
   display: flex;
   align-items: center;
@@ -1364,11 +1377,16 @@ function handleReject() {
   color: #d46b08;
 }
 
+.hint-arrow,
 :deep(.hint-arrow) {
   margin: 0 8px;
   font-size: 14px;
   font-weight: 600;
   color: #fa8c16;
+}
+
+.header-display-item.is-changed .field-change-hint {
+  margin-top: 4px;
 }
 
 .table-toolbar {

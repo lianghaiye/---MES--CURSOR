@@ -73,6 +73,7 @@ import { ensureSalesLineShipInfoDemoSalesOrders } from '@/mock/salesLineShipInfo
 import { ensureShipAccessoryDemoSalesOrders } from '@/mock/shipAccessoryDemoSeed'
 import { ensureShipAccessoryProduceDemoSalesOrders } from '@/mock/shipAccessoryProduceDemoSeed'
 import { ensureSalesApprovalDemoSalesOrders } from '@/mock/salesApprovalDemoSeed'
+import { ensureSalesOrderChangeFullDiffDemoSalesOrders } from '@/mock/salesOrderChangeFullDiffDemoSeed'
 import { ensurePaymentLinkDemoSalesOrders } from '@/mock/paymentLinkDemoSeed'
 import { persistJson } from '@/utils/safeStorage'
 
@@ -134,13 +135,15 @@ function loadInitialSalesOrders() {
   ensureEcnDemoBootstrap()
   const orders = migrateSalesOrderStatuses(loadFromStorage() || buildMockSalesOrders(mockProducts))
   return ensurePaymentLinkDemoSalesOrders(
-    ensureSalesApprovalDemoSalesOrders(
-      ensureShipAccessoryProduceDemoSalesOrders(
-        ensureShipAccessoryDemoSalesOrders(
-          ensureIndustrialLabelDemoSalesOrder(
-            ensureScatterEbomShipDemoSalesOrders(
-              ensureDedicatedShipDemoSalesOrders(
-                ensureSalesLineShipInfoDemoSalesOrders(hydrateApprovedSelfProdOrders(orders)),
+    ensureSalesOrderChangeFullDiffDemoSalesOrders(
+      ensureSalesApprovalDemoSalesOrders(
+        ensureShipAccessoryProduceDemoSalesOrders(
+          ensureShipAccessoryDemoSalesOrders(
+            ensureIndustrialLabelDemoSalesOrder(
+              ensureScatterEbomShipDemoSalesOrders(
+                ensureDedicatedShipDemoSalesOrders(
+                  ensureSalesLineShipInfoDemoSalesOrders(hydrateApprovedSelfProdOrders(orders)),
+                ),
               ),
             ),
           ),
