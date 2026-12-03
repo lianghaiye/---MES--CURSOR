@@ -21,7 +21,8 @@
     > label {
       height: 32px;
       line-height: 32px;
-      font-size: 13px;
+      /* 跟系统表体字号三档，禁止写死 13px */
+      font-size: var(--fs-body, 12px);
       white-space: nowrap;
 
       &::after {
@@ -42,6 +43,20 @@
   .ant-input-affix-wrapper,
   .ant-input-group {
     width: 100%;
+  }
+
+  /* 控件文案 / placeholder 同样跟表体，压过 ant size=small 默认字号 */
+  .ant-input,
+  .ant-input-affix-wrapper,
+  .ant-input-number,
+  .ant-input-number-input,
+  .ant-select-selector,
+  .ant-select-selection-item,
+  .ant-select-selection-placeholder,
+  .ant-select-selection-search-input,
+  .ant-picker,
+  .ant-picker-input > input {
+    font-size: var(--fs-body, 12px) !important;
   }
 
   /* TextArea：禁止沿用 small Input 的固定高度，避免只剩字数统计条 */
@@ -86,6 +101,11 @@
   background: var(--card-bg, #fff);
   border: 1px solid var(--divider, #e5e6eb);
   border-radius: 8px;
+
+  /* 搜索 / 清空 / 条件设置等按钮跟表体字号 */
+  .ant-btn {
+    font-size: var(--fs-body, 12px) !important;
+  }
 }
 
 /**
@@ -352,8 +372,8 @@
   background: transparent !important;
   box-shadow: none !important;
   color: #1677ff !important;
-  font-size: 14px;
-  line-height: 1.2;
+  font-size: var(--fs-body, 12px);
+  line-height: var(--lh-body, 18px);
   height: auto !important;
   cursor: pointer;
   white-space: nowrap;
@@ -364,7 +384,7 @@
 }
 
 .list-filter-auto-toggle-icon {
-  font-size: 12px;
+  font-size: var(--fs-body, 12px);
   line-height: 1;
   transform: translateY(-0.5px);
 }

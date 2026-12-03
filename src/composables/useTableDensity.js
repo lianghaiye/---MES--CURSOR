@@ -9,7 +9,7 @@ import { setTableDensity, tableDensityClass, uiAppearanceState } from '@/store/u
  */
 export function useTableDensity() {
   const density = computed({
-    get: () => normalizeDensity(uiAppearanceState.tableDensity, 'large'),
+    get: () => normalizeDensity(uiAppearanceState.tableDensity, 'small'),
     set: (value) => setTableDensity(value),
   })
 

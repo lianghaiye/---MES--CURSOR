@@ -1,0 +1,96 @@
+/**
+ * 壳层字号三档（顶栏 / 侧栏 / 全局标签）
+ * 与列表表格共用 html[data-table-density]：large | medium | small
+ * 令牌说明见 .cursor/rules/typography.mdc
+ */
+
+/* 未设置属性时回退到小（默认） */
+html,
+html[data-table-density='small'] {
+  --fs-logo: 16px;
+  --lh-logo: 24px;
+  --fs-nav: 14px;
+  --lh-nav: 22px;
+  --fs-body: 12px;
+  --lh-body: 18px;
+  --fs-aux: 11px;
+  --lh-aux: 16px;
+  --fs-tag: 11px;
+  --lh-tag: 16px;
+  /* 顶栏壳高须包住一级菜单单行行高 */
+  --header-height: 48px;
+  /* 侧栏随字号加宽，避免「订单变更管理」+ 角标被裁 */
+  --sidebar-width: 160px;
+}
+
+html[data-table-density='medium'] {
+  --fs-logo: 18px;
+  --lh-logo: 26px;
+  --fs-nav: 15px;
+  --lh-nav: 22px;
+  --fs-body: 13px;
+  --lh-body: 20px;
+  --fs-aux: 12px;
+  --lh-aux: 18px;
+  --fs-tag: 12px;
+  --lh-tag: 18px;
+  --header-height: 52px;
+  --sidebar-width: 172px;
+}
+
+html[data-table-density='large'] {
+  --fs-logo: 20px;
+  --lh-logo: 28px;
+  --fs-nav: 16px;
+  --lh-nav: 24px;
+  --fs-body: 14px;
+  --lh-body: 22px;
+  --fs-aux: 12px;
+  --lh-aux: 18px;
+  --fs-tag: 12px;
+  --lh-tag: 18px;
+  --header-height: 56px;
+  --sidebar-width: 188px;
+}
+
+/*
+ * 全局标签：写在全局 less，避免 Vue scoped 被 ant-tabs css-in-js 盖住。
+ * 用 html[data-table-density] 驱动，与外观设置同步。
+ */
+html[data-table-density='large'] .global-tabs {
+  .ant-tabs-tab,
+  .ant-tabs-tab-btn {
+    font-size: 14px !important;
+    line-height: 22px !important;
+  }
+  .ant-tabs-tab-remove {
+    font-size: 12px !important;
+    line-height: 18px !important;
+  }
+}
+
+html[data-table-density='medium'] .global-tabs {
+  .ant-tabs-tab,
+  .ant-tabs-tab-btn {
+    font-size: 13px !important;
+    line-height: 20px !important;
+  }
+  .ant-tabs-tab-remove {
+    font-size: 12px !important;
+    line-height: 18px !important;
+  }
+}
+
+/* 无属性 / small 同为默认小档 */
+html:not([data-table-density]) .global-tabs,
+html[data-table-density='small'] .global-tabs {
+  .ant-tabs-tab,
+  .ant-tabs-tab-btn {
+    font-size: 12px !important;
+    line-height: 18px !important;
+  }
+  .ant-tabs-tab-remove {
+    font-size: 11px !important;
+    line-height: 16px !important;
+  }
+}

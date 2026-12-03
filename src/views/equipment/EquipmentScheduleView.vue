@@ -260,11 +260,11 @@ function handleDelete(record) {
 .section-head {
   font-size: 14px;
   font-weight: 600;
-  margin-bottom: 12px;
+  margin-bottom: 8px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
 }
 .cal-legend {
   font-size: 12px;

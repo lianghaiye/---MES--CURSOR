@@ -685,6 +685,12 @@ const routes = [
         meta: { title: '到货跟踪' },
       },
       {
+        path: 'production/execution-tracking',
+        name: 'production-execution-tracking',
+        component: () => import('@/views/production/ProductionExecutionTrackingView.vue'),
+        meta: { title: '生产执行跟踪' },
+      },
+      {
         path: 'production/kit-supply',
         name: 'production-kit-supply',
         component: () => import('@/views/planning/KitSupplyProgressView.vue'),

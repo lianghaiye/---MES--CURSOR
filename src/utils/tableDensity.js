@@ -8,16 +8,17 @@ export const TABLE_DENSITY_LABELS = {
   small: '小号',
 }
 
-/** @type {Record<string, { bodySize: number, bodyLineHeight: number, rowHeight: number, headSize: number }>} */
+/** @type {Record<string, { bodySize: number, bodyLineHeight: number, rowHeight: number, headSize: number, headLineHeight: number }>} */
 export const TABLE_DENSITY_TOKENS = {
-  large: { bodySize: 14, bodyLineHeight: 22, rowHeight: 48, headSize: 13 },
-  medium: { bodySize: 13, bodyLineHeight: 20, rowHeight: 44, headSize: 12.5 },
-  small: { bodySize: 12, bodyLineHeight: 18, rowHeight: 40, headSize: 12 },
+  large: { bodySize: 14, bodyLineHeight: 22, rowHeight: 48, headSize: 13, headLineHeight: 20 },
+  medium: { bodySize: 13, bodyLineHeight: 20, rowHeight: 44, headSize: 12.5, headLineHeight: 18 },
+  small: { bodySize: 12, bodyLineHeight: 18, rowHeight: 40, headSize: 12, headLineHeight: 18 },
 }
 
 export const TABLE_DENSITY_STORAGE_PREFIX = 'i_doms_table_density_'
 
-export function normalizeDensity(value, fallback = 'large') {
+/** 默认小号（与 typography 规范「小（默认）」一致） */
+export function normalizeDensity(value, fallback = 'small') {
   return TABLE_DENSITY_LEVELS.includes(value) ? value : fallback
 }
 

@@ -492,7 +492,8 @@ export function pickFieldStandardProps(partial = {}) {
     standardValue: partial.standardValue ?? '',
     passOptions: Array.isArray(partial.passOptions) ? [...partial.passOptions] : [],
     standardText: partial.standardText || '',
-    countByQty: Boolean(partial.countByQty),
+    // 按数量统计开关已下线：读库、保存都写成关，避免旧模板继续按合格数/不合格数判定
+    countByQty: false,
   }
   if (judgeRule === QC_FIELD_JUDGE_RULE.MANUAL) {
     base.manualOptionItems = normalizeManualOptionItems(partial)

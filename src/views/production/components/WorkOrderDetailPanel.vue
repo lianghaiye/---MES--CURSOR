@@ -26,6 +26,16 @@
         </div>
       </div>
       <a-space :size="4" class="header-actions">
+        <!-- 跳转生产执行跟踪：按工单反查销售单并打开进度抽屉 -->
+        <a-button
+          v-if="variant === 'production' || variant === 'assembly'"
+          type="link"
+          size="small"
+          class="header-action-btn"
+          @click="openProductionExecutionTracking"
+        >
+          生产执行跟踪
+        </a-button>
         <a-button type="link" size="small" class="header-action-btn" @click="printModalOpen = true">
           <PrinterOutlined />
           打印
@@ -166,8 +176,10 @@
 
 <script setup>
 import { computed, defineAsyncComponent, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { Modal } from 'ant-design-vue'
 import { DownOutlined, PrinterOutlined, UpOutlined } from '@ant-design/icons-vue'
+import { useTabs } from '@/composables/useTabs'
 import { workOrderState } from '@/store/workOrderStore'
 import { qcWorkOrderState } from '@/store/qcWorkOrderStore'
 import { assemblyWorkOrderState } from '@/store/assemblyWorkOrderStore'
@@ -214,6 +226,8 @@ const WorkOrderOutboundInfoTab = defineAsyncComponent(
   () => import('./WorkOrderOutboundInfoTab.vue'),
 )
 
+const router = useRouter()
+const { openTab } = useTabs()
 const printModalOpen = ref(false)
 
 const props = defineProps({
@@ -237,6 +251,22 @@ const workOrder = computed(() => {
         : workOrderState.orders
   return list.find((o) => o.id === props.workOrderId)
 })
+
+/** 打开生产执行跟踪页，带工单号（页面内反查销售单并打开进度抽屉） */
+function openProductionExecutionTracking() {
+  const wo = workOrder.value
+  if (!wo) return
+  const code = wo.code || wo.orderNo || ''
+  const salesOrderNo = String(wo.sourceOrderNo || wo.salesOrderNo || '')
+    .split(/[,，\s]/)[0]
+    .trim()
+  const path = '/production/execution-tracking'
+  const query = {}
+  if (salesOrderNo) query.salesOrderNo = salesOrderNo
+  if (code) query.workOrderCode = code
+  openTab(path, '生产执行跟踪')
+  router.push({ path, query })
+}
 
 const hideBomRelatedTabs = computed(() => {
   const category = workOrder.value?.orderCategory

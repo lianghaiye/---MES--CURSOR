@@ -524,7 +524,7 @@ function openSalesSource(record) {
   background: #fff;
   padding: 12px 16px;
   border-radius: 8px;
-  margin-bottom: 12px;
+  margin-bottom: 8px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 

@@ -3,8 +3,9 @@
  * 字段标记 countByQty=true；录入值存为 { passQty, failQty }
  */
 
-export function isCountByQtyField(field = {}) {
-  return Boolean(field?.countByQty)
+/** 按数量统计开关已下线，不再按合格数/不合格数判定（旧标记一律忽略） */
+export function isCountByQtyField() {
+  return false
 }
 
 export function parseCountByQtyValue(raw) {

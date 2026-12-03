@@ -1,14 +1,23 @@
 /**
- * 列表表格字号三档（大 / 中 / 小）
- * - 全局：html[data-table-density] 作用于常见列表容器
- * - 局部：.table-density-wrap 仍可用
+ * 界面密度三档 · 列表表格字号 / 行高（强制）
+ * 与 html[data-table-density] 共用：large | medium | small（小为默认）
+ * 规范见 .cursor/rules/typography.mdc
  */
 
-html {
-  --td-body-size: 14px;
-  --td-body-lh: 22px;
-  --td-row-height: 48px;
-  --td-head-size: 13px;
+/* 未设置属性时回退到小（默认） */
+html,
+html[data-table-density='small'] {
+  /* 表体 = 正文档 */
+  --td-body-size: 12px;
+  --td-body-lh: 18px;
+  --fs-body: 12px;
+  --lh-body: 18px;
+  /* 表头可略小于表体 */
+  --td-head-size: 12px;
+  --td-head-lh: 18px;
+  --fs-table-head: 12px;
+  --lh-table-head: 18px;
+  --td-row-height: 40px;
   --td-text-1: #1f2329;
   --td-text-2: #4e5969;
   --td-text-3: #86909c;
@@ -17,15 +26,25 @@ html {
 html[data-table-density='medium'] {
   --td-body-size: 13px;
   --td-body-lh: 20px;
-  --td-row-height: 44px;
+  --fs-body: 13px;
+  --lh-body: 20px;
   --td-head-size: 12.5px;
+  --td-head-lh: 18px;
+  --fs-table-head: 12.5px;
+  --lh-table-head: 18px;
+  --td-row-height: 44px;
 }
 
-html[data-table-density='small'] {
-  --td-body-size: 12px;
-  --td-body-lh: 18px;
-  --td-row-height: 40px;
-  --td-head-size: 12px;
+html[data-table-density='large'] {
+  --td-body-size: 14px;
+  --td-body-lh: 22px;
+  --fs-body: 14px;
+  --lh-body: 22px;
+  --td-head-size: 13px;
+  --td-head-lh: 20px;
+  --fs-table-head: 13px;
+  --lh-table-head: 20px;
+  --td-row-height: 48px;
 }
 
 html[data-theme='dark'] {
@@ -37,21 +56,59 @@ html[data-theme='dark'] {
 .table-density-apply() {
   .ant-table-thead > tr > th {
     background: #f7f8fa !important;
-    height: 40px;
-    padding: 0 8px;
-    font-size: var(--td-head-size);
+    /* 压过 ant size=small 写死的 height，否则 padding 算出行高不生效 */
+    height: var(--td-row-height) !important;
+    min-height: var(--td-row-height) !important;
+    padding-top: calc((var(--td-row-height) - var(--td-head-lh, var(--lh-table-head))) / 2) !important;
+    padding-bottom: calc((var(--td-row-height) - var(--td-head-lh, var(--lh-table-head))) / 2) !important;
+    padding-left: 8px !important;
+    padding-right: 8px !important;
+    /* !important：压过各页 scoped 写死的 13px */
+    font-size: var(--fs-table-head, var(--td-head-size)) !important;
+    line-height: var(--lh-table-head, var(--td-head-lh)) !important;
     font-weight: 600;
     color: var(--td-text-2);
   }
 
-  .ant-table-tbody > tr > td {
-    font-size: var(--td-body-size);
-    line-height: var(--td-body-lh);
-    padding-top: calc((var(--td-row-height) - var(--td-body-lh)) / 2);
-    padding-bottom: calc((var(--td-row-height) - var(--td-body-lh)) / 2);
+  /* 排除 ant 测宽行：强制行高会把 measure-row 撑成表头下空白行 */
+  .ant-table-tbody > tr:not(.ant-table-measure-row) > td {
+    /* 表体必须跟正文同一档，禁止页面再写死 13px/14px */
+    font-size: var(--fs-body, var(--td-body-size)) !important;
+    line-height: var(--lh-body, var(--td-body-lh)) !important;
+    /* 同上：ant 小表固定 height 会吃掉 padding，直接锁行高 token */
+    height: var(--td-row-height) !important;
+    min-height: var(--td-row-height) !important;
+    padding-top: calc((var(--td-row-height) - var(--lh-body, var(--td-body-lh))) / 2) !important;
+    padding-bottom: calc((var(--td-row-height) - var(--lh-body, var(--td-body-lh))) / 2) !important;
     padding-left: 8px;
     padding-right: 8px;
     color: var(--td-text-1);
+  }
+
+  /* scroll.x 时 ant 插入的测宽行：压成不可见，避免表头下多一条空白 */
+  .ant-table-tbody > tr.ant-table-measure-row,
+  .ant-table-tbody > tr.ant-table-measure-row > td {
+    height: 0 !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    font-size: 0 !important;
+    line-height: 0 !important;
+    overflow: hidden !important;
+  }
+
+  /* 操作列链接：跟表体，不要另用小号 */
+  .ant-table-tbody > tr > td .ant-btn-link,
+  .ant-table-tbody > tr > td .link-code,
+  .ant-table-tbody > tr > td a {
+    font-size: inherit !important;
+    line-height: inherit !important;
+  }
+
+  /* 单元格 Tag：略小于表体 */
+  .ant-table-tbody > tr > td .ant-tag {
+    font-size: var(--fs-tag, 12px) !important;
+    line-height: var(--lh-tag, 18px) !important;
   }
 
   .ant-table-tbody > tr:hover > td {

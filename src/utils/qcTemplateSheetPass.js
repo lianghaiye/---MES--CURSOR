@@ -94,7 +94,7 @@ function hasEvaluableStandard(field = {}) {
     const children = field.children || []
     return children.some((c) => hasEvaluableStandard(c))
   }
-  if (field.countByQty) return true
+  // 按数量统计已下线，不再单凭该标记视为可判定项
   const rule = String(field.judgeRule || '').trim()
   if (rule && rule !== 'none') return true
   return Boolean(String(buildStandardText(field) || '').trim())

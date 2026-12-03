@@ -1,7 +1,7 @@
 <template>
   <a-layout-sider
     class="app-sidebar"
-    :width="160"
+    :width="sidebarWidth"
     :collapsed-width="0"
     breakpoint="lg"
     collapsible
@@ -23,6 +23,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { Badge } from 'ant-design-vue'
 import { sideMenus, resolveModuleKey, findSideMenuItemByPath } from '@/config/menus'
 import { useTabs } from '@/composables/useTabs'
+import { useTableDensity } from '@/composables/useTableDensity'
 import { useWorkOrderMenuBadges } from '@/composables/useWorkOrderMenuBadges'
 import { functionParamState, isPendingPurchaseListEnabled } from '@/store/functionParamStore'
 
@@ -31,15 +32,23 @@ const router = useRouter()
 const { openTab, getTabNavigateTo } = useTabs()
 const collapsed = ref(false)
 const { badges } = useWorkOrderMenuBadges()
+const { density } = useTableDensity()
 const openKeys = ref([])
+
+/** 侧栏宽度随系统字号加宽，与 --sidebar-width 对齐 */
+const SIDEBAR_WIDTH_BY_DENSITY = { small: 160, medium: 172, large: 188 }
+const sidebarWidth = computed(
+  () => SIDEBAR_WIDTH_BY_DENSITY[density.value] ?? SIDEBAR_WIDTH_BY_DENSITY.small,
+)
 
 const moduleKey = computed(() => resolveModuleKey(route.path))
 
+/** 文案可省略，角标不压缩，避免大号时红点被侧栏裁切 */
 function renderLabel(item) {
   const count = badges.value[item.path] || 0
   if (count > 0) {
     return h('span', { class: 'menu-label-with-badge' }, [
-      item.label,
+      h('span', { class: 'menu-label-text' }, item.label),
       h(Badge, {
         count,
         size: 'small',
@@ -149,23 +158,51 @@ function onMenuClick({ key }) {
   :deep(.ant-menu) {
     border-inline-end: none;
     flex: 1;
+    /* 侧栏与顶栏一级菜单同级：--fs-nav */
+    font-size: var(--fs-nav, 16px);
+  }
+
+  :deep(.ant-menu-item),
+  :deep(.ant-menu-submenu-title) {
+    font-size: var(--fs-nav, 16px) !important;
+    line-height: var(--lh-nav, 24px) !important;
+    /* 行高随 nav，避免大号字塞进 ant 默认 40px 显得挤 */
+    height: calc(var(--lh-nav, 24px) + 16px) !important;
+    /* 给右侧角标留出内边距，避免贴边被 overflow 裁切 */
+    padding-inline-end: 12px !important;
+  }
+
+  /* ant 默认 title-content 会 hidden，角标容易被切半边 */
+  :deep(.ant-menu-title-content) {
+    overflow: visible;
+    width: 100%;
   }
 
   :deep(.menu-label-with-badge) {
-    display: inline-flex;
+    display: flex;
     align-items: center;
     gap: 6px;
     width: 100%;
-    justify-content: space-between;
-    padding-right: 4px;
+    min-width: 0;
+  }
+
+  :deep(.menu-label-text) {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   :deep(.menu-badge) {
+    flex-shrink: 0;
+
     .ant-badge-count {
       min-width: 16px;
-      height: 16px;
-      line-height: 16px;
-      font-size: 10px;
+      height: var(--lh-tag, 18px);
+      line-height: var(--lh-tag, 18px);
+      /* 角标略小于菜单，不抢视线 */
+      font-size: var(--fs-tag, 12px) !important;
       padding: 0 4px;
       box-shadow: none;
     }

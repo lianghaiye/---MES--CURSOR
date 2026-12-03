@@ -485,7 +485,7 @@ export default { name: 'WorkbenchContentAdminView' }
 }
 
 .toolbar-row {
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 
 .danger-link {

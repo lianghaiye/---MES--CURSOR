@@ -50,7 +50,8 @@ function systemPrefersDark() {
 /** @type {{ theme: 'light'|'dark'|'system', tableDensity: 'large'|'medium'|'small' }} */
 const state = reactive({
   theme: 'light',
-  tableDensity: 'large',
+  // 默认小号，与 typography「小（默认）」一致
+  tableDensity: 'small',
 })
 
 let mediaQuery = null
@@ -66,7 +67,7 @@ function applyToDocument() {
   const root = document.documentElement
   const effective = resolveEffectiveTheme()
   root.setAttribute('data-theme', effective)
-  root.setAttribute('data-table-density', normalizeDensity(state.tableDensity, 'large'))
+  root.setAttribute('data-table-density', normalizeDensity(state.tableDensity, 'small'))
   root.classList.toggle('theme-dark', effective === 'dark')
 }
 
@@ -91,7 +92,7 @@ export function initUiAppearance() {
   const stored = readStored()
   if (stored) {
     state.theme = normalizeTheme(stored.theme)
-    state.tableDensity = normalizeDensity(stored.tableDensity, 'large')
+    state.tableDensity = normalizeDensity(stored.tableDensity, 'small')
   }
   bindSystemThemeListener()
   applyToDocument()
@@ -104,7 +105,7 @@ export function setTheme(theme) {
 }
 
 export function setTableDensity(density) {
-  state.tableDensity = normalizeDensity(density, 'large')
+  state.tableDensity = normalizeDensity(density, 'small')
   persist()
   applyToDocument()
 }
@@ -116,7 +117,7 @@ export const effectiveTheme = computed(() => resolveEffectiveTheme())
 export const isDarkTheme = computed(() => resolveEffectiveTheme() === 'dark')
 
 export const tableDensityClass = computed(
-  () => `table-density--${normalizeDensity(state.tableDensity, 'large')}`,
+  () => `table-density--${normalizeDensity(state.tableDensity, 'small')}`,
 )
 
 export { TABLE_DENSITY_LEVELS }

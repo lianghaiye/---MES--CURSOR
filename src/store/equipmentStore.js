@@ -154,27 +154,127 @@ export function listCategorySelectOptions() {
   return uniq.map((n) => ({ label: n, value: n }))
 }
 
-/** 概览 KPI */
+/**
+ * 设备概览聚合（对齐原型一屏结构）
+ * 完好率 = 在用 / (总数 - 报废)；今日任务含点检+保养
+ */
 export function getEquipmentOverview() {
   const devices = equipmentState.devices
   const today = dayjs().format('YYYY-MM-DD')
-  const pendingInsp = equipmentState.inspectionTasks.filter(
-    (t) => t.status === INSPECTION_TASK_STATUS.PENDING && t.planDate === today,
+  const inUse = devices.filter((d) => d.status === EQUIPMENT_STATUS.IN_USE).length
+  const idle = devices.filter((d) => d.status === EQUIPMENT_STATUS.IDLE).length
+  const repairing = devices.filter((d) => d.status === EQUIPMENT_STATUS.REPAIRING).length
+  const scrapped = devices.filter((d) => d.status === EQUIPMENT_STATUS.SCRAPPED).length
+  const activeTotal = Math.max(devices.length - scrapped, 1)
+  const intactRate = Math.round((inUse / activeTotal) * 100)
+
+  const todayInsp = equipmentState.inspectionTasks.filter((t) => t.planDate === today)
+  const inspDone = todayInsp.filter(
+    (t) =>
+      t.status === INSPECTION_TASK_STATUS.DONE || t.status === INSPECTION_TASK_STATUS.ABNORMAL,
   ).length
-  const pendingMaintain = equipmentState.maintainOrders.filter(
+  const inspPending = todayInsp.filter((t) => t.status === INSPECTION_TASK_STATUS.PENDING).length
+  const inspTotal = todayInsp.length
+
+  const todayMaintain = equipmentState.maintainOrders.filter(
+    (o) => o.planDate === today || String(o.executedAt || '').startsWith(today),
+  )
+  // 无今日计划日的也把待执行算进今日待办口径
+  const maintainPendingAll = equipmentState.maintainOrders.filter(
     (o) => o.status === MAINTAIN_ORDER_STATUS.PENDING,
+  )
+  const maintainDoneToday = equipmentState.maintainOrders.filter(
+    (o) => o.status === MAINTAIN_ORDER_STATUS.DONE && String(o.executedAt || '').startsWith(today),
   ).length
-  const pendingRepair = equipmentState.repairOrders.filter(
-    (o) => o.status === REPAIR_STATUS.PENDING,
+  const maintainPending = maintainPendingAll.length
+  const maintainTotal = maintainDoneToday + maintainPending
+
+  const abnormalTasks = equipmentState.inspectionTasks.filter(
+    (t) => t.status === INSPECTION_TASK_STATUS.ABNORMAL,
+  )
+  const closedFromAbnormal = equipmentState.repairOrders.filter(
+    (r) => r.source === '点检异常' && r.status === REPAIR_STATUS.CLOSED,
   ).length
+  const openAbnormalRepairs = equipmentState.repairOrders.filter(
+    (r) =>
+      r.source === '点检异常' &&
+      r.status !== REPAIR_STATUS.CLOSED,
+  ).length
+  const loopTotal = Math.max(abnormalTasks.length, closedFromAbnormal + openAbnormalRepairs)
+  const loopDone = closedFromAbnormal
+
+  const todayTaskDone = inspDone + maintainDoneToday
+  const todayTaskPending = inspPending + maintainPending
+  const todayTaskTotal = todayTaskDone + todayTaskPending
+
+  const openRepairs = equipmentState.repairOrders.filter(
+    (r) => r.status !== REPAIR_STATUS.CLOSED,
+  )
+  const pendingRepair = openRepairs.filter((r) => r.status === REPAIR_STATUS.PENDING).length
+
+  // 最近动态：点检完成 / 保养完成 / 报修，按时间倒序取 4 条
+  const activities = []
+  equipmentState.inspectionTasks
+    .filter((t) => t.executedAt)
+    .forEach((t) => {
+      activities.push({
+        who: t.executor || '操作工',
+        text: `扫码点检 ${t.deviceCode}`,
+        time: t.executedAt,
+        tag:
+          t.status === INSPECTION_TASK_STATUS.ABNORMAL ? '异常' : '已完成',
+        tagColor: t.status === INSPECTION_TASK_STATUS.ABNORMAL ? 'warning' : 'success',
+        sort: t.executedAt,
+      })
+    })
+  equipmentState.maintainOrders
+    .filter((o) => o.executedAt)
+    .forEach((o) => {
+      activities.push({
+        who: o.executor || '操作工',
+        text: `扫码保养 ${o.deviceCode}`,
+        time: o.executedAt,
+        tag: '已完成',
+        tagColor: 'success',
+        sort: o.executedAt,
+      })
+    })
+  equipmentState.repairOrders.forEach((r) => {
+    activities.push({
+      who: r.reporter || '报修人',
+      text: `扫码报修 ${r.deviceCode}`,
+      time: r.reportedAt || r.createdAt,
+      tag: r.status === REPAIR_STATUS.CLOSED ? '已关闭' : '已转工单',
+      tagColor: r.status === REPAIR_STATUS.CLOSED ? 'default' : 'processing',
+      sort: r.reportedAt || r.createdAt,
+    })
+  })
+  activities.sort((a, b) => String(b.sort).localeCompare(String(a.sort)))
+
   return {
     deviceTotal: devices.length,
-    inUse: devices.filter((d) => d.status === EQUIPMENT_STATUS.IN_USE).length,
-    repairing: devices.filter((d) => d.status === EQUIPMENT_STATUS.REPAIRING).length,
-    idle: devices.filter((d) => d.status === EQUIPMENT_STATUS.IDLE).length,
-    pendingInsp,
-    pendingMaintain,
+    inUse,
+    idle,
+    repairing,
+    scrapped,
+    intactRate,
+    qrCovered: devices.filter((d) => d.code).length,
+    todayTaskTotal,
+    todayTaskDone,
+    todayTaskPending,
+    inspDone,
+    inspTotal: Math.max(inspTotal, inspDone + inspPending),
+    maintainDone: maintainDoneToday,
+    maintainTotal: Math.max(maintainTotal, 1),
+    loopDone,
+    loopTotal: Math.max(loopTotal, 1),
+    pendingInsp: inspPending,
+    pendingMaintain: maintainPending,
     pendingRepair,
+    openRepairCount: openRepairs.length,
+    openRepairs: openRepairs.slice(0, 5),
+    recentActivities: activities.slice(0, 4),
+    updatedAt: dayjs().format('MM-DD HH:mm'),
   }
 }
 

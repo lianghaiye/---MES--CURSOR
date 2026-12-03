@@ -3,7 +3,26 @@
  * 用法：根节点加 class="list-page"（可与业务页 class 并存）
  * 结构：.filter-card → .toolbar-row → .summary-bar（可选）→ .table-card
  * 勿再外包一层 .list-panel 白盒（会与 toolbar-row / table-card 叠层）
+ *
+ * 白盒垂直间距统一 8px（list-page-zones / 设计规范 4.2）
+ * 全局兜底：凡使用 .filter-card 的列表检索区，间距一律 8px
  */
+.filter-card {
+  margin-bottom: 8px !important;
+}
+
+/* 设备模块列表用 flex gap:8，勿再叠 margin */
+.eq-page > .filter-card,
+.eq-page > .table-card,
+.eq-page > .toolbar-row {
+  margin-bottom: 0 !important;
+}
+
+.stats-card,
+.stat-cards {
+  margin-bottom: 8px;
+}
+
 .list-page {
   margin: -12px;
   padding: 12px;
@@ -15,7 +34,7 @@
 
 .list-page .filter-card {
   padding: 12px 16px;
-  margin-bottom: 8px;
+  margin-bottom: 8px !important;
   background: #fff;
   border: 1px solid var(--divider, #e5e6eb);
   border-radius: 6px;
@@ -31,16 +50,16 @@
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 
+/* 字号/行高/行距交给 table-density.less 的 --td-*，此处禁止再写死 13px */
 .list-page .table-card .ant-table-thead > tr > th {
   background: #fafafa;
   font-weight: 500;
-  padding: 8px;
-  font-size: 13px;
 }
 
 .list-page .table-card .ant-table-tbody > tr > td {
-  padding: 6px 8px;
-  font-size: 13px;
+  /* 仅保留水平内边距；上下 padding 由密度档位控制 */
+  padding-left: 8px;
+  padding-right: 8px;
 }
 
 /**

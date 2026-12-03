@@ -22,7 +22,7 @@
         <div class="panel-divider" />
         <div class="panel-section">
           <div class="panel-title">系统字号</div>
-          <div class="panel-hint">控制列表表格字号与行高</div>
+          <div class="panel-hint">控制顶栏、侧栏、标签与列表表格字号</div>
           <a-radio-group
             :value="uiAppearanceState.tableDensity"
             class="panel-options"
@@ -54,7 +54,8 @@ import {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 18px;
+  /* 顶栏图标约等于一级菜单字号 */
+  font-size: var(--fs-nav, 16px);
   color: var(--primary, #1677ff);
   cursor: pointer;
   line-height: 1;

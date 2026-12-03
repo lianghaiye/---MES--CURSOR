@@ -502,6 +502,7 @@ function upsertEcnDemoWorkOrder(orders, spec) {
 
 function ensureEcnCoverDemoWorkOrders(orders) {
   // —— 待执行 ECN-DEMO-COVER：旧料仍有可处置单据，尚无新料工单 ——
+  // salesLineId 挂销售主产品行，便于生产执行跟踪区分主产品 vs BOM 工单制品
   const coverSpecs = [
     {
       id: 'wo-ecn-cover-impeller',
@@ -512,6 +513,7 @@ function ensureEcnCoverDemoWorkOrders(orders) {
       planQty: 1,
       scheduleQty: 1,
       sourceOrderNo: ECN_COVER_DEMO_SO,
+      salesLineId: 'line-seed-1a',
       remark: 'ECN-DEMO-COVER：叶轮改用量·执行中（默认可强制作废或暂不处理）',
     },
     {
@@ -522,6 +524,7 @@ function ensureEcnCoverDemoWorkOrders(orders) {
       status: '待下发',
       planQty: 1,
       sourceOrderNo: ECN_COVER_DEMO_SO,
+      salesLineId: 'line-seed-1a',
       remark: 'ECN-DEMO-COVER：泵体改用量·待下发（默认可更新数量）',
     },
     {
@@ -532,6 +535,7 @@ function ensureEcnCoverDemoWorkOrders(orders) {
       status: '待下发',
       planQty: 1,
       sourceOrderNo: ECN_COVER_DEMO_SO,
+      salesLineId: 'line-seed-1a',
       remark: 'ECN-DEMO-COVER：换料·旧泵轴待下发可作废',
     },
     {
@@ -543,6 +547,7 @@ function ensureEcnCoverDemoWorkOrders(orders) {
       planQty: 1,
       scheduleQty: 1,
       sourceOrderNo: ECN_COVER_DEMO_SO,
+      salesLineId: 'line-seed-1a',
       remark: 'ECN-DEMO-COVER：替换父件·执行中可强制作废',
     },
     {
@@ -553,6 +558,7 @@ function ensureEcnCoverDemoWorkOrders(orders) {
       status: '待下发',
       planQty: 1,
       sourceOrderNo: ECN_COVER_DEMO_SO,
+      salesLineId: 'line-seed-1a',
       remark: 'ECN-DEMO-COVER：替换子树·下级动环待下发可作废',
     },
   ]

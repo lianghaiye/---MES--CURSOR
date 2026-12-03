@@ -20,23 +20,31 @@ body,
 }
 
 /*
- * 紧凑缩放挂在主内容区，不要挂 html。
- * html { zoom } 会导致顶栏 Menu「…」/ Dropdown 定位错位，表现为点了没反应。
+ * 顶栏 + 主内容区同一 zoom，避免顶栏（未缩放）相对页签/侧栏（已缩放）视觉偏大。
+ * 不要挂 html：html { zoom } 会导致顶栏 Menu「…」/ Dropdown 定位错位。
+ * 顶栏溢出菜单已挂 document.body（见 AppHeader.menuPopupContainer）。
  */
-.main-layout .main-body {
+.main-layout > .app-header,
+.main-layout > .main-body {
   zoom: 0.8;
+}
+
+.main-layout > .main-body {
   /*
-   * 缩放后的视口高度：zoom 内 100vh 不随缩放变化，页面里写 calc(100vh - Npx) 会比可视区矮 20%，
-   * 底部出现空档。页面统一写 calc(var(--vh-z, 100vh) - Npx)；
-   * 100vh / 0.8 还原到缩放坐标，-21px 是原 112px 偏移在缩放后的校正（顶栏/标签栏不在 zoom 内）。
-   * 弹窗等 teleport 到 body 的内容取不到该变量，会回退到 100vh，保持原行为。
+   * 缩放后的视口高度：zoom 内 100vh 不随缩放变化。
+   * 顶栏已同 zoom，按 --header-height 在缩放坐标中扣除。
+   * 弹窗 teleport 到 body 取不到该变量，回退 100vh。
    */
-  --vh-z: calc(100vh / 0.8 - 21px);
+  --vh-z: calc(100vh / 0.8 - var(--header-height, 56px));
 }
 
 @media print {
-  .main-layout .main-body {
+  .main-layout > .app-header,
+  .main-layout > .main-body {
     zoom: 1;
+  }
+
+  .main-layout > .main-body {
     --vh-z: 100vh;
   }
 }
@@ -57,5 +65,6 @@ body,
 @import './detail-page-header.less';
 @import './theme.less';
 @import './table-density.less';
+@import './chrome-typography.less';
 @import './modal-layout.less';
 @import './form-control-height.less';

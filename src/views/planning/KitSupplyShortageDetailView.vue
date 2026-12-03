@@ -560,7 +560,7 @@ watch(
 }
 
 .filter-card {
-  margin-bottom: 12px;
+  margin-bottom: 8px;
   padding: 12px 16px;
   background: #fff;
   border: 1px solid var(--divider, #e5e6eb);

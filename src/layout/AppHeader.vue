@@ -202,8 +202,9 @@ async function handleLogout() {
   align-items: center;
   justify-content: space-between;
   flex-shrink: 0;
-  height: 56px;
-  line-height: 56px;
+  /* 壳高随系统字号：大 56 / 中 52 / 小 48 */
+  height: var(--header-height, 56px);
+  line-height: var(--header-height, 56px);
   padding: 0 16px;
   background: var(--header-bg, #fff);
   border-bottom: 1px solid var(--divider, #f0f0f0);
@@ -220,7 +221,8 @@ async function handleLogout() {
 }
 
 .logo {
-  font-size: 20px;
+  font-size: var(--fs-logo, 20px);
+  line-height: var(--lh-logo, 28px);
   font-weight: 700;
   color: var(--primary, #1677ff);
   margin-right: 16px;
@@ -232,12 +234,21 @@ async function handleLogout() {
   flex: 1 1 auto;
   min-width: 0;
   border-bottom: none;
-  line-height: 54px;
+  /* 与顶栏同高，避免菜单行与壳高错位 */
+  line-height: var(--header-height, 56px);
+  font-size: var(--fs-nav, 16px);
+
+  :deep(.ant-menu-item),
+  :deep(.ant-menu-submenu-title) {
+    font-size: var(--fs-nav, 16px) !important;
+    line-height: var(--lh-nav, 24px) !important;
+  }
 
   :deep(.ant-menu-overflowed-indicator),
   :deep(.ant-menu-submenu-title) {
     .anticon {
-      font-size: 16px;
+      /* 「…」/ 图标约等于一级菜单字号 */
+      font-size: var(--fs-nav, 16px);
     }
   }
 }
@@ -250,7 +261,7 @@ async function handleLogout() {
 }
 
 .header-icon {
-  font-size: 18px;
+  font-size: var(--fs-nav, 16px);
   color: var(--primary, #1677ff);
   cursor: pointer;
 }
@@ -263,7 +274,8 @@ async function handleLogout() {
 }
 
 .username {
-  font-size: 13px;
+  font-size: var(--fs-body, 14px);
+  line-height: var(--lh-body, 22px);
   color: var(--text-1, rgba(0, 0, 0, 0.85));
   max-width: 120px;
   overflow: hidden;
@@ -287,6 +299,9 @@ async function handleLogout() {
 
   .ant-menu-item {
     min-width: 120px;
+    /* 溢出「…」下拉与一级菜单同字号 */
+    font-size: var(--fs-nav, 16px) !important;
+    line-height: var(--lh-nav, 24px) !important;
   }
 }
 

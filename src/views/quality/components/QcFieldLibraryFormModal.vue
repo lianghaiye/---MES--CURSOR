@@ -302,7 +302,7 @@ function handleSave() {
     ...form,
     options,
     passOptions: form.passOptions || [],
-    countByQty: form.type === 'composite' ? false : Boolean(form.countByQty),
+    countByQty: false,
   })
   const complex = pickComplexFieldProps({ ...form, children })
   const payload = {

@@ -330,10 +330,9 @@ export const mockQcTemplates = [
           name: '外观检查',
           type: 'text',
           judgeRule: QC_FIELD_JUDGE_RULE.NONE,
-          countByQty: true,
           keyForSheetPass: true,
           sortOrder: 10,
-          placeholder: '按件数填写合格/不合格数',
+          placeholder: '请填写外观检查',
         },
         {
           code: 'QC_HARDNESS',
@@ -762,9 +761,8 @@ export const mockQcTemplates = [
           name: '回货外观',
           type: 'text',
           judgeRule: QC_FIELD_JUDGE_RULE.NONE,
-          countByQty: true,
           sortOrder: 10,
-          placeholder: '按件数填写合格/不合格数',
+          placeholder: '请填写回货外观',
         },
         {
           code: 'QC_WX_DIM',

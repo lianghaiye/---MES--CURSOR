@@ -1374,7 +1374,7 @@ function saveField() {
     ...fieldForm,
     options: optionValues,
     passOptions: fieldForm.passOptions || [],
-    countByQty: fieldForm.type === 'composite' ? false : Boolean(fieldForm.countByQty),
+    countByQty: false,
   })
   const complex = pickComplexFieldProps({ ...fieldForm, children })
   const payload = {

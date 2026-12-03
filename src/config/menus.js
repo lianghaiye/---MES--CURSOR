@@ -120,6 +120,11 @@ export const sideMenus = {
       path: '/production/arrival-tracking',
     },
     {
+      key: 'production-execution',
+      label: '生产执行跟踪',
+      path: '/production/execution-tracking',
+    },
+    {
       key: 'kit-supply',
       label: '齐套与供应进度',
       path: '/production/kit-supply',
@@ -559,6 +564,7 @@ export const routeTitles = {
   '/production/finished-inbound/create': '申请成品入库',
   '/production/finished-inbound/:id': '成品入库申请详情',
   '/production/arrival-tracking': '到货跟踪',
+  '/production/execution-tracking': '生产执行跟踪',
   '/production/kit-supply': '齐套与供应进度',
   '/production/kit-supply/shortage/:rowId': '齐套缺件明细',
   '/production/demand-calculation': '需求计算',
