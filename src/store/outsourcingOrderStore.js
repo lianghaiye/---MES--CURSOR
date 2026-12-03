@@ -8,6 +8,7 @@ import {
   generateOutsourcingOrderNo,
   recalcOutsourcingTotals,
 } from '@/mock/outsourcingOrders'
+import { ensureExecTrackingDemoOutsourcingOrders } from '@/mock/execTrackingPurchaseOutsourceDemoSeed'
 import {
   calcWxHeaderIssueStatus,
   calcWxHeaderReturnStatus,
@@ -133,7 +134,7 @@ function ensureEcnCoverDemoOutsourcingOrders(orders) {
 }
 
 export const outsourcingOrderState = reactive({
-  orders: ensureEcnCoverDemoOutsourcingOrders(initOrders()),
+  orders: ensureExecTrackingDemoOutsourcingOrders(ensureEcnCoverDemoOutsourcingOrders(initOrders())),
 })
 
 watch(

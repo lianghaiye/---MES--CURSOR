@@ -440,6 +440,12 @@ const routes = [
         meta: { title: '销售明细' },
       },
       {
+        path: 'sales/order-execution',
+        name: 'sales-order-execution',
+        component: () => import('@/views/sales/SalesOrderExecutionTrackingView.vue'),
+        meta: { title: '订单执行跟踪' },
+      },
+      {
         path: 'sales/pending-ship',
         name: 'sales-pending-ship',
         component: () => import('@/views/sales/PendingShipListView.vue'),

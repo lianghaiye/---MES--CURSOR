@@ -75,6 +75,7 @@ import { ensureShipAccessoryProduceDemoSalesOrders } from '@/mock/shipAccessoryP
 import { ensureSalesApprovalDemoSalesOrders } from '@/mock/salesApprovalDemoSeed'
 import { ensureSalesOrderChangeFullDiffDemoSalesOrders } from '@/mock/salesOrderChangeFullDiffDemoSeed'
 import { ensurePaymentLinkDemoSalesOrders } from '@/mock/paymentLinkDemoSeed'
+import { ensureExecTrackingDemoSalesOrders } from '@/mock/execTrackingPurchaseOutsourceDemoSeed'
 import { persistJson } from '@/utils/safeStorage'
 
 const STORAGE_KEY = 'i_doms_sales_orders'
@@ -134,15 +135,17 @@ function persist() {
 function loadInitialSalesOrders() {
   ensureEcnDemoBootstrap()
   const orders = migrateSalesOrderStatuses(loadFromStorage() || buildMockSalesOrders(mockProducts))
-  return ensurePaymentLinkDemoSalesOrders(
-    ensureSalesOrderChangeFullDiffDemoSalesOrders(
-      ensureSalesApprovalDemoSalesOrders(
-        ensureShipAccessoryProduceDemoSalesOrders(
-          ensureShipAccessoryDemoSalesOrders(
-            ensureIndustrialLabelDemoSalesOrder(
-              ensureScatterEbomShipDemoSalesOrders(
-                ensureDedicatedShipDemoSalesOrders(
-                  ensureSalesLineShipInfoDemoSalesOrders(hydrateApprovedSelfProdOrders(orders)),
+  return ensureExecTrackingDemoSalesOrders(
+    ensurePaymentLinkDemoSalesOrders(
+      ensureSalesOrderChangeFullDiffDemoSalesOrders(
+        ensureSalesApprovalDemoSalesOrders(
+          ensureShipAccessoryProduceDemoSalesOrders(
+            ensureShipAccessoryDemoSalesOrders(
+              ensureIndustrialLabelDemoSalesOrder(
+                ensureScatterEbomShipDemoSalesOrders(
+                  ensureDedicatedShipDemoSalesOrders(
+                    ensureSalesLineShipInfoDemoSalesOrders(hydrateApprovedSelfProdOrders(orders)),
+                  ),
                 ),
               ),
             ),

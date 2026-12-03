@@ -9,6 +9,7 @@ import {
 import { ensureCrossDemoPurchaseOrders } from '@/mock/crossModuleDemoSeed'
 import { ensureSettleUnitDemoPurchaseOrders } from '@/mock/settleUnitPurchaseDemoSeed'
 import { ensurePeriodSettleDemoPurchaseOrders } from '@/mock/periodSettleDemoSeed'
+import { ensureExecTrackingDemoPurchaseOrders } from '@/mock/execTrackingPurchaseOutsourceDemoSeed'
 import { round4 } from '@/utils/purchaseMerge'
 import { roundNumber } from '@/utils/numberFormat'
 import {
@@ -67,8 +68,10 @@ function persist() {
 
 function initPurchaseOrders() {
   const base = shouldReseed() ? clonePurchaseOrders() : loadFromStorage() || clonePurchaseOrders()
-  const orders = ensurePeriodSettleDemoPurchaseOrders(
-    ensureSettleUnitDemoPurchaseOrders(ensureCrossDemoPurchaseOrders(base)),
+  const orders = ensureExecTrackingDemoPurchaseOrders(
+    ensurePeriodSettleDemoPurchaseOrders(
+      ensureSettleUnitDemoPurchaseOrders(ensureCrossDemoPurchaseOrders(base)),
+    ),
   )
   orders.forEach((order) => {
     if (!order || order.status === '草稿') {
