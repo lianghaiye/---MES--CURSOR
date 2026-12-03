@@ -295,9 +295,6 @@
           <template v-else-if="column.key === 'shippedQty'">
             {{ record.shippedQtyText }}
           </template>
-          <template v-else-if="column.key === 'unshippedQty'">
-            {{ formatQty(record.unshippedQty) }}
-          </template>
           <template v-else-if="column.key === 'lineDeliveryStatus'">
             <a-tag :color="salesDeliveryStatusColor(record.lineDeliveryStatus)">{{
               record.lineDeliveryStatus || '未发货'
@@ -890,7 +887,7 @@ const baseColumns = [
 
 /**
  * 明细视图列：单据级字段 + 行级物料 / 发货履约（对齐采购订单 + 销售明细列）
- * 独立列显隐键 sales-order-detail-v3
+ * 独立列显隐键 sales-order-detail-v4（去掉未发数量）
  */
 
 /** 已发数量列：已出库（确认出库）/ 已发货（含待出库申请占用） */
@@ -911,7 +908,6 @@ const detailBaseColumns = [
   { title: '销售数量', key: 'lineSalesQty', width: 120, align: 'right' },
   // 单元格展示「已出库/已发货」；表头有问号说明
   { title: '已发数量', key: 'shippedQty', width: 120, align: 'right' },
-  { title: '未发数量', key: 'unshippedQty', width: 90, align: 'right' },
   { title: '行发货状态', key: 'lineDeliveryStatus', width: 100 },
   { title: '交付方式', key: 'deliveryMode', dataIndex: 'deliveryMode', width: 100 },
   { title: '库存履约', key: 'stockFulfillmentMode', width: 140, ellipsis: true },
@@ -948,7 +944,7 @@ const {
   displayColumns: detailDisplayColumns,
   tableScrollX: detailTableScrollX,
   defaultColumnSettings: detailDefaultColumnSettings,
-} = useTableColumnSettings('sales-order-detail-v3', detailBaseColumns, { minScrollX: 3600 })
+} = useTableColumnSettings('sales-order-detail-v4', detailBaseColumns, { minScrollX: 3600 })
 
 /** 已发数量展示：已出库 / 已发货 */
 function formatShippedQtyText(outboundQty, appliedQty) {
@@ -1074,7 +1070,6 @@ const detailRows = computed(() => {
         shippedQty: null,
         appliedShipQty: null,
         shippedQtyText: '—/—',
-        unshippedQty: null,
         lineDeliveryStatus: '未发货',
         deliveryMode: '—',
         stockFulfillmentModeLabel: '—',
@@ -1090,10 +1085,9 @@ const detailRows = computed(() => {
     lines.forEach((line, idx) => {
       const unit = line.unit || ''
       const salesQty = Number(line.salesQty ?? line.qty) || 0
-      // 已出库=确认出库；已发货=占用（含待出库）；未发仍按确认出库相对销售数量
+      // 已出库=确认出库；已发货=占用（含待出库）
       const shippedQty = calcSalesLineShippedQty(o, line)
       const appliedShipQty = calcSalesLineAppliedShipQty(o, line)
-      const unshippedQty = Math.max(0, salesQty - shippedQty)
       const unitPrice = Number(line.unitPriceInTax ?? line.unitPriceExTax) || 0
       const lineAmount =
         line.totalPriceInTax != null
@@ -1111,7 +1105,6 @@ const detailRows = computed(() => {
         shippedQty,
         appliedShipQty,
         shippedQtyText: formatShippedQtyText(shippedQty, appliedShipQty),
-        unshippedQty,
         lineDeliveryStatus: resolveSalesLineDeliveryStatus(o, line),
         deliveryMode: normalizeDeliveryMode(line, o),
         stockFulfillmentModeLabel: stockFulfillmentModeLabel(line.stockFulfillmentMode),
