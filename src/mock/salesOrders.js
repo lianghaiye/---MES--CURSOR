@@ -218,7 +218,27 @@ export function cloneSalesOrders() {
   return JSON.parse(JSON.stringify(mockSalesOrders))
 }
 
+/** 明细行文本是否包含关键字（忽略大小写） */
+function lineTextIncludes(line, fields, keyword) {
+  const kw = String(keyword || '')
+    .trim()
+    .toLowerCase()
+  if (!kw) return true
+  return fields.some((key) =>
+    String(line?.[key] || '')
+      .toLowerCase()
+      .includes(kw),
+  )
+}
+
 export function filterSalesOrders(list, filters) {
+  const productName = String(filters.productName || '').trim()
+  const productCode = String(filters.productCode || '').trim()
+  const specModel = String(filters.specModel || '').trim()
+  const material = String(filters.material || '').trim()
+  // 产品类条件：任一明细同时满足已填项即可命中整单
+  const hasLineFilter = Boolean(productName || productCode || specModel || material)
+
   return list.filter((order) => {
     if (filters.orderNo && !order.orderNo.includes(filters.orderNo)) return false
     if (filters.contractNo && !(order.contractNo || '').includes(filters.contractNo)) return false
@@ -234,6 +254,29 @@ export function filterSalesOrders(list, filters) {
         dayjs(order.documentDate).isAfter(end, 'day')
       )
         return false
+    }
+    // 交货日期：任一明细行的 deliveryDate 落在区间内即命中整单
+    if (filters.deliveryDateRange?.length === 2) {
+      const [start, end] = filters.deliveryDateRange
+      const lines = order.lineItems || []
+      const hit = lines.some((line) => {
+        if (!line?.deliveryDate) return false
+        const d = dayjs(line.deliveryDate)
+        if (!d.isValid()) return false
+        return !d.isBefore(start, 'day') && !d.isAfter(end, 'day')
+      })
+      if (!hit) return false
+    }
+    if (hasLineFilter) {
+      const lines = order.lineItems || []
+      const hit = lines.some(
+        (line) =>
+          lineTextIncludes(line, ['productName', 'itemName'], productName) &&
+          lineTextIncludes(line, ['productCode', 'itemCode'], productCode) &&
+          lineTextIncludes(line, ['specModel'], specModel) &&
+          lineTextIncludes(line, ['material'], material),
+      )
+      if (!hit) return false
     }
     return true
   })

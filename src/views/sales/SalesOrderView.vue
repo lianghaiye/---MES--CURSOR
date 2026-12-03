@@ -44,6 +44,46 @@
                 />
               </a-form-item>
             </template>
+            <template #productName>
+              <a-form-item label="产品名称">
+                <a-input
+                  v-model:value="filters.productName"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #productCode>
+              <a-form-item label="产品编号">
+                <a-input
+                  v-model:value="filters.productCode"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #specModel>
+              <a-form-item label="规格型号">
+                <a-input
+                  v-model:value="filters.specModel"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
+            <template #material>
+              <a-form-item label="材质">
+                <a-input
+                  v-model:value="filters.material"
+                  allow-clear
+                  placeholder="请输入"
+                  size="small"
+                />
+              </a-form-item>
+            </template>
             <template #orderSource>
               <a-form-item label="订单来源">
                 <a-select
@@ -93,6 +133,15 @@
               <a-form-item label="单据日期">
                 <a-range-picker
                   v-model:value="filters.documentDateRange"
+                  size="small"
+                  style="width: 100%"
+                />
+              </a-form-item>
+            </template>
+            <template #deliveryDateRange>
+              <a-form-item label="交货日期">
+                <a-range-picker
+                  v-model:value="filters.deliveryDateRange"
                   size="small"
                   style="width: 100%"
                 />
@@ -158,6 +207,13 @@
         </a-dropdown>
       </a-space>
       <a-space :size="4" class="toolbar-icons">
+        <LayoutModeSwitch
+          :model-value="layoutMode"
+          :storage-key="LAYOUT_STORAGE_KEY"
+          :options="LAYOUT_OPTIONS"
+          default-fallback="table"
+          @update:model-value="setLayoutMode"
+        />
         <a-tooltip title="刷新">
           <a-button type="text" size="small" @click="handleSearch">
             <ReloadOutlined />
@@ -167,24 +223,201 @@
       </a-space>
     </div>
 
-    <!-- 汇总条 -->
+    <!-- 汇总条：明细视图按去重后的销售单计数 -->
     <a-alert type="info" show-icon class="summary-bar" :banner="false">
       <template #message>
         <span>
-          当前表格已选择 <strong>{{ selectedRowKeys.length }}</strong> 项
-          <a-button type="link" size="small" @click="selectedRowKeys = []">清空</a-button>
-          共计 {{ filteredOrders.length }} 条数据，总计销售数量：{{
-            summary.totalQty
-          }}，总计销售金额含税：￥{{ summary.amountInTax.toFixed(2) }}元，不含税：￥{{
-            summary.amountExTax.toFixed(2)
-          }}元。
+          当前表格已选择
+          <strong>{{ isDetailView ? selectedOrderIds.length : selectedRowKeys.length }}</strong>
+          项
+          <a-button type="link" size="small" @click="clearSelection">清空</a-button>
+          <template v-if="isDetailView">共计 {{ detailRows.length }} 条明细</template>
+          <template v-else>
+            共计 {{ filteredOrders.length }} 条数据，总计销售数量：{{
+              summary.totalQty
+            }}，总计销售金额含税：￥{{ summary.amountInTax.toFixed(2) }}元，不含税：￥{{
+              summary.amountExTax.toFixed(2)
+            }}元。
+          </template>
         </span>
       </template>
     </a-alert>
 
-    <!-- 表格 -->
+    <!-- 表格：单据视图 / 明细视图 -->
     <div class="table-card">
+      <!-- 明细视图：一行一物料；同单多行合并勾选 -->
       <a-table
+        v-if="isDetailView"
+        :columns="mergedDetailColumns"
+        :data-source="pagedDetailRows"
+        row-key="rowKey"
+        size="small"
+        bordered
+        :scroll="{ x: detailTableScrollX }"
+        :pagination="false"
+        :row-selection="detailRowSelection"
+      >
+        <template #headerCell="{ column }">
+          <!-- 已发数量：表头旁问号说明「已出库/已发货」双段格式 -->
+          <template v-if="column.key === 'shippedQty'">
+            <span class="th-nowrap">
+              已发数量
+              <a-tooltip :title="SHIPPED_QTY_TOOLTIP">
+                <QuestionCircleOutlined class="th-tip-icon" />
+              </a-tooltip>
+            </span>
+          </template>
+        </template>
+        <template #bodyCell="{ column, record, index }">
+          <template v-if="column.key === 'index'">
+            {{ (pagination.current - 1) * pagination.pageSize + index + 1 }}
+          </template>
+          <template v-else-if="column.key === 'orderNo'">
+            <a class="link-code" @click.prevent="openDetail(record.order)">{{ record.orderNo }}</a>
+          </template>
+          <template v-else-if="column.key === 'progressStatus'">
+            <a-tag :color="salesOrderStatusColor(record.progressStatus)">{{
+              record.progressStatus
+            }}</a-tag>
+          </template>
+          <template v-else-if="column.key === 'changeStatus'">
+            <template v-if="record.changeStatusText === '-'">-</template>
+            <a-tag v-else :color="changeStatusColor(record.changeStatusText)">
+              {{ record.changeStatusText }}
+            </a-tag>
+          </template>
+          <template v-else-if="column.key === 'deliveryStatus'">
+            <SalesOrderFulfillmentTags :order="record.order" />
+          </template>
+          <template v-else-if="column.key === 'lineSalesQty'">
+            {{ formatQtyWithUnit(record.lineSalesQty, record.unit) }}
+          </template>
+          <template v-else-if="column.key === 'shippedQty'">
+            {{ record.shippedQtyText }}
+          </template>
+          <template v-else-if="column.key === 'unshippedQty'">
+            {{ formatQty(record.unshippedQty) }}
+          </template>
+          <template v-else-if="column.key === 'lineDeliveryStatus'">
+            <a-tag :color="salesDeliveryStatusColor(record.lineDeliveryStatus)">{{
+              record.lineDeliveryStatus || '未发货'
+            }}</a-tag>
+          </template>
+          <template v-else-if="column.key === 'deliveryMode'">
+            {{ record.deliveryMode || '—' }}
+          </template>
+          <template v-else-if="column.key === 'stockFulfillmentMode'">
+            {{ record.stockFulfillmentModeLabel || '—' }}
+          </template>
+          <template v-else-if="column.key === 'preferStockTakeQty'">
+            {{
+              record.preferStockTakeQty == null || record.preferStockTakeQty === ''
+                ? '—'
+                : formatQty(record.preferStockTakeQty)
+            }}
+          </template>
+          <template v-else-if="column.key === 'stockTakeQty'">
+            {{ formatQty(record.stockTakeQty) }}
+          </template>
+          <template v-else-if="column.key === 'planProduceQty'">
+            {{ formatQty(record.planProduceQty) }}
+          </template>
+          <template v-else-if="column.key === 'deliveryDate'">
+            {{ record.deliveryDate || '—' }}
+          </template>
+          <template v-else-if="column.key === 'lineUnitPrice'">
+            {{ formatMoney(record.lineUnitPrice) }}
+          </template>
+          <template v-else-if="column.key === 'lineSalesAmount'">
+            {{ formatMoney(record.lineSalesAmount) }}
+          </template>
+          <template v-else-if="column.key === 'amountInTax'">
+            ￥{{ formatOrderMoney(record.amountInTax) }}
+          </template>
+          <template v-else-if="column.key === 'createdAt'">
+            {{ formatDateTime(record.createdAt) }}
+          </template>
+          <template v-else-if="column.key === 'approvedAt'">
+            {{ formatDateTime(record.approvedAt) }}
+          </template>
+          <template v-else-if="column.key === 'updatedAt'">
+            {{ formatDateTime(record.updatedAt || record.createdAt) }}
+          </template>
+          <template v-else-if="column.key === 'updater'">
+            {{ record.updater || record.creator || '—' }}
+          </template>
+          <template v-else-if="column.key === 'inventoryStatus'">
+            <a-tag :color="inventoryStatusColor(record.inventoryStatusText)">
+              {{ record.inventoryStatusText }}
+            </a-tag>
+          </template>
+          <template v-else-if="column.key === 'action'">
+            <a-space v-if="hasRowActions(record.order)" :size="0" wrap>
+              <template v-if="canSubmitSalesOrder(record.order)">
+                <a-button type="link" size="small" @click="openEditModal(record.order)"
+                  >编辑</a-button
+                >
+                <a-button type="link" size="small" @click="handleRowSubmit(record.order)"
+                  >提交审核</a-button
+                >
+                <a-button type="link" size="small" danger @click="confirmDelete(record.order)"
+                  >删除</a-button
+                >
+              </template>
+              <template
+                v-else-if="
+                  canWithdrawSalesOrder(record.order) || canApproveSalesOrder(record.order)
+                "
+              >
+                <a-button
+                  v-if="canApproveSalesOrder(record.order)"
+                  type="link"
+                  size="small"
+                  @click="openApproveForOrder(record.order)"
+                >
+                  审核
+                </a-button>
+                <a-button
+                  v-if="canWithdrawSalesOrder(record.order)"
+                  type="link"
+                  size="small"
+                  @click="handleRowWithdraw(record.order)"
+                >
+                  撤回
+                </a-button>
+              </template>
+              <template v-else-if="canResubmitSalesOrder(record.order)">
+                <a-button type="link" size="small" @click="openEditModal(record.order)"
+                  >编辑</a-button
+                >
+                <a-button type="link" size="small" @click="handleRowResubmit(record.order)"
+                  >再次提交</a-button
+                >
+              </template>
+              <template v-else-if="isInProgressSalesOrder(record.order)">
+                <a-button
+                  v-if="!getPendingPriceChange(record.order.id)"
+                  type="link"
+                  size="small"
+                  @click="openDeliveryForOrder(record.order)"
+                >
+                  发货
+                </a-button>
+                <a-button
+                  type="link"
+                  size="small"
+                  @click="openPriceChangeForOrder(record.order)"
+                  >{{ rowPriceChangeLabel(record.order) }}</a-button
+                >
+              </template>
+            </a-space>
+            <span v-else class="action-disabled">-</span>
+          </template>
+        </template>
+      </a-table>
+
+      <a-table
+        v-else
         :columns="displayColumns"
         :data-source="pagedOrders"
         row-key="id"
@@ -326,7 +559,7 @@
         <a-pagination
           v-model:current="pagination.current"
           v-model:page-size="pagination.pageSize"
-          :total="filteredOrders.length"
+          :total="isDetailView ? detailRows.length : filteredOrders.length"
           size="small"
           show-size-changer
           :page-size-options="['10', '20', '50', '100']"
@@ -353,8 +586,8 @@
 
     <TableColumnSettingDrawer
       v-model:open="columnDrawerOpen"
-      v-model:settings="columnSettings"
-      :default-settings="defaultColumnSettings"
+      v-model:settings="activeColumnSettings"
+      :default-settings="activeDefaultColumnSettings"
     />
 
     <ExportExcelModal
@@ -362,14 +595,13 @@
       v-model:settings="exportFieldSettings"
       :default-settings="defaultExportFieldSettings"
       :filtered-count="filteredOrders.length"
-      :selected-count="selectedRowKeys.length"
+      :selected-count="selectedOrderIds.length"
       @export="doExport"
     />
   </div>
 </template>
 
 <script>
-import { formatQty } from '@/utils/numberFormat'
 export default { name: 'SalesOrderView' }
 </script>
 
@@ -381,14 +613,22 @@ import dayjs from 'dayjs'
 import { useTabs } from '@/composables/useTabs'
 import {
   PlusOutlined,
-  SearchOutlined,
   ReloadOutlined,
   DownOutlined,
   CheckOutlined,
   FileTextOutlined,
   RollbackOutlined,
+  QuestionCircleOutlined,
 } from '@ant-design/icons-vue'
 import { filterSalesOrders } from '@/mock/salesOrders'
+import { formatQty, formatQtyWithUnit } from '@/utils/numberFormat'
+import {
+  calcSalesLineAppliedShipQty,
+  calcSalesLineShippedQty,
+} from '@/utils/salesLineShipped'
+import { resolveSalesLineDeliveryStatus } from '@/utils/salesOrderLineList'
+import { stockFulfillmentModeLabel } from '@/utils/salesStockFulfillment'
+import { normalizeDeliveryMode } from '@/utils/salesDeliveryMode'
 import {
   buildOrderInventoryStatus,
   salesStockAllocationState,
@@ -422,9 +662,12 @@ import SalesOrderPaymentNodePresetModal from './components/SalesOrderPaymentNode
 import { buildEligibleDeliveryModeLines } from '@/utils/changeDeliveryMode'
 import TableColumnSettingDrawer from '@/components/TableColumnSettingDrawer.vue'
 import TableColumnSettingButton from '@/components/TableColumnSettingButton.vue'
+import LayoutModeSwitch from '@/components/LayoutModeSwitch.vue'
 import ExportExcelModal from '@/components/ExportExcelModal.vue'
 import { useTableColumnSettings } from '@/composables/useTableColumnSettings'
+import { useMergedDetailSelection } from '@/composables/useMergedDetailSelection'
 import { useListExport } from '@/composables/useListExport'
+import { getDefaultLayoutMode } from '@/utils/layoutModePreference'
 import { salesOrderExportFields } from '@/utils/exportFields/salesOrderExport'
 import {
   DISCOUNT_STRATEGY_LABELS,
@@ -447,6 +690,7 @@ import {
 import { salesOrderChangeStatusColor } from '@/utils/salesPriceChange'
 import {
   normalizeSalesOrderProgressStatus,
+  salesDeliveryStatusColor,
   salesOrderStatusColor,
   SALES_ORDER_STATUS,
 } from '@/utils/salesOrderStatus'
@@ -461,15 +705,37 @@ const route = useRoute()
 const router = useRouter()
 const { openTab } = useTabs()
 
+// 单据视图 / 明细视图（对齐采购订单列表）
+const LAYOUT_STORAGE_KEY = 'i_doms_sales_order_layout'
+const LAYOUT_OPTIONS = [
+  { value: 'table', label: '单据视图' },
+  { value: 'detail', label: '明细视图' },
+]
+const layoutMode = ref(
+  getDefaultLayoutMode(
+    LAYOUT_STORAGE_KEY,
+    LAYOUT_OPTIONS.map((o) => o.value),
+    'table',
+  ),
+)
+const isDetailView = computed(() => layoutMode.value === 'detail')
+
 const filters = reactive({
   orderNo: '',
   contractNo: '',
   customerName: undefined,
+  // 明细行条件：任一明细命中即可（放在客户名称后，对齐采购订单）
+  productName: '',
+  productCode: '',
+  specModel: '',
+  material: '',
   orderSource: undefined,
   salesperson: undefined,
   progressStatus: undefined,
   deliveryStatus: undefined,
   documentDateRange: null,
+  // 按明细行交货日期区间筛整单（任一明细落在区间内即命中）
+  deliveryDateRange: null,
 })
 
 /** 搜索条件元数据：供条件设置弹窗显隐/排序，隐藏项按 clearTo 清空 */
@@ -477,11 +743,16 @@ const filterFieldDefs = [
   { key: 'orderNo', label: '销售单号', clearTo: '' },
   { key: 'contractNo', label: '合同编号', clearTo: '' },
   { key: 'customerName', label: '客户名称', clearTo: undefined },
+  { key: 'productName', label: '产品名称', clearTo: '' },
+  { key: 'productCode', label: '产品编号', clearTo: '' },
+  { key: 'specModel', label: '规格型号', clearTo: '' },
+  { key: 'material', label: '材质', clearTo: '' },
   { key: 'orderSource', label: '订单来源', clearTo: undefined },
   { key: 'salesperson', label: '业务员', clearTo: undefined },
   { key: 'progressStatus', label: '状态', clearTo: undefined },
   { key: 'deliveryStatus', label: '发货状态', clearTo: undefined },
   { key: 'documentDateRange', label: '单据日期', clearTo: null },
+  { key: 'deliveryDateRange', label: '交货日期', clearTo: null },
 ]
 
 const {
@@ -492,10 +763,12 @@ const {
   visibleFilterCount,
   applyFilterSettings,
   openFilterSetting,
-} = useListFilterSettings('sales-order-filter-v1', filterFieldDefs, { filters })
+} = useListFilterSettings('sales-order-filter-v3', filterFieldDefs, { filters })
 
 const appliedFilters = ref({ ...filters })
 const selectedRowKeys = ref([])
+/** 明细视图勾选的明细行 key */
+const selectedDetailKeys = ref([])
 const printModalOpen = ref(false)
 const orderPaymentPresetOpen = ref(false)
 const printOrders = ref([])
@@ -615,13 +888,84 @@ const baseColumns = [
   { title: '操作', key: 'action', width: 220, fixed: 'right' },
 ]
 
+/**
+ * 明细视图列：单据级字段 + 行级物料 / 发货履约（对齐采购订单 + 销售明细列）
+ * 独立列显隐键 sales-order-detail-v3
+ */
+
+/** 已发数量列：已出库（确认出库）/ 已发货（含待出库申请占用） */
+const SHIPPED_QTY_TOOLTIP = '已出库数量 / 已发货数量（含待出库申请占用）'
+
+const detailBaseColumns = [
+  { title: '序号', key: 'index', width: 56, align: 'center', fixed: 'left' },
+  { title: '状态', key: 'progressStatus', width: 90, fixed: 'left' },
+  { title: '销售单号', key: 'orderNo', width: 140, fixed: 'left' },
+  { title: '客户名称', key: 'customerName', dataIndex: 'customerName', width: 140, ellipsis: true },
+  { title: '变更状态', key: 'changeStatus', width: 100 },
+  { title: '发货状态', key: 'deliveryStatus', width: 150 },
+  { title: '产品名称', key: 'productName', dataIndex: 'productName', width: 150, ellipsis: true },
+  { title: '产品编码', key: 'productCode', dataIndex: 'productCode', width: 130, ellipsis: true },
+  { title: '规格型号', key: 'specModel', dataIndex: 'specModel', width: 120, ellipsis: true },
+  { title: '材质', key: 'material', dataIndex: 'material', width: 90, ellipsis: true },
+  // 销售数量与单位合并；后接行发货 / 履约字段，再接单价金额
+  { title: '销售数量', key: 'lineSalesQty', width: 120, align: 'right' },
+  // 单元格展示「已出库/已发货」；表头有问号说明
+  { title: '已发数量', key: 'shippedQty', width: 120, align: 'right' },
+  { title: '未发数量', key: 'unshippedQty', width: 90, align: 'right' },
+  { title: '行发货状态', key: 'lineDeliveryStatus', width: 100 },
+  { title: '交付方式', key: 'deliveryMode', dataIndex: 'deliveryMode', width: 100 },
+  { title: '库存履约', key: 'stockFulfillmentMode', width: 140, ellipsis: true },
+  { title: '占用现货数', key: 'preferStockTakeQty', width: 110, align: 'right' },
+  { title: '现货占用', key: 'stockTakeQty', width: 88, align: 'right' },
+  { title: '排产数量', key: 'planProduceQty', width: 88, align: 'right' },
+  { title: '交货日期', key: 'deliveryDate', dataIndex: 'deliveryDate', width: 110 },
+  { title: '销售单价', key: 'lineUnitPrice', width: 100, align: 'right' },
+  { title: '销售总价', key: 'lineSalesAmount', width: 110, align: 'right' },
+  { title: '整单总价', key: 'amountInTax', width: 120, align: 'right' },
+  { title: '合同编号', key: 'contractNo', dataIndex: 'contractNo', width: 130, ellipsis: true },
+  { title: '交货方式', key: 'deliveryMethod', dataIndex: 'deliveryMethod', width: 90 },
+  { title: '业务员', key: 'salesperson', dataIndex: 'salesperson', width: 90 },
+  { title: '库存状态', key: 'inventoryStatus', width: 90 },
+  { title: '订单来源', key: 'orderSource', dataIndex: 'orderSource', width: 100 },
+  { title: '创建时间', key: 'createdAt', dataIndex: 'createdAt', width: 140 },
+  { title: '创建人', key: 'creator', dataIndex: 'creator', width: 90 },
+  { title: '审核时间', key: 'approvedAt', dataIndex: 'approvedAt', width: 140 },
+  { title: '审核人', key: 'approver', dataIndex: 'approver', width: 90 },
+  { title: '最近更新时间', key: 'updatedAt', dataIndex: 'updatedAt', width: 140 },
+  { title: '更新人', key: 'updater', dataIndex: 'updater', width: 90 },
+  { title: '操作', key: 'action', width: 220, fixed: 'right' },
+]
+
 const {
   columnSettings,
-  columnDrawerOpen,
   displayColumns: rawDisplayColumns,
   tableScrollX: rawTableScrollX,
   defaultColumnSettings,
 } = useTableColumnSettings('sales-order-list-v3', baseColumns, { minScrollX: 3300 })
+
+const {
+  columnSettings: detailColumnSettings,
+  displayColumns: detailDisplayColumns,
+  tableScrollX: detailTableScrollX,
+  defaultColumnSettings: detailDefaultColumnSettings,
+} = useTableColumnSettings('sales-order-detail-v3', detailBaseColumns, { minScrollX: 3600 })
+
+/** 已发数量展示：已出库 / 已发货 */
+function formatShippedQtyText(outboundQty, appliedQty) {
+  return `${formatQty(outboundQty)}/${formatQty(appliedQty)}`
+}
+
+const columnDrawerOpen = ref(false)
+const activeColumnSettings = computed({
+  get: () => (isDetailView.value ? detailColumnSettings.value : columnSettings.value),
+  set: (value) => {
+    if (isDetailView.value) detailColumnSettings.value = value
+    else columnSettings.value = value
+  },
+})
+const activeDefaultColumnSettings = computed(() =>
+  isDetailView.value ? detailDefaultColumnSettings : defaultColumnSettings,
+)
 
 const displayColumns = computed(() => {
   void functionParamState.params.enableSalesOrderDiscount
@@ -639,8 +983,9 @@ const { exportModalOpen, exportFieldSettings, defaultExportFieldSettings, doExpo
     storageKey: 'sales-order-list',
     fieldDefinitions: salesOrderExportFields,
     getFilteredRows: () => filteredOrders.value,
+    // 明细视图勾选反推销售单后导出单据行
     getSelectedRows: () =>
-      salesOrderState.orders.filter((o) => selectedRowKeys.value.includes(o.id)),
+      salesOrderState.orders.filter((o) => selectedOrderIds.value.includes(o.id)),
     fileNamePrefix: '销售订单',
   })
 
@@ -653,6 +998,14 @@ const filteredOrders = computed(() => {
     ]
   } else {
     f.documentDateRange = null
+  }
+  if (f.deliveryDateRange?.length === 2) {
+    f.deliveryDateRange = [
+      f.deliveryDateRange[0].format('YYYY-MM-DD'),
+      f.deliveryDateRange[1].format('YYYY-MM-DD'),
+    ]
+  } else {
+    f.deliveryDateRange = null
   }
   const list = filterSalesOrders(salesOrderState.orders, { ...f, deliveryStatus: undefined }).filter(
     (order) => {
@@ -678,6 +1031,114 @@ function compareSalesOrdersDefault(a, b) {
 const pagedOrders = computed(() => {
   const start = (pagination.current - 1) * pagination.pageSize
   return filteredOrders.value.slice(start, start + pagination.pageSize)
+})
+
+/**
+ * 明细视图：按 lineItems 拆行；无明细仍占一行（对齐采购订单）
+ */
+const detailRows = computed(() => {
+  const rows = []
+  filteredOrders.value.forEach((o) => {
+    const amounts = resolveOrderAmounts(o)
+    const lines = Array.isArray(o.lineItems) ? o.lineItems : []
+    const base = {
+      order: o,
+      orderId: o.id,
+      orderNo: o.orderNo,
+      progressStatus: o.progressStatus,
+      changeStatusText: resolveChangeStatus(o),
+      customerName: o.customerName || '—',
+      contractNo: o.contractNo || '—',
+      deliveryMethod: o.deliveryMethod || '—',
+      salesperson: o.salesperson || '—',
+      inventoryStatusText: resolveInventoryStatus(o),
+      orderSource: o.orderSource || '—',
+      amountInTax: amounts.amountInTax,
+      creator: o.creator || '—',
+      createdAt: o.createdAt || '',
+      approver: o.approver || '—',
+      approvedAt: o.approvedAt || '',
+      updater: o.updater || o.creator || '—',
+      updatedAt: o.updatedAt || o.createdAt || '',
+    }
+    if (!lines.length) {
+      rows.push({
+        ...base,
+        rowKey: `${o.id}-0`,
+        productName: '—',
+        productCode: '—',
+        specModel: '—',
+        material: '—',
+        lineSalesQty: null,
+        unit: '—',
+        shippedQty: null,
+        appliedShipQty: null,
+        shippedQtyText: '—/—',
+        unshippedQty: null,
+        lineDeliveryStatus: '未发货',
+        deliveryMode: '—',
+        stockFulfillmentModeLabel: '—',
+        preferStockTakeQty: null,
+        stockTakeQty: null,
+        planProduceQty: null,
+        deliveryDate: '—',
+        lineUnitPrice: null,
+        lineSalesAmount: null,
+      })
+      return
+    }
+    lines.forEach((line, idx) => {
+      const unit = line.unit || ''
+      const salesQty = Number(line.salesQty ?? line.qty) || 0
+      // 已出库=确认出库；已发货=占用（含待出库）；未发仍按确认出库相对销售数量
+      const shippedQty = calcSalesLineShippedQty(o, line)
+      const appliedShipQty = calcSalesLineAppliedShipQty(o, line)
+      const unshippedQty = Math.max(0, salesQty - shippedQty)
+      const unitPrice = Number(line.unitPriceInTax ?? line.unitPriceExTax) || 0
+      const lineAmount =
+        line.totalPriceInTax != null
+          ? Number(line.totalPriceInTax)
+          : Number((salesQty * unitPrice).toFixed(4))
+      rows.push({
+        ...base,
+        rowKey: `${o.id}-${line.id || idx}`,
+        productName: line.productName || line.itemName || '—',
+        productCode: line.productCode || line.itemCode || '—',
+        specModel: line.specModel || '—',
+        material: line.material || '—',
+        lineSalesQty: salesQty,
+        unit: unit || '—',
+        shippedQty,
+        appliedShipQty,
+        shippedQtyText: formatShippedQtyText(shippedQty, appliedShipQty),
+        unshippedQty,
+        lineDeliveryStatus: resolveSalesLineDeliveryStatus(o, line),
+        deliveryMode: normalizeDeliveryMode(line, o),
+        stockFulfillmentModeLabel: stockFulfillmentModeLabel(line.stockFulfillmentMode),
+        preferStockTakeQty: line.preferStockTakeQty,
+        stockTakeQty: line.stockTakeQty,
+        planProduceQty: line.planProduceQty,
+        deliveryDate: line.deliveryDate || '—',
+        lineUnitPrice: line.unitPriceInTax ?? line.unitPriceExTax ?? null,
+        lineSalesAmount: lineAmount,
+      })
+    })
+  })
+  return rows
+})
+
+const pagedDetailRows = computed(() => {
+  const start = (pagination.current - 1) * pagination.pageSize
+  return detailRows.value.slice(start, start + pagination.pageSize)
+})
+
+/** 批量操作取销售单 id：明细视图由勾选明细反推去重 */
+const selectedOrderIds = computed(() => {
+  if (!isDetailView.value) return selectedRowKeys.value
+  const keySet = new Set(selectedDetailKeys.value)
+  return [
+    ...new Set(detailRows.value.filter((row) => keySet.has(row.rowKey)).map((row) => row.orderId)),
+  ]
 })
 
 const summary = computed(() => {
@@ -706,6 +1167,59 @@ const rowSelection = computed(() => ({
     selectedRowKeys.value = keys
   },
 }))
+
+/** 明细勾选时同销售单多行合并为一个勾选框 */
+const DETAIL_MERGE_KEYS = new Set([
+  'progressStatus',
+  'changeStatus',
+  'orderNo',
+  'customerName',
+  'deliveryStatus',
+  'amountInTax',
+  'contractNo',
+  'deliveryMethod',
+  'salesperson',
+  'inventoryStatus',
+  'orderSource',
+  'creator',
+  'createdAt',
+  'approver',
+  'approvedAt',
+  'updater',
+  'updatedAt',
+  'action',
+])
+
+const { detailRowSpans, detailRowSelection } = useMergedDetailSelection({
+  selectedKeysRef: selectedDetailKeys,
+  pagedRows: pagedDetailRows,
+  allRows: detailRows,
+  getGroupId: (row) => row.orderId,
+})
+
+const mergedDetailColumns = computed(() =>
+  detailDisplayColumns.value.map((col) => {
+    if (!DETAIL_MERGE_KEYS.has(col.key)) return col
+    return {
+      ...col,
+      customCell: (_record, index) => ({
+        rowSpan: detailRowSpans.value[index] ?? 1,
+        style: { verticalAlign: 'middle' },
+      }),
+    }
+  }),
+)
+
+function clearSelection() {
+  selectedRowKeys.value = []
+  selectedDetailKeys.value = []
+}
+
+function setLayoutMode(mode) {
+  layoutMode.value = mode
+  pagination.current = 1
+  clearSelection()
+}
 
 function formatMoney(val) {
   if (val == null || val === '') return '—'
@@ -753,11 +1267,16 @@ function handleReset() {
   filters.orderNo = ''
   filters.contractNo = ''
   filters.customerName = undefined
+  filters.productName = ''
+  filters.productCode = ''
+  filters.specModel = ''
+  filters.material = ''
   filters.orderSource = undefined
   filters.salesperson = undefined
   filters.progressStatus = undefined
   filters.deliveryStatus = undefined
   filters.documentDateRange = null
+  filters.deliveryDateRange = null
   appliedFilters.value = { ...filters }
   pagination.current = 1
 }
@@ -773,11 +1292,11 @@ function onPrintMenuClick({ key }) {
 }
 
 function openBatchPrint() {
-  if (!selectedRowKeys.value.length) {
+  if (!selectedOrderIds.value.length) {
     message.warning('请先勾选要打印的销售订单')
     return
   }
-  printOrders.value = salesOrderState.orders.filter((o) => selectedRowKeys.value.includes(o.id))
+  printOrders.value = salesOrderState.orders.filter((o) => selectedOrderIds.value.includes(o.id))
   if (!printOrders.value.length) {
     message.warning('未找到可打印的销售订单')
     return
@@ -804,11 +1323,11 @@ function openApproveForOrder(order) {
 }
 
 function openToolbarApprove() {
-  if (selectedRowKeys.value.length !== 1) {
+  if (selectedOrderIds.value.length !== 1) {
     message.warning('请勾选一条待审核的销售订单')
     return
   }
-  const order = salesOrderState.orders.find((o) => o.id === selectedRowKeys.value[0])
+  const order = salesOrderState.orders.find((o) => o.id === selectedOrderIds.value[0])
   if (!order) {
     message.warning('未找到所选订单')
     return
@@ -817,12 +1336,12 @@ function openToolbarApprove() {
 }
 
 function handleRevokeApprove() {
-  if (!selectedRowKeys.value.length) {
+  if (!selectedOrderIds.value.length) {
     message.warning('请先选择要反审的销售订单')
     return
   }
 
-  const targets = salesOrderState.orders.filter((o) => selectedRowKeys.value.includes(o.id))
+  const targets = salesOrderState.orders.filter((o) => selectedOrderIds.value.includes(o.id))
   const approved = targets.filter((o) => canRevokeSalesOrderApproval(o))
   if (!approved.length) {
     message.warning('所选订单均不可反审（需为进行中）')
@@ -861,7 +1380,7 @@ function handleRevokeApprove() {
           message.warning(result.message)
         }
       })
-      selectedRowKeys.value = []
+      clearSelection()
     },
   })
 }
@@ -962,11 +1481,11 @@ function openPriceChangeForOrder(order) {
 }
 
 function openToolbarPriceChange() {
-  if (selectedRowKeys.value.length !== 1) {
+  if (selectedOrderIds.value.length !== 1) {
     message.warning('请勾选一条销售订单后再申请订单变更')
     return
   }
-  const order = salesOrderState.orders.find((o) => o.id === selectedRowKeys.value[0])
+  const order = salesOrderState.orders.find((o) => o.id === selectedOrderIds.value[0])
   if (!order) {
     message.warning('未找到所选订单')
     return
@@ -975,11 +1494,11 @@ function openToolbarPriceChange() {
 }
 
 function openToolbarPriceChangeApprove() {
-  if (selectedRowKeys.value.length !== 1) {
+  if (selectedOrderIds.value.length !== 1) {
     message.warning('请勾选一条待审核订单变更的销售订单')
     return
   }
-  const order = salesOrderState.orders.find((o) => o.id === selectedRowKeys.value[0])
+  const order = salesOrderState.orders.find((o) => o.id === selectedOrderIds.value[0])
   if (!order) {
     message.warning('未找到所选订单')
     return
@@ -1010,11 +1529,11 @@ function openChangeDeliveryModeForOrder(order) {
 }
 
 function openDeliveryModal() {
-  if (selectedRowKeys.value.length !== 1) {
+  if (selectedOrderIds.value.length !== 1) {
     message.warning('请勾选一条销售订单后再申请发货')
     return
   }
-  const order = salesOrderState.orders.find((o) => o.id === selectedRowKeys.value[0])
+  const order = salesOrderState.orders.find((o) => o.id === selectedOrderIds.value[0])
   if (!order) {
     message.warning('未找到所选订单')
     return
@@ -1023,11 +1542,11 @@ function openDeliveryModal() {
 }
 
 function openChangeDeliveryModeModal() {
-  if (selectedRowKeys.value.length !== 1) {
+  if (selectedOrderIds.value.length !== 1) {
     message.warning('请勾选一条销售订单后再变更交付方式')
     return
   }
-  const order = salesOrderState.orders.find((o) => o.id === selectedRowKeys.value[0])
+  const order = salesOrderState.orders.find((o) => o.id === selectedOrderIds.value[0])
   if (!order) {
     message.warning('未找到所选订单')
     return
@@ -1057,6 +1576,10 @@ function confirmDelete(record) {
     onOk: () => {
       deleteSalesOrder(record.id)
       selectedRowKeys.value = selectedRowKeys.value.filter((k) => k !== record.id)
+      // 明细视图：去掉该单下全部明细勾选
+      selectedDetailKeys.value = selectedDetailKeys.value.filter(
+        (k) => !String(k).startsWith(`${record.id}-`),
+      )
       message.success('已删除')
     },
   })
@@ -1138,8 +1661,33 @@ function confirmDelete(record) {
   }
 }
 
+.toolbar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .link-code {
   color: #1677ff;
+  cursor: pointer;
+
+  &:hover {
+    color: #4096ff;
+  }
+}
+
+.th-nowrap {
+  white-space: nowrap;
+}
+
+.th-tip-icon {
+  margin-left: 4px;
+  color: rgba(0, 0, 0, 0.45);
+  font-size: 12px;
+  cursor: help;
 }
 
 .action-disabled {
