@@ -231,6 +231,7 @@ export const sideMenus = {
   ],
   'basic-config': [
     { key: 'company-profile', label: '企业信息', path: '/basic-config/company-profile' },
+    { key: 'work-centers', label: '工作中心', path: '/basic-config/work-centers' },
     { key: 'employee-groups', label: '员工组别', path: '/basic-config/employee-groups' },
     { key: 'defect-items', label: '不良品项', path: '/basic-config/defect-items' },
     { key: 'material-grades', label: '材质管理', path: '/basic-config/material-grades' },
@@ -697,6 +698,7 @@ export const routeTitles = {
   '/board/purchase-trace/screen': '采购追溯看板',
   '/board/carousel/play': '看板轮播播放',
   '/basic-config/company-profile': '企业信息',
+  '/basic-config/work-centers': '工作中心',
   '/basic-config/employee-groups': '员工组别',
   '/basic-config/defect-items': '不良品项',
   '/basic-config/material-grades': '材质管理',

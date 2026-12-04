@@ -124,8 +124,9 @@ import { message } from 'ant-design-vue'
 import { CloseCircleOutlined, PlusCircleOutlined, SearchOutlined } from '@ant-design/icons-vue'
 import FormCreateShell from '@/components/FormCreateShell.vue'
 import { useFormCreateModal } from '@/composables/useFormCreateModal'
-import { addWarehouse, updateWarehouse, WAREHOUSE_WORK_CENTERS } from '@/store/warehouseStore'
+import { addWarehouse, updateWarehouse } from '@/store/warehouseStore'
 import { getWarehouseCategoryOptions } from '@/store/warehouseCategoryStore'
+import { getWorkCenterSelectOptions } from '@/store/workCenterStore'
 import SelectPersonModal from '@/views/production/components/SelectPersonModal.vue'
 
 const props = defineProps({
@@ -161,7 +162,7 @@ const { isActive, shellTitle, handleCancel, closeAfterSave } = useFormCreateModa
 })
 
 const categoryOpts = computed(() => getWarehouseCategoryOptions())
-const workCenterOpts = WAREHOUSE_WORK_CENTERS.map((v) => ({ label: v, value: v }))
+const workCenterOpts = computed(() => getWorkCenterSelectOptions())
 
 const rules = {
   name: [{ required: true, message: '请输入仓库名称', trigger: 'blur' }],

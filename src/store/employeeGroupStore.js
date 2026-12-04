@@ -1,5 +1,6 @@
 import { reactive, watch } from 'vue'
 import dayjs from 'dayjs'
+import { getWorkCenterNameOptions } from '@/store/workCenterStore'
 
 const STORAGE_KEY = 'i_doms_employee_groups'
 let codeSeq = 16
@@ -208,12 +209,18 @@ export function deleteEmployeeGroups(ids) {
   return before - employeeGroupState.groups.length
 }
 
-export const workCenterOptions = [
-  '机泵',
-  '组装中心',
-  '默认工厂',
-  '机加车间',
-  '装配车间',
-  '总装车间',
-]
+/**
+ * 工作中心名称列表（兼容旧 .map / 下标访问；真源为 workCenterStore）
+ */
+export const workCenterOptions = new Proxy([], {
+  get(_target, prop) {
+    const list = getWorkCenterNameOptions()
+    if (prop === 'length') return list.length
+    if (prop === Symbol.iterator) return list[Symbol.iterator].bind(list)
+    if (typeof prop === 'string' && /^\d+$/.test(prop)) return list[Number(prop)]
+    const val = list[prop]
+    return typeof val === 'function' ? val.bind(list) : val
+  },
+})
+
 export const positionOptions = ['泵装配调试', '质检', '车间工人', '班组长', '操作工']

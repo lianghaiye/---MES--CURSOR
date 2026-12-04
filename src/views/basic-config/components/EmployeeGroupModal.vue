@@ -147,12 +147,8 @@ import FormCreateShell from '@/components/FormCreateShell.vue'
 import { useFormCreateModal } from '@/composables/useFormCreateModal'
 import SelectPersonModal from '@/views/production/components/SelectPersonModal.vue'
 import { mockEmployees } from '@/mock/workOrderMaster'
-import {
-  addEmployeeGroup,
-  updateEmployeeGroup,
-  workCenterOptions,
-  positionOptions,
-} from '@/store/employeeGroupStore'
+import { addEmployeeGroup, updateEmployeeGroup, positionOptions } from '@/store/employeeGroupStore'
+import { getWorkCenterSelectOptions } from '@/store/workCenterStore'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -196,7 +192,7 @@ const rules = {
   leaderId: [{ required: true, message: '请选择组长' }],
 }
 
-const workCenterOpts = workCenterOptions.map((v) => ({ label: v, value: v }))
+const workCenterOpts = computed(() => getWorkCenterSelectOptions())
 const positionOpts = positionOptions.map((v) => ({ label: v, value: v }))
 const employeeOpts = mockEmployees.map((e) => ({ label: e.name, value: e.id }))
 

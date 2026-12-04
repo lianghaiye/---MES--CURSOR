@@ -2,20 +2,23 @@ import { reactive, watch } from 'vue'
 import dayjs from 'dayjs'
 import { createWarehouseSeed } from '@/mock/warehouseSeed'
 import { getWarehouseCategoryById } from '@/store/warehouseCategoryStore'
+import { getWorkCenterNameOptions } from '@/store/workCenterStore'
 
 const STORAGE_KEY = 'i_doms_warehouses'
 const SEED_VERSION_KEY = 'i_doms_warehouses_seed_v'
 const CURRENT_SEED_VERSION = '3'
 
-export const WAREHOUSE_WORK_CENTERS = [
-  '默认工厂',
-  '机械中心',
-  '机泵',
-  '组装中心',
-  '机加车间',
-  '装配车间',
-  '总装车间',
-]
+/** 仓库「所属工作中心」选项；真源为工作中心主数据 */
+export const WAREHOUSE_WORK_CENTERS = new Proxy([], {
+  get(_target, prop) {
+    const list = getWorkCenterNameOptions()
+    if (prop === 'length') return list.length
+    if (prop === Symbol.iterator) return list[Symbol.iterator].bind(list)
+    if (typeof prop === 'string' && /^\d+$/.test(prop)) return list[Number(prop)]
+    const val = list[prop]
+    return typeof val === 'function' ? val.bind(list) : val
+  },
+})
 
 function loadFromStorage() {
   try {

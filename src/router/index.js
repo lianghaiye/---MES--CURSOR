@@ -1668,6 +1668,12 @@ const routes = [
         meta: { title: '企业信息' },
       },
       {
+        path: 'basic-config/work-centers',
+        name: 'basic-config-work-centers',
+        component: () => import('@/views/basic-config/WorkCenterView.vue'),
+        meta: { title: '工作中心' },
+      },
+      {
         path: 'basic-config/employee-groups',
         name: 'basic-config-employee-groups',
         component: () => import('@/views/basic-config/EmployeeGroupView.vue'),

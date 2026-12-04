@@ -5,7 +5,7 @@
  */
 import { reactive } from 'vue'
 import { persistJson } from '@/utils/safeStorage'
-import { workCenterOptions } from '@/store/employeeGroupStore'
+import { getWorkshopNameOptions } from '@/store/workCenterStore'
 import { warehouseState } from '@/store/warehouseStore'
 
 const STORAGE_KEY = 'i_doms_work_center_deduct_warehouse'
@@ -82,16 +82,19 @@ export function getDeductWarehouseByWorkCenter(workCenter) {
 }
 
 /**
- * 编辑器用行集：workCenterOptions ∪ 已保存有仓但不在选项中的孤儿行
- * 返回副本，选项中的中心即使无仓也带空行占位
+ * 编辑器用行集：仅「车间」类型工作中心 ∪ 已保存有仓且仍属车间的孤儿行
+ * （非车间节点不出现在扣减仓配置里）
  */
 export function listDeductWarehouseRowsForEditor() {
   void workCenterDeductWarehouseState.rows
+  const workshops = new Set(getWorkshopNameOptions())
   const map = new Map()
-  for (const c of workCenterOptions) {
+  for (const c of workshops) {
     map.set(c, { workCenter: c, warehouseName: '', warehouseCode: '' })
   }
   for (const r of workCenterDeductWarehouseState.rows) {
+    // 只回填仍在车间清单中的配置；非车间历史配置保存时会被清掉
+    if (!workshops.has(r.workCenter)) continue
     map.set(r.workCenter, {
       workCenter: r.workCenter,
       warehouseName: r.warehouseName || '',
