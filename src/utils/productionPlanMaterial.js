@@ -232,16 +232,18 @@ function normalizeMaterialTreeLeaves(materials) {
   })
 }
 
-export function buildDisplayMaterialTree(workItem, order) {
+/**
+ * 构建计划工作项展示用物料树（含顶级虚拟节点）
+ * @param {object} workItem 工作项
+ * @param {object} order 生产计划
+ * @param {{ purchaseMap?: Map, wipMap?: Map, woAllocatedMap?: Map }} [supplyMaps]
+ *        齐套看板等场景预建的在途/在制/工单占用图；传入后整树只 walk 一次，避免每棵树重复全量扫库
+ */
+export function buildDisplayMaterialTree(workItem, order, supplyMaps) {
   if (!workItem) return []
   const materials = resolveWorkItemMaterials(workItem)
   normalizeMaterialTreeLeaves(materials)
   enrichPlanMaterialTree(materials, order, workItem)
-  // 运行时加载，避免 store ↔ productionPlanMaterial 循环依赖
-  const { applyPurchaseInTransitToMaterialTree } = require('@/utils/planPurchaseInTransit')
-  const { applyWoAllocatedToMaterialTree } = require('@/utils/planWoAllocated')
-  applyPurchaseInTransitToMaterialTree(materials)
-  applyWoAllocatedToMaterialTree(materials)
 
   const topId = `top-${workItem.id}`
   if (!workItem._topMaterial || workItem._topMaterial.id !== topId) {
@@ -251,9 +253,14 @@ export function buildDisplayMaterialTree(workItem, order) {
   }
   workItem._topMaterial.children = materials
   enrichPlanMaterial(workItem._topMaterial, order, workItem)
-  applyPurchaseInTransitToMaterialTree([workItem._topMaterial])
-  applyWoAllocatedToMaterialTree([workItem._topMaterial])
-  return [workItem._topMaterial]
+
+  // 挂好顶级后再写在途/占用：整树一次即可（旧逻辑 materials + top 各算一遍会把三张 map 重建两次）
+  const roots = [workItem._topMaterial]
+  const { applyPurchaseInTransitToMaterialTree } = require('@/utils/planPurchaseInTransit')
+  const { applyWoAllocatedToMaterialTree } = require('@/utils/planWoAllocated')
+  applyPurchaseInTransitToMaterialTree(roots, supplyMaps?.purchaseMap, supplyMaps?.wipMap)
+  applyWoAllocatedToMaterialTree(roots, supplyMaps?.woAllocatedMap)
+  return roots
 }
 
 /** 收集物料树全部行 id（用于默认展开完整 BOM） */

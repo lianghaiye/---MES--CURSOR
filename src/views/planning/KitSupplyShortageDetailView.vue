@@ -395,7 +395,8 @@ function daysToAssemblyText(v) {
 
 function loadRow() {
   const id = route.params.rowId
-  const dashboard = buildKitSupplyDashboard({ kitView: kitView.value })
+  // 详情页只需要齐套行，避免顺带算齐其余 Tab
+  const dashboard = buildKitSupplyDashboard({ kitView: kitView.value }, { tabs: ['kitting'] })
   allocSnapshot.value = dashboard.kitAllocSnapshot || null
   row.value =
     (dashboard.kitting || []).find((r) => r.id === id) || findKittingRowById(id, kitView.value)

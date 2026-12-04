@@ -231,6 +231,7 @@
           :columns="kittingDisplayColumns"
           :data-source="kittingPagedRows"
           :pagination="kittingPagination"
+          :loading="dashboardLoading"
           :scroll="{ x: 1280 }"
           row-key="id"
           size="middle"
@@ -688,6 +689,7 @@ import {
   KIT_VIEW_MODE,
   isWorkOrderKitView,
   buildKitSupplyDashboard,
+  createEmptyKitSupplyDashboard,
   getOutsourcingOrdersForVendor,
 } from '@/utils/kitSupplyDashboard'
 
@@ -756,7 +758,9 @@ const tabVisibleFilterKeys = computed(() => {
   return visibleFilterKeys.value.filter((key) => allowed.has(key))
 })
 const tabVisibleFilterCount = computed(() => tabVisibleFilterKeys.value.length)
-const dashboard = ref(buildKitSupplyDashboard({ kitView: kitView.value }))
+/** 先挂空壳，mounted 后再算齐套 Tab，避免 setup 同步卡死主线程 */
+const dashboard = ref(createEmptyKitSupplyDashboard(kitView.value))
+const dashboardLoading = ref(true)
 const isFullscreen = ref(false)
 /** 看板默认收起搜索；计划侧工作台默认展开 */
 const searchVisible = ref(!isScreen.value)
@@ -1128,25 +1132,64 @@ function formatQtyUnit(qty, unit) {
   return u ? `${q} ${u}` : q
 }
 
-function refresh() {
-  dashboard.value = buildKitSupplyDashboard({
-    ...filters,
-    kitView: kitView.value,
-  })
-  kittingPager.current = 1
+/**
+ * 重算指定 Tab 并 merge；按钮 / 查询可能传入 MouseEvent，需忽略非 tabs 参数
+ * @param {string[]|'all'|Event} [tabsOrEvent]
+ */
+function refresh(tabsOrEvent) {
+  // 来自「查询/刷新」按钮：只重算当前 Tab，并丢掉其它 Tab 缓存（筛选已变）
+  const fromUi = !(Array.isArray(tabsOrEvent) || tabsOrEvent === 'all')
+  const tabs = fromUi ? [activeTab.value] : tabsOrEvent
+  const tabList =
+    tabs === 'all'
+      ? ['kitting', 'part-process', 'outsourcing', 'long-lead', 'material-util']
+      : tabs
+  dashboardLoading.value = true
+  const built = buildKitSupplyDashboard(
+    {
+      ...filters,
+      kitView: kitView.value,
+    },
+    { tabs },
+  )
+  if (fromUi) {
+    dashboard.value = {
+      ...createEmptyKitSupplyDashboard(kitView.value),
+      ...built,
+      _loadedTabs: [...tabList],
+    }
+  } else {
+    const loaded = new Set([...(dashboard.value._loadedTabs || [])])
+    tabList.forEach((t) => loaded.add(t))
+    dashboard.value = {
+      ...dashboard.value,
+      ...built,
+      _loadedTabs: [...loaded],
+    }
+  }
+  if (tabList.includes('kitting')) {
+    kittingPager.current = 1
+  }
+  dashboardLoading.value = false
 }
 
 function resetFilters() {
   Object.assign(filters, createEmptyFilters())
-  refresh()
+  refresh([activeTab.value])
 }
 
-watch(kitView, () => refresh())
-watch(activeTab, () => {
+watch(kitView, () => {
+  // 切换齐套维度：清空各 Tab 缓存后只重算当前页
+  dashboard.value = createEmptyKitSupplyDashboard(kitView.value)
+  refresh([activeTab.value])
+})
+watch(activeTab, (tab) => {
   drillStack.value = []
   drillKeyword.value = ''
   Object.assign(filters, createEmptyFilters())
-  refresh()
+  // 切 Tab 懒算：已加载过则跳过，避免每次切页都重炸 BOM
+  if ((dashboard.value._loadedTabs || []).includes(tab)) return
+  refresh([tab])
 })
 watch([carouselEnabled, carouselSeconds, isScreen], () => {
   persistCarouselSettings()
@@ -1353,8 +1396,11 @@ function onFsChange() {
 
 onMounted(() => {
   loadCarouselSettings()
-  refresh()
-  restartCarousel()
+  // 让首帧先画出壳层，再算齐套，降低「页面无响应」概率
+  requestAnimationFrame(() => {
+    refresh(['kitting'])
+    restartCarousel()
+  })
   document.addEventListener('fullscreenchange', onFsChange)
 })
 onBeforeUnmount(() => {

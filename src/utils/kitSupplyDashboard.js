@@ -26,6 +26,54 @@ import { normalizeOutsourceMode, OUTSOURCE_MODE } from '@/utils/outsourcingMode'
 import { formatQty } from '@/utils/numberFormat'
 import { releaseKitLocksForTarget, listActiveKitLocks } from '@/store/kitStockAllocationStore'
 import { MATERIAL_DEDUCT_STATUS } from '@/mock/materialRequisitionRecords'
+import { buildPurchaseInTransitMap } from '@/utils/planPurchaseInTransit'
+import { buildWipInProcessMap } from '@/utils/planWipInProcess'
+import { buildWoAllocatedMap } from '@/utils/planWoAllocated'
+
+/** 空看板壳：首屏先渲染，再异步灌数，避免 setup 同步卡死 */
+export function createEmptyKitSupplyDashboard(kitView) {
+  return {
+    updatedAt: dayjs().format('YYYY-MM-DD HH:mm:ss'),
+    kitView: normalizeKitView(kitView),
+    kitting: [],
+    kitAllocSnapshot: null,
+    outsourcing: {
+      kpis: {
+        monthOnTimeRate: 0,
+        monthOnTimeRatePct: 0,
+        monthOnTimeTarget: 92,
+        activeOrderCount: 0,
+        overdueCount: 0,
+        avgOverdueDays: 0,
+      },
+      vendors: [],
+      orders: [],
+    },
+    partProcess: [],
+    longLead: [],
+    materialUtil: [],
+  }
+}
+
+/** 预建在途 / 在制 / 工单占用三张图，整次看板共用 */
+export function buildKitSupplyMaps() {
+  return {
+    purchaseMap: buildPurchaseInTransitMap(),
+    wipMap: buildWipInProcessMap(),
+    woAllocatedMap: buildWoAllocatedMap(),
+  }
+}
+
+const ALL_KIT_TABS = ['kitting', 'part-process', 'outsourcing', 'long-lead', 'material-util']
+
+/** @param {string[]|'all'|undefined} tabs 默认只算齐套，避免首开拖死主线程 */
+function resolveRequestedTabs(tabs) {
+  if (tabs === 'all') return new Set(ALL_KIT_TABS)
+  if (tabs == null) return new Set(['kitting'])
+  const list = Array.isArray(tabs) ? tabs : [tabs]
+  const set = new Set(list.filter((t) => ALL_KIT_TABS.includes(t)))
+  return set.size ? set : new Set(['kitting'])
+}
 
 export const KIT_SUPPLY_TABS = [
   { key: 'kitting', label: '齐套进度' },
@@ -330,7 +378,8 @@ function collectWorkItemPartLines(plan, wi, options = {}) {
   const lines = []
   if (!plan || !wi) return lines
   const depthMode = options.depthMode || 'full'
-  const tree = buildDisplayMaterialTree(wi, plan)
+  // supplyMaps：看板级缓存；未传时树内仍会自建（兼容计划详情等单次调用）
+  const tree = buildDisplayMaterialTree(wi, plan, options.supplyMaps)
   const issuedIndex = options.issuedIndex || null
   const woKeys =
     options.woKeys ||
@@ -491,7 +540,7 @@ function resolvePlanSalesOrderNo(plan) {
   return String(plan?.salesOrderNo || '').trim()
 }
 
-function buildKittingByPlan(plans) {
+function buildKittingByPlan(plans, supplyMaps) {
   const rows = []
   const issuedIndex = buildRequisitionIssuedIndex()
   plans.forEach((plan) => {
@@ -523,6 +572,7 @@ function buildKittingByPlan(plans) {
       const lines = collectWorkItemPartLines(plan, wi, {
         depthMode: 'full',
         issuedIndex,
+        supplyMaps,
       })
       const qty = num(wi.planQty ?? wi.orderQty ?? wi.salesQty)
       const unit = resolveWorkItemUnit(wi)
@@ -615,7 +665,7 @@ function findWorkItemForWorkOrder(plan, wo) {
  * 按生产工单 / 按总装工单：各自主表；能关联到生产计划工作项时带齐套明细
  * @param {'production'|'assembly'} source
  */
-function buildKittingByWorkOrder(plans, source = 'production') {
+function buildKittingByWorkOrder(plans, source = 'production', supplyMaps) {
   const isAssembly = source === 'assembly'
   const woList = isAssembly
     ? [...(assemblyWorkOrderState.orders || [])]
@@ -639,6 +689,7 @@ function buildKittingByWorkOrder(plans, source = 'production') {
         ? collectWorkItemPartLines(plan, wi, {
             depthMode: 'topChildren',
             issuedIndex,
+            supplyMaps,
             workOrderId: wo.id,
             workOrderNo: woNo,
             woKeys: [wo.id, woNo, wo.code, wo.orderNo, wo.workOrderNo].filter(Boolean),
@@ -685,6 +736,7 @@ function buildKittingByWorkOrder(plans, source = 'production') {
       const lines = collectWorkItemPartLines(plan, wi, {
         depthMode: 'topChildren',
         issuedIndex,
+        supplyMaps,
       })
       const qty = num(wi.planQty ?? wi.orderQty ?? wi.salesQty)
       const unit = resolveWorkItemUnit(wi)
@@ -934,12 +986,12 @@ function buildOutsourcingDashboard(filters = {}) {
   }
 }
 
-function buildPartProcessRows(plans, filters = {}) {
+function buildPartProcessRows(plans, filters = {}, supplyMaps) {
   const f = filters || {}
   const woList = [...(workOrderState.orders || []), ...(assemblyWorkOrderState.orders || [])]
   const rows = []
   plans.forEach((plan) => {
-    const lines = collectPlanPartLines(plan).filter(
+    const lines = collectPlanPartLines(plan, { supplyMaps }).filter(
       (l) => l.supplyType === '自制件' || l.supplyType === '自制' || l.supplyType === '组装',
     )
     lines.forEach((line) => {
@@ -991,14 +1043,14 @@ function buildPartProcessRows(plans, filters = {}) {
   })
 }
 
-function buildLongLeadRows(plans, filters = {}) {
+function buildLongLeadRows(plans, filters = {}, supplyMaps) {
   const f = filters || {}
   const now = dayjs()
   const rows = []
   plans.forEach((plan) => {
     const assembly = resolvePlanAssemblyDate(plan) || plan.planAssemblyDate || plan.deliveryDate
     const needDate = assembly ? dayjs(assembly) : null
-    collectPlanPartLines(plan).forEach((line) => {
+    collectPlanPartLines(plan, { supplyMaps }).forEach((line) => {
       if (num(line.gapQty) <= 0) return
       if (!isPurchasedOrOutsourced(line.supplyType) && line.supplyType !== '外协件') {
         // 自制长周期也看 leadTime；无供货期则跳过非外购
@@ -1136,52 +1188,72 @@ function buildMaterialUtilRows(filters = {}) {
 
 /**
  * @param {{ kitView?: string, docNo?: string, customerName?: string, productName?: string, productCode?: string, specModel?: string, material?: string, drawingNo?: string, externalWorkNo?: string, workOrderNo?: string, itemCode?: string, itemName?: string, vendor?: string, currentProcess?: string, supplyType?: string, keyword?: string }} filters
+ * @param {{ tabs?: string[]|'all', supplyMaps?: object }} [options]
+ *        tabs 默认只算齐套进度（首开最快）；传 'all' 或显式列表可算其它 Tab
+ *        返回对象只含本次算过的字段 + updatedAt/kitView，调用方应 merge 进已有 dashboard
  */
-export function buildKitSupplyDashboard(filters = {}) {
+export function buildKitSupplyDashboard(filters = {}, options = {}) {
   const f = filters || {}
   const kitView = normalizeKitView(f.kitView)
+  const tabs = resolveRequestedTabs(options.tabs)
   const plans = [...(productionPlanState.plans || [])]
+  // 需要炸 BOM 的 Tab 才建三张供应图；外协 / 材料利用率不依赖
+  const needsSupplyMaps =
+    tabs.has('kitting') || tabs.has('part-process') || tabs.has('long-lead')
+  const supplyMaps = needsSupplyMaps ? options.supplyMaps || buildKitSupplyMaps() : null
 
-  let kittingAll
-  if (kitView === KIT_VIEW_MODE.ASSEMBLY_WORK_ORDER) {
-    kittingAll = buildKittingByWorkOrder(plans, 'assembly')
-  } else if (kitView === KIT_VIEW_MODE.PRODUCTION_WORK_ORDER) {
-    kittingAll = buildKittingByWorkOrder(plans, 'production')
-  } else {
-    kittingAll = buildKittingByPlan(plans)
-  }
-  // 已领料则先释放对应手动占用，再做优先级分摊
-  releaseManualLocksForIssuedLines(kittingAll)
-  // 全量行上做优先级占用，再筛选（避免过滤后重分摊失真）
-  const { snapshot: kitAllocSnapshot } = applyKitPriorityAllocationToRows(kittingAll)
-  // 列表展示与占用分摊同一优先级：紧急度高 → 计划日期早 → 创建时间早 → 单号
-  const kitting = filterKitRows(kittingAll, f).sort((a, b) =>
-    compareKitDemandPriority(
-      {
-        urgency: a.urgency,
-        planDate: a.planAssemblyDate,
-        createdAt: a.createdAt,
-        docNo: a.docNo,
-      },
-      {
-        urgency: b.urgency,
-        planDate: b.planAssemblyDate,
-        createdAt: b.createdAt,
-        docNo: b.docNo,
-      },
-    ),
-  )
-
-  return {
+  const out = {
     updatedAt: dayjs().format('YYYY-MM-DD HH:mm:ss'),
     kitView,
-    kitting,
-    kitAllocSnapshot,
-    outsourcing: buildOutsourcingDashboard(f),
-    partProcess: buildPartProcessRows(plans, f),
-    longLead: buildLongLeadRows(plans, f),
-    materialUtil: buildMaterialUtilRows(f),
   }
+
+  if (tabs.has('kitting')) {
+    let kittingAll
+    if (kitView === KIT_VIEW_MODE.ASSEMBLY_WORK_ORDER) {
+      kittingAll = buildKittingByWorkOrder(plans, 'assembly', supplyMaps)
+    } else if (kitView === KIT_VIEW_MODE.PRODUCTION_WORK_ORDER) {
+      kittingAll = buildKittingByWorkOrder(plans, 'production', supplyMaps)
+    } else {
+      kittingAll = buildKittingByPlan(plans, supplyMaps)
+    }
+    // 已领料则先释放对应手动占用，再做优先级分摊
+    releaseManualLocksForIssuedLines(kittingAll)
+    // 全量行上做优先级占用，再筛选（避免过滤后重分摊失真）
+    const { snapshot: kitAllocSnapshot } = applyKitPriorityAllocationToRows(kittingAll)
+    // 列表展示与占用分摊同一优先级：紧急度高 → 计划日期早 → 创建时间早 → 单号
+    out.kitting = filterKitRows(kittingAll, f).sort((a, b) =>
+      compareKitDemandPriority(
+        {
+          urgency: a.urgency,
+          planDate: a.planAssemblyDate,
+          createdAt: a.createdAt,
+          docNo: a.docNo,
+        },
+        {
+          urgency: b.urgency,
+          planDate: b.planAssemblyDate,
+          createdAt: b.createdAt,
+          docNo: b.docNo,
+        },
+      ),
+    )
+    out.kitAllocSnapshot = kitAllocSnapshot
+  }
+
+  if (tabs.has('outsourcing')) {
+    out.outsourcing = buildOutsourcingDashboard(f)
+  }
+  if (tabs.has('part-process')) {
+    out.partProcess = buildPartProcessRows(plans, f, supplyMaps)
+  }
+  if (tabs.has('long-lead')) {
+    out.longLead = buildLongLeadRows(plans, f, supplyMaps)
+  }
+  if (tabs.has('material-util')) {
+    out.materialUtil = buildMaterialUtilRows(f)
+  }
+
+  return out
 }
 
 export function getKitShortageDetail(dashboard, rowId) {
@@ -1206,7 +1278,8 @@ export function findKittingRowById(rowId, kitView = KIT_VIEW_MODE.PRODUCTION_WOR
   for (const view of tryViews) {
     if (seen.has(view)) continue
     seen.add(view)
-    const dashboard = buildKitSupplyDashboard({ kitView: view })
+    // 下钻只需要齐套 Tab，避免顺带算齐另外四个 Tab
+    const dashboard = buildKitSupplyDashboard({ kitView: view }, { tabs: ['kitting'] })
     const hit = (dashboard.kitting || []).find((r) => r.id === id)
     if (hit) return hit
   }
