@@ -3,6 +3,7 @@
  * - 「不领料」模式：不建工单完工扣减单（由调用方跳过）
  * - 「完工后预扣+确认」：默认扣发料仓；须人工确认
  * - 「自主领料+完工后预扣+确认」：默认扣线边仓；可自动确认
+ * - 优先：工作中心默认扣减仓配置（workCenterDeductWarehouseStore）；未配置再按模式回退
  * - 物料主数据勾选「需要下料结算」且功能参数为「需下料结算」：本单仅展示为「下料结算扣减」，线边实扣在下料结算完成
  * - 功能参数「无需下料结算」或未勾选需要下料结算：仍在本单按 BOM×完工数实扣
  */
@@ -11,6 +12,7 @@ import { materialInfoState } from '@/store/materialInfoStore'
 import { getWarehouseSelectOptions } from '@/store/warehouseStore'
 import { warehouseState } from '@/store/warehouseStore'
 import { mobileMaterialReqState } from '@/store/mobileMaterialReqStore'
+import { getDeductWarehouseByWorkCenter } from '@/store/workCenterDeductWarehouseStore'
 import { resolveWorkOrderAllMaterialLines } from '@/utils/materialReqEbom'
 import { isBackflushMaterial } from '@/utils/backflushMaterial'
 import { resolveNeedsBlankingSettle } from '@/utils/blankingSettleMaterial'
@@ -30,11 +32,21 @@ function lookupMaterial(code) {
 
 /**
  * 默认完工扣减仓（单据上仍可改）：
- * - 自主领料：优先领料单「领入仓库」→ 工单工作中心关联仓 → 工单收料/线边仓
- * - 无领料完工直扣 → 发料仓 / 工单仓库
+ * - 优先：工作中心默认扣减仓配置（启用仓才算命中）
+ * - 未配置回退：
+ *   - 自主领料：领料单「领入仓库」→ 工单工作中心关联仓 → 工单收料/线边仓
+ *   - 无领料完工直扣 → 发料仓 / 工单仓库
  */
 export function resolveBackflushWarehouse(workOrder = {}) {
   void warehouseState.warehouses
+  // 工作中心显式配置优先于领料单 / 仓库主数据反查
+  const fromConfig = getDeductWarehouseByWorkCenter(workOrder.workCenter)
+  if (fromConfig?.warehouseName) {
+    return {
+      warehouseName: fromConfig.warehouseName,
+      warehouseCode: fromConfig.warehouseCode || '',
+    }
+  }
   if (isInventoryDeductByActual()) {
     const fromReq = resolveReceiveWarehouseFromMaterialReq(workOrder)
     if (fromReq) {
