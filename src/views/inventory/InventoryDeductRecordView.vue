@@ -86,6 +86,7 @@
           批量确认
         </a-button>
         <a-button size="small" @click="openExportModal">导出</a-button>
+        <a-button size="small" @click="configOpen = true">扣减仓库配置</a-button>
       </a-space>
     </div>
 
@@ -187,6 +188,7 @@
       :selected-count="selectedExportRowCount"
       @export="doExport"
     />
+    <WorkCenterDeductWarehouseModal v-model:open="configOpen" />
   </div>
 </template>
 
@@ -223,6 +225,7 @@ import ListFilterFields from '@/components/ListFilterFields.vue'
 import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
 import { useListFilterSettings } from '@/composables/useListFilterSettings'
 import ExportExcelModal from '@/components/ExportExcelModal.vue'
+import WorkCenterDeductWarehouseModal from './components/WorkCenterDeductWarehouseModal.vue'
 import { useListExport } from '@/composables/useListExport'
 import {
   flattenInventoryDeductRows,
@@ -231,6 +234,9 @@ import {
 
 const router = useRouter()
 const { openTab } = useTabs()
+
+/** 工作中心默认扣减仓库配置弹窗 */
+const configOpen = ref(false)
 
 const STATUS = MATERIAL_DEDUCT_STATUS
 
