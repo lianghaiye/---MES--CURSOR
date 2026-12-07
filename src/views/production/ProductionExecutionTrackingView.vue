@@ -33,28 +33,39 @@
       </div>
     </div>
 
-    <!-- 按当前工序汇总在制工单：点击写入「当前工序」筛选 -->
-    <div v-if="processSummary.length" class="process-summary-bar">
-      <span class="process-summary-label">工序在制</span>
-      <button
-        v-for="item in processSummary"
-        :key="item.processName"
-        type="button"
-        class="process-chip"
-        :class="{ active: applied.currentProcessName === item.processName }"
-        @click="filterByProcess(item.processName)"
-      >
-        <span class="process-chip-name">{{ item.processName }}</span>
-        <span class="process-chip-count">{{ item.runningCount }}</span>
-      </button>
-      <button
-        v-if="applied.currentProcessName"
-        type="button"
-        class="process-chip clear"
-        @click="clearProcessFilter"
-      >
-        清除工序
-      </button>
+    <!-- 按当前工序汇总在制工单：点击写入「当前工序」筛选；右侧放刷新与列显隐 -->
+    <div class="process-summary-bar">
+      <div class="process-summary-chips">
+        <template v-if="processSummary.length">
+          <span class="process-summary-label">工序在制</span>
+          <button
+            v-for="item in processSummary"
+            :key="item.processName"
+            type="button"
+            class="process-chip"
+            :class="{ active: applied.currentProcessName === item.processName }"
+            @click="filterByProcess(item.processName)"
+          >
+            <span class="process-chip-name">{{ item.processName }}</span>
+            <span class="process-chip-count">{{ item.runningCount }}</span>
+          </button>
+          <button
+            v-if="applied.currentProcessName"
+            type="button"
+            class="process-chip clear"
+            @click="clearProcessFilter"
+          >
+            清除工序
+          </button>
+        </template>
+      </div>
+      <a-space class="process-summary-actions" :size="8">
+        <a-button size="small" @click="handleRefresh">
+          <ReloadOutlined />
+          刷新
+        </a-button>
+        <TableColumnSettingButton @click="columnDrawerOpen = true" />
+      </a-space>
     </div>
 
     <div class="filter-card">
@@ -238,19 +249,6 @@
         :default-settings="defaultFilterSettings"
         @apply="applyFilterSettings"
       />
-    </div>
-
-    <div class="toolbar-row">
-      <span class="toolbar-hint"
-        >车间视角：销售订单 → 主产品 → 工单制品（BOM 展开）；同单/同主产品列合并；「生产执行进度」查看工艺工序</span
-      >
-      <a-space :size="8">
-        <a-button size="small" @click="handleRefresh">
-          <ReloadOutlined />
-          刷新
-        </a-button>
-        <TableColumnSettingButton @click="columnDrawerOpen = true" />
-      </a-space>
     </div>
 
     <div class="table-card">
@@ -756,13 +754,27 @@ onMounted(() => {
 
 .process-summary-bar {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
   margin-bottom: 8px;
   padding: 10px 12px;
   background: #fff;
   border-radius: 8px;
+}
+
+.process-summary-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.process-summary-actions {
+  flex-shrink: 0;
+  margin-left: auto;
 }
 
 .process-summary-label {
@@ -822,23 +834,6 @@ onMounted(() => {
   padding: 12px;
   background: #fff;
   border-radius: 8px;
-}
-
-.toolbar-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 8px;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 8px 12px;
-  background: #fff;
-  border-radius: 8px;
-}
-
-.toolbar-hint {
-  font-size: 12px;
-  color: var(--text-3, #86909c);
 }
 
 .table-card {

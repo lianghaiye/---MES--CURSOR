@@ -54,6 +54,19 @@ html[data-table-density='large'] {
 }
 
 /*
+ * 页内 Tab、按钮式分段（按物料 / 按单据等）：字号跟表体。
+ * !important 压过 ant-design css-in-js 默认 14px。
+ */
+.ant-radio-button-wrapper {
+  font-size: var(--fs-body, 12px) !important;
+}
+
+.ant-tabs .ant-tabs-tab,
+.ant-tabs .ant-tabs-tab-btn {
+  font-size: var(--fs-body, 12px) !important;
+}
+
+/*
  * 全局标签：写在全局 less，避免 Vue scoped 被 ant-tabs css-in-js 盖住。
  * 用 html[data-table-density] 驱动，与外观设置同步。
  */

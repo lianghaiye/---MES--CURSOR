@@ -28,6 +28,39 @@
       </div>
     </div>
 
+    <!-- 订单阶段数量：按销售单去重；不受当前阶段筛选影响；右侧放刷新与列显隐 -->
+    <div class="stage-summary-bar">
+      <div class="stage-summary-chips">
+        <span class="stage-summary-label">订单阶段</span>
+        <button
+          v-for="item in stageSummary"
+          :key="item.key"
+          type="button"
+          class="stage-chip"
+          :class="{ active: applied.currentMajorKey === item.key }"
+          @click="filterByMajor(item.key)"
+        >
+          <span class="stage-chip-name">{{ item.label }}</span>
+          <span class="stage-chip-count">{{ item.count }}</span>
+        </button>
+        <button
+          v-if="applied.currentMajorKey"
+          type="button"
+          class="stage-chip clear"
+          @click="clearStageFilter"
+        >
+          清除阶段
+        </button>
+      </div>
+      <a-space class="stage-summary-actions" :size="8">
+        <a-button size="small" @click="handleRefresh">
+          <ReloadOutlined />
+          刷新
+        </a-button>
+        <TableColumnSettingButton @click="columnDrawerOpen = true" />
+      </a-space>
+    </div>
+
     <div class="filter-card">
       <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
         <ListFilterBar
@@ -116,19 +149,6 @@
         :default-settings="defaultFilterSettings"
         @apply="applyFilterSettings"
       />
-    </div>
-
-    <div class="toolbar-row">
-      <span class="toolbar-hint"
-        >明细视图：合同 → 销售订单 → 产品行；同合同/同订单公共列合并；「履约进度」查看大阶段（只读）</span
-      >
-      <a-space :size="8">
-        <a-button size="small" @click="handleRefresh">
-          <ReloadOutlined />
-          刷新
-        </a-button>
-        <TableColumnSettingButton @click="columnDrawerOpen = true" />
-      </a-space>
     </div>
 
     <div class="table-card">
@@ -305,6 +325,9 @@ const majorStageOpts = [
   { label: '已完成', value: 'done' },
 ]
 
+/** 阶段胶囊固定顺序，含数量为 0 的阶段 */
+const STAGE_CHIPS = majorStageOpts.map((s) => ({ key: s.value, label: s.label }))
+
 /**
  * 明细视图列顺序：合同 → 订单 → 产品 → 关联单据 → 预计完成时间 → 行发货进度
  */
@@ -354,6 +377,28 @@ const filteredRows = computed(() =>
       applied.value.deliveryDateRange?.length === 2 ? applied.value.deliveryDateRange : null,
   }),
 )
+
+/** 阶段汇总基数：其它筛选仍生效，去掉当前阶段，避免点选后胶囊塌缩 */
+const stageSummaryBaseRows = computed(() =>
+  filterExecutionLineRows(allRows.value, {
+    ...applied.value,
+    currentMajorKey: undefined,
+    deliveryDateRange:
+      applied.value.deliveryDateRange?.length === 2 ? applied.value.deliveryDateRange : null,
+  }),
+)
+
+const stageSummary = computed(() => {
+  const seen = new Set()
+  const counts = Object.fromEntries(STAGE_CHIPS.map((s) => [s.key, 0]))
+  for (const row of stageSummaryBaseRows.value) {
+    const id = String(row.orderId || '')
+    if (!id || seen.has(id)) continue
+    seen.add(id)
+    if (counts[row.orderMajorKey] != null) counts[row.orderMajorKey] += 1
+  }
+  return STAGE_CHIPS.map((s) => ({ ...s, count: counts[s.key] }))
+})
 
 const summary = computed(() => summarizeExecutionLineRows(filteredRows.value))
 
@@ -466,6 +511,11 @@ function filterByMajor(key) {
   filters.scope = ''
   filters.overdueOnly = false
   filters.currentMajorKey = key
+  handleSearch()
+}
+
+function clearStageFilter() {
+  filters.currentMajorKey = undefined
   handleSearch()
 }
 
@@ -582,28 +632,84 @@ onMounted(() => {
   color: var(--text-3, #86909c);
 }
 
+.stage-summary-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 10px 12px;
+  background: #fff;
+  border-radius: 8px;
+}
+
+.stage-summary-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.stage-summary-actions {
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.stage-summary-label {
+  font-size: var(--fs-body, 12px);
+  line-height: var(--lh-body, 18px);
+  font-weight: 600;
+  color: var(--text-2, #4e5969);
+  margin-right: 4px;
+}
+
+.stage-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid #e5e6eb;
+  border-radius: 16px;
+  background: #f7f8fa;
+  cursor: pointer;
+  font-size: var(--fs-body, 12px);
+  line-height: var(--lh-body, 18px);
+  color: var(--text-1, #1f2329);
+
+  &:hover {
+    border-color: #91caff;
+    background: #e6f4ff;
+  }
+
+  &.active {
+    border-color: #1677ff;
+    background: #e6f4ff;
+    color: #1677ff;
+  }
+
+  &.clear {
+    border-style: dashed;
+    color: var(--text-3, #86909c);
+  }
+}
+
+.stage-chip-count {
+  min-width: 18px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: #1677ff;
+  color: #fff;
+  font-weight: 600;
+  text-align: center;
+}
+
 .filter-card {
   margin-bottom: 8px;
   padding: 12px;
   background: #fff;
   border-radius: 8px;
-}
-
-.toolbar-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 8px;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 8px 12px;
-  background: #fff;
-  border-radius: 8px;
-}
-
-.toolbar-hint {
-  font-size: 12px;
-  color: var(--text-3, #86909c);
 }
 
 .table-card {
