@@ -599,10 +599,31 @@ onMounted(() => {
   flex: 1 1 160px;
   min-width: 140px;
   padding: 16px 20px;
-  background: #fff;
+  background: linear-gradient(180deg, #e8f3ff 0%, #ffffff 70%);
+  border: 1px solid #d6e4ff;
   border-radius: 8px;
   cursor: pointer;
   transition: box-shadow 0.2s, transform 0.2s;
+
+  &:nth-child(2) {
+    background: linear-gradient(180deg, #fff1f0 0%, #ffffff 70%);
+    border-color: #ffd8d4;
+  }
+
+  &:nth-child(3) {
+    background: linear-gradient(180deg, #f3eeff 0%, #ffffff 70%);
+    border-color: #e4d9ff;
+  }
+
+  &:nth-child(4) {
+    background: linear-gradient(180deg, #e8fff3 0%, #ffffff 70%);
+    border-color: #c8f0dc;
+  }
+
+  &:nth-child(5) {
+    background: linear-gradient(180deg, #fff7e8 0%, #ffffff 70%);
+    border-color: #ffe4ba;
+  }
 
   &:hover {
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);

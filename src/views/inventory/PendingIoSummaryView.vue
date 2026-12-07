@@ -444,11 +444,26 @@ function goPendingList(kind, query) {
   flex: 1 1 180px;
   min-width: 160px;
   padding: 16px 20px;
-  background: var(--card-bg, #fff);
-  border: 1px solid var(--divider, #e5e6eb);
+  background: linear-gradient(180deg, #e8f3ff 0%, #ffffff 70%);
+  border: 1px solid #d6e4ff;
   border-radius: 6px;
   cursor: pointer;
   transition: transform 0.15s ease;
+
+  &:nth-child(2) {
+    background: linear-gradient(180deg, #e6fffb 0%, #ffffff 70%);
+    border-color: #b5f5ec;
+  }
+
+  &:nth-child(3) {
+    background: linear-gradient(180deg, #f3eeff 0%, #ffffff 70%);
+    border-color: #e4d9ff;
+  }
+
+  &:nth-child(4) {
+    background: linear-gradient(180deg, #fff7e8 0%, #ffffff 70%);
+    border-color: #ffe4ba;
+  }
 }
 
 .io-stat-card:hover {
