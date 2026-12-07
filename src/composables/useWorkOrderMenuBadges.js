@@ -29,7 +29,6 @@ import { ECN_STATUS } from '@/constants/ecn'
 import { mobileMaterialReqState, MATERIAL_REQ_AUDIT } from '@/store/mobileMaterialReqStore'
 import { purchaseRequisitionState } from '@/store/purchaseRequisitionStore'
 import { countPendingPurchaseLines } from '@/utils/pendingPurchaseList'
-import { isPendingPurchaseListEnabled } from '@/store/functionParamStore'
 
 const PENDING_DISPATCH = '待下发'
 const PENDING_APPROVE = '待审核'
@@ -193,7 +192,7 @@ export function countPendingByPath(path) {
     case '/contracts/changes':
       return countContractChangePendingApprove()
     case '/procurement/pending-purchase':
-      return isPendingPurchaseListEnabled() ? countPendingPurchaseLines() : 0
+      return countPendingPurchaseLines()
     case '/procurement/purchase-orders':
       return countPurchasePendingApprove()
     case '/procurement/outsourcing-orders':

@@ -25,7 +25,6 @@ import { sideMenus, resolveModuleKey, findSideMenuItemByPath } from '@/config/me
 import { useTabs } from '@/composables/useTabs'
 import { useTableDensity } from '@/composables/useTableDensity'
 import { useWorkOrderMenuBadges } from '@/composables/useWorkOrderMenuBadges'
-import { functionParamState, isPendingPurchaseListEnabled } from '@/store/functionParamStore'
 
 const route = useRoute()
 const router = useRouter()
@@ -75,14 +74,7 @@ function mapMenuItem(item) {
 }
 
 function visibleSideMenus() {
-  void functionParamState.params.pendingPurchaseListEnabled
-  const menus = sideMenus[moduleKey.value] || []
-  return menus.filter((item) => {
-    if (item.path === '/procurement/pending-purchase') {
-      return isPendingPurchaseListEnabled()
-    }
-    return true
-  })
+  return sideMenus[moduleKey.value] || []
 }
 
 const menuItems = computed(() => visibleSideMenus().map(mapMenuItem))

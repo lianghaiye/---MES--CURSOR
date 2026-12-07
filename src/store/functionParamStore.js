@@ -272,9 +272,6 @@ export const PURCHASE_MERGE_MODE_OPTIONS = [
   { value: PURCHASE_MERGE_MODES.AUTO, label: '自动（二期）', disabled: true },
 ]
 
-export const PENDING_PURCHASE_LIST_ENABLED_DESCRIPTION =
-  '开启后侧栏显示「待采购清单」，汇总采购申请未转完的可采明细，可按供应商勾选生成采购订单。默认开启。'
-
 export const PENDING_PURCHASE_MERGE_MODE_DESCRIPTION =
   '待采购清单合并方式。手动：在清单勾选后生成；自动：定时按供应商合并（二期，本期仅预留开关）。默认手动。'
 
@@ -691,13 +688,6 @@ export const FUNCTION_PARAM_ROWS = [
     description: PAYMENT_LINK_MODE_DESCRIPTION,
   },
   {
-    key: 'pendingPurchaseListEnabled',
-    category: 'procurement',
-    scenario: '待采购清单',
-    description: PENDING_PURCHASE_LIST_ENABLED_DESCRIPTION,
-    controlType: 'switch',
-  },
-  {
     key: 'pendingPurchaseMergeMode',
     category: 'procurement',
     scenario: '待采购合并方式',
@@ -912,7 +902,6 @@ function loadFromStorage() {
             parsed.salesOrderStockFulfillmentDefault,
           ),
           paymentLinkMode: normalizePaymentLinkMode(parsed.paymentLinkMode),
-          pendingPurchaseListEnabled: parsed.pendingPurchaseListEnabled !== false,
           pendingPurchaseMergeMode: normalizePurchaseMergeMode(parsed.pendingPurchaseMergeMode),
           purchaseOrderMergeEnabled: parsed.purchaseOrderMergeEnabled !== false,
           purchaseOrderMergeMode: normalizePurchaseMergeMode(parsed.purchaseOrderMergeMode),
@@ -963,7 +952,6 @@ export const functionParamState = reactive({
     enableSalesOrderDiscount: true,
     salesOrderStockFulfillmentDefault: STOCK_FULFILLMENT_MODE.PREFER_STOCK,
     paymentLinkMode: PAYMENT_LINK_MODES.BOTH,
-    pendingPurchaseListEnabled: true,
     pendingPurchaseMergeMode: PURCHASE_MERGE_MODES.MANUAL,
     purchaseOrderMergeEnabled: true,
     purchaseOrderMergeMode: PURCHASE_MERGE_MODES.MANUAL,
@@ -1285,15 +1273,6 @@ export function getPaymentLinkMode() {
 export function setPaymentLinkMode(mode) {
   const normalized = normalizePaymentLinkMode(mode)
   functionParamState.params.paymentLinkMode = normalized
-  return { ok: true }
-}
-
-export function isPendingPurchaseListEnabled() {
-  return functionParamState.params.pendingPurchaseListEnabled !== false
-}
-
-export function setPendingPurchaseListEnabled(enabled) {
-  functionParamState.params.pendingPurchaseListEnabled = Boolean(enabled)
   return { ok: true }
 }
 

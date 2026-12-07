@@ -170,14 +170,6 @@
       </a-radio>
     </a-radio-group>
 
-    <a-switch
-      v-else-if="record.key === 'pendingPurchaseListEnabled'"
-      :checked="pendingPurchaseListEnabled"
-      checked-children="开"
-      un-checked-children="关"
-      @change="onPendingPurchaseListEnabledChange"
-    />
-
     <a-radio-group
       v-else-if="record.key === 'pendingPurchaseMergeMode'"
       :value="pendingPurchaseMergeMode"
@@ -331,8 +323,6 @@ import {
   setSalesOrderStockFulfillmentDefault,
   getPaymentLinkMode,
   setPaymentLinkMode,
-  isPendingPurchaseListEnabled,
-  setPendingPurchaseListEnabled,
   getPendingPurchaseMergeMode,
   setPendingPurchaseMergeMode,
   isPurchaseOrderMergeEnabled,
@@ -364,7 +354,6 @@ const enableSequentialProcessTask = computed(() => isSequentialProcessTaskEnable
 const enableSalesOrderDiscount = computed(() => isSalesOrderDiscountEnabled())
 const salesOrderStockFulfillmentDefault = computed(() => getSalesOrderStockFulfillmentDefault())
 const paymentLinkMode = computed(() => getPaymentLinkMode())
-const pendingPurchaseListEnabled = computed(() => isPendingPurchaseListEnabled())
 const pendingPurchaseMergeMode = computed(() => getPendingPurchaseMergeMode())
 const purchaseOrderMergeEnabled = computed(() => isPurchaseOrderMergeEnabled())
 const purchaseOrderMergeMode = computed(() => getPurchaseOrderMergeMode())
@@ -459,12 +448,6 @@ function onSalesOrderStockFulfillmentDefaultChange(mode) {
 }
 function onPaymentLinkModeChange(mode) {
   toastSave(setPaymentLinkMode(mode))
-}
-function onPendingPurchaseListEnabledChange(checked) {
-  toastSave(
-    setPendingPurchaseListEnabled(checked),
-    checked ? '已开启待采购清单' : '已关闭待采购清单',
-  )
 }
 function onPendingPurchaseMergeModeChange(mode) {
   toastSave(setPendingPurchaseMergeMode(mode), '已更新待采购合并方式')
