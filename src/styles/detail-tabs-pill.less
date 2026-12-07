@@ -21,7 +21,7 @@
   line-height: 1;
 
   > .ant-tabs-nav {
-    margin: 0 0 8px !important;
+    margin: 0 0 6px !important;
     padding: 0 !important;
     height: auto !important;
     min-height: 0 !important;
@@ -43,7 +43,7 @@
     display: inline-flex;
     gap: 4px;
     margin: 0 !important;
-    padding: 4px;
+    padding: 3px;
     background: color-mix(in srgb, var(--primary) 10%, #fff);
     border: 1px solid color-mix(in srgb, var(--primary) 42%, #fff);
     border-radius: 8px;
@@ -54,7 +54,8 @@
 
   > .ant-tabs-nav .ant-tabs-tab {
     margin: 0 !important;
-    padding: 6px 14px !important;
+    padding: 4px 12px !important;
+    line-height: var(--lh-body, 18px) !important;
     border-radius: 6px;
     background: transparent;
     transition:
@@ -64,7 +65,8 @@
 
     .ant-tabs-tab-btn {
       color: var(--primary);
-      font-size: 13px;
+      font-size: var(--fs-body, 12px);
+      line-height: var(--lh-body, 18px);
       text-shadow: none;
     }
 

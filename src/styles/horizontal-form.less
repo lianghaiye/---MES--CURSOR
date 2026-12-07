@@ -99,6 +99,27 @@
     max-width: 100% !important;
   }
 
+  /* 字数统计叠在备注框内右下角，不挤到框外 */
+  .ant-input-textarea-show-count {
+    position: relative;
+
+    > textarea.ant-input {
+      padding-bottom: 22px;
+    }
+
+    &::after {
+      position: absolute;
+      right: 8px;
+      bottom: 4px;
+      float: none;
+      margin: 0;
+      line-height: 1.2;
+      font-size: 12px;
+      pointer-events: none;
+      z-index: 1;
+    }
+  }
+
   /* 备注整行：标签顶对齐，控件铺满剩余宽度 */
   .remark-item {
     display: flex !important;
@@ -138,6 +159,28 @@
   /* 搜索 / 清空 / 条件设置等按钮跟表体字号 */
   .ant-btn {
     font-size: var(--fs-body, 12px) !important;
+  }
+
+  /* 搜索区标签左对齐（定宽仍保证控件左缘齐） */
+  .horizontal-form .ant-form-item-label,
+  .filter-form .ant-form-item-label,
+  .list-filter-inline-grid .ant-form-item-label {
+    text-align: left !important;
+
+    > label {
+      justify-content: flex-start;
+    }
+  }
+}
+
+/* ListFilterBar 等同左对齐 */
+.list-filter-bar {
+  .ant-form-item-label {
+    text-align: left !important;
+
+    > label {
+      justify-content: flex-start;
+    }
   }
 }
 

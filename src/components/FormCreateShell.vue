@@ -1,5 +1,9 @@
 <template>
-  <div v-if="pageMode && embedded && contentOnly" class="form-embedded-content-only">
+  <div
+    v-if="pageMode && embedded && contentOnly"
+    class="form-embedded-content-only"
+    :class="rootClass"
+  >
     <div class="embedded-body">
       <slot />
     </div>
@@ -7,7 +11,7 @@
       <slot name="footer" />
     </div>
   </div>
-  <div v-else-if="pageMode && embedded" class="form-embedded-panel">
+  <div v-else-if="pageMode && embedded" class="form-embedded-panel" :class="rootClass">
     <div class="embedded-header">
       <div class="header-left">
         <span class="page-title">{{ title }}</span>
@@ -116,26 +120,30 @@ const innerStyle = computed(() => {
 .form-embedded-content-only {
   display: flex;
   flex-direction: column;
-  height: 100%;
+  /* 高度随内容；滚动由详情 edit-tab-body 承担 */
+  height: auto;
   min-height: 0;
-  overflow: hidden;
-  background: var(--page-bg, #f0f2f5);
+  overflow: visible;
+  /* 详情 Tab 内嵌编辑：与右侧详情白底一致，避免灰底露出 */
+  background: #fff;
 
   .embedded-body {
-    flex: 1;
+    flex: none;
     min-height: 0;
     min-width: 0;
-    overflow: hidden;
+    overflow: visible;
     padding: 0 0 8px;
     display: flex;
     flex-direction: column;
 
     :deep(.section-block) {
       background: #fff;
+      border: 1px solid var(--divider, #e5e6eb);
       border-radius: 6px;
       padding: 12px;
       margin-bottom: 10px;
       box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+      flex-shrink: 0;
 
       .section-title {
         font-size: 13px;
@@ -146,10 +154,11 @@ const innerStyle = computed(() => {
     }
 
     :deep(.form-layout) {
-      flex: 1;
-      min-height: 0;
+      flex: 0 0 auto;
+      width: 100%;
+      min-height: auto;
       min-width: 0;
-      overflow: hidden;
+      overflow: visible;
       display: flex;
       flex-direction: column;
     }
@@ -161,7 +170,7 @@ const innerStyle = computed(() => {
     justify-content: flex-end;
     gap: 8px;
     padding: 8px 0 0;
-    background: var(--page-bg, #f0f2f5);
+    background: #fff;
   }
 }
 
@@ -199,6 +208,7 @@ const innerStyle = computed(() => {
 
   :deep(.section-block) {
     background: #fff;
+    border: 1px solid var(--divider, #e5e6eb);
     border-radius: 6px;
     padding: 12px;
     margin-bottom: 10px;

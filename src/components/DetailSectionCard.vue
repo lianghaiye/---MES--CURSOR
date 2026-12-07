@@ -63,6 +63,7 @@ function toggle() {
 <style lang="less" scoped>
 .detail-section-card {
   background: #fff;
+  border: 1px solid var(--divider, #e5e6eb);
   border-radius: 6px;
   padding: 12px;
   margin-bottom: 8px;

@@ -1184,20 +1184,27 @@ export default { name: 'InboundOrderDetailPanel' }
   flex-direction: column;
   height: 100%;
   min-height: 0;
+  min-width: 0;
+  overflow: hidden;
   background: #fff;
 }
 
 .detail-header {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 12px;
-  padding: 12px 16px;
+  margin-bottom: 8px;
+  padding: 8px 16px;
   border: 1px solid #e8eef8;
   border-radius: 8px;
   background: linear-gradient(180deg, #f0f5ff 0%, #ffffff 100%);
   box-sizing: border-box;
+
+  :deep(.ant-tag) {
+    margin-inline-end: 0;
+  }
 }
 
 .header-main {
@@ -1245,10 +1252,17 @@ export default { name: 'InboundOrderDetailPanel' }
 .detail-tabs {
   flex: 1;
   min-height: 0;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   margin-top: 0;
   padding: 0;
+  overflow: hidden;
+
+  :deep(.ant-tabs-nav) {
+    flex-shrink: 0;
+    margin-bottom: 6px;
+  }
 
   :deep(.ant-tabs-content-holder) {
     flex: 1;
@@ -1256,32 +1270,52 @@ export default { name: 'InboundOrderDetailPanel' }
     overflow: hidden;
   }
 
-  :deep(.ant-tabs-content),
+  :deep(.ant-tabs-content) {
+    height: 100%;
+    min-height: 0;
+  }
+
   :deep(.ant-tabs-tabpane) {
     height: 100%;
+    min-height: 0;
+    overflow: hidden;
   }
 }
 
 .edit-tab-body,
 .tab-scroll-body {
+  box-sizing: border-box;
   height: 100%;
+  max-height: 100%;
   min-height: 0;
   overflow: auto;
-}
-
-.tab-scroll-body {
   padding-bottom: 8px;
 }
 
+/* 编辑 Tab：本层滚动；内嵌表单随内容撑开 */
 .edit-tab-body {
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-
-  :deep(.inbound-form-modal),
-  :deep(.form-embedded-content-only) {
-    flex: 1;
+  :deep(.form-embedded-content-only),
+  :deep(.inbound-form-modal) {
+    height: auto !important;
+    max-height: none !important;
     min-height: 0;
+    overflow: visible !important;
+  }
+
+  :deep(.form-embedded-content-only .embedded-body),
+  :deep(.inbound-form-modal .embedded-body) {
+    flex: none !important;
+    height: auto !important;
+    max-height: none !important;
+    min-height: 0;
+    overflow: visible !important;
+  }
+
+  :deep(.form-layout) {
+    flex: none !important;
+    height: auto !important;
+    min-height: 0;
+    overflow: visible !important;
   }
 }
 

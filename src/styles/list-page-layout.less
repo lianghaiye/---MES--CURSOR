@@ -5,6 +5,7 @@
  * 勿再外包一层 .list-panel 白盒（会与 toolbar-row / table-card 叠层）
  *
  * 白盒垂直间距统一 8px（list-page-zones / 设计规范 4.2）
+ * 例外：选中提示条 .summary-bar / .selection-bar 与上下间距为 5px
  * 全局兜底：凡使用 .filter-card 的列表检索区，间距一律 8px
  */
 .filter-card {
@@ -63,43 +64,66 @@
 }
 
 /**
- * 列表选中提示条：全局统一矮高度（各页 a-alert.summary-bar）
- * 页面 scoped 若写了 padding: 6px 请改为 4px，或删掉 padding 走本处
+ * 列表选中提示条：更矮；与上下白盒间距 5px（各页 a-alert.summary-bar / .selection-bar）
+ * 页面 scoped 勿再写 margin/padding，统一走本处（!important 压过 scoped）
  */
+.toolbar-row:has(+ .summary-bar),
+.toolbar-row:has(+ .ant-alert.summary-bar),
+.toolbar-row:has(+ .selection-bar),
+.toolbar-row:has(+ .ant-alert.selection-bar),
+.list-action-card:has(+ .summary-bar),
+.list-action-card:has(+ .selection-bar),
+.split-action-card:has(+ .summary-bar),
+.split-action-card:has(+ .selection-bar) {
+  margin-bottom: 5px !important;
+}
+
 .ant-alert.summary-bar,
-.list-page .summary-bar.ant-alert {
-  margin-bottom: 8px;
-  padding: 4px 12px;
+.list-page .summary-bar.ant-alert,
+.ant-alert.selection-bar,
+.list-page .selection-bar.ant-alert {
+  margin-top: 0 !important;
+  margin-bottom: 5px !important;
+  padding: 1px 12px !important;
   align-items: center;
   box-sizing: border-box;
   min-height: 0;
-  line-height: 22px;
+  line-height: 20px;
 }
 
 .ant-alert.summary-bar .ant-alert-icon,
-.list-page .summary-bar.ant-alert .ant-alert-icon {
-  margin-top: 0;
+.list-page .summary-bar.ant-alert .ant-alert-icon,
+.ant-alert.selection-bar .ant-alert-icon,
+.list-page .selection-bar.ant-alert .ant-alert-icon {
+  margin-top: 0 !important;
+  margin-inline-end: 8px;
   font-size: 14px;
-  line-height: 22px;
+  line-height: 20px;
 }
 
 .ant-alert.summary-bar .ant-alert-content,
-.list-page .summary-bar.ant-alert .ant-alert-content {
+.list-page .summary-bar.ant-alert .ant-alert-content,
+.ant-alert.selection-bar .ant-alert-content,
+.list-page .selection-bar.ant-alert .ant-alert-content {
   min-width: 0;
 }
 
 .ant-alert.summary-bar .ant-alert-message,
-.list-page .summary-bar.ant-alert .ant-alert-message {
+.list-page .summary-bar.ant-alert .ant-alert-message,
+.ant-alert.selection-bar .ant-alert-message,
+.list-page .selection-bar.ant-alert .ant-alert-message {
   font-size: 13px;
-  line-height: 22px;
+  line-height: 20px;
   margin-bottom: 0;
 }
 
 .ant-alert.summary-bar .ant-btn-link,
-.list-page .summary-bar.ant-alert .ant-btn-link {
-  height: 22px;
+.list-page .summary-bar.ant-alert .ant-btn-link,
+.ant-alert.selection-bar .ant-btn-link,
+.list-page .selection-bar.ant-alert .ant-btn-link {
+  height: 20px;
   padding: 0 4px;
-  line-height: 22px;
+  line-height: 20px;
 }
 
 .list-page .table-pagination {
@@ -111,4 +135,34 @@
 .list-page .link-code {
   color: #1677ff;
   cursor: pointer;
+}
+
+/**
+ * 主从 / 分栏拖拽调宽条（配合 usePanelResize）
+ */
+.panel-resizer {
+  flex: 0 0 6px;
+  margin: 0 2px;
+  cursor: col-resize;
+  border-radius: 3px;
+  position: relative;
+  align-self: stretch;
+  flex-shrink: 0;
+
+  &:hover,
+  &:active {
+    background: rgba(22, 119, 255, 0.12);
+  }
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 2px;
+    height: 36px;
+    border-radius: 1px;
+    background: #d9d9d9;
+  }
 }

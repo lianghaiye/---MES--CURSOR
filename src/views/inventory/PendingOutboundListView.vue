@@ -185,7 +185,7 @@
 
     <!-- 卡片主从视图 -->
     <div v-if="layoutMode === 'split'" class="master-detail">
-      <div class="list-card">
+      <div class="list-card" :style="listPanelStyle">
         <div class="list-title-row">
           <a-checkbox
             :checked="allPageSelected"
@@ -258,6 +258,12 @@
           />
         </div>
       </div>
+
+      <div
+        class="panel-resizer"
+        title="拖动调整宽度"
+        @mousedown.prevent="onListPanelResizeMouseDown"
+      />
 
       <div class="detail-card">
         <OutboundOrderDetailPanel
@@ -546,6 +552,7 @@ import ListFilterFields from '@/components/ListFilterFields.vue'
 import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
 import { useListFilterSettings } from '@/composables/useListFilterSettings'
 import { getDefaultLayoutMode } from '@/utils/layoutModePreference'
+import { usePanelResize } from '@/composables/usePanelResize'
 import { findCreatePageByListPath } from '@/config/createPages'
 import { openCreateTab } from '@/utils/openCreateTab'
 import { useTableColumnSettings } from '@/composables/useTableColumnSettings'
@@ -563,12 +570,22 @@ import {
 } from '@/utils/pendingOutboundLines'
 
 const LAYOUT_STORAGE_KEY = 'i_doms_pending_outbound_layout'
+const LIST_PANEL_WIDTH_KEY = 'i_doms_pending_outbound_split_list_width'
 
 const route = useRoute()
 const router = useRouter()
 const { openTab } = useTabs()
 
 const layoutMode = ref(getDefaultLayoutMode(LAYOUT_STORAGE_KEY))
+const {
+  panelStyle: listPanelStyle,
+  onResizeMouseDown: onListPanelResizeMouseDown,
+} = usePanelResize({
+  storageKey: LIST_PANEL_WIDTH_KEY,
+  defaultWidth: 240,
+  minWidth: 180,
+  maxWidth: 420,
+})
 const selectedId = ref('')
 const detailTab = ref('basic')
 const refuseModalOpen = ref(false)
@@ -1252,15 +1269,13 @@ function handleBatchInitiateQc() {
 
 .master-detail {
   display: flex;
-  gap: 8px;
-  align-items: flex-start;
+  gap: 0;
+  align-items: stretch;
   min-height: 520px;
 }
 
 .list-card {
-  width: 22%;
-  min-width: 240px;
-  max-width: 280px;
+  /* 宽度由 usePanelResize 内联 style 控制 */
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
@@ -1303,10 +1318,19 @@ function handleBatchInitiateQc() {
   flex: 1;
   min-width: 0;
   padding: 8px 12px 10px;
+  /* 必须用确定 height，仅 max-height 时子级 height:100% 无效 → 内容被裁且无处可滚 */
+  height: calc(var(--vh-z, 100vh) - 220px);
   max-height: calc(var(--vh-z, 100vh) - 220px);
+  min-height: 0;
   overflow: hidden;
   display: flex;
   flex-direction: column;
+
+  > * {
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+  }
 }
 
 .order-card {
@@ -1404,12 +1428,18 @@ function handleBatchInitiateQc() {
   }
 
   .list-card {
-    width: 100%;
+    width: 100% !important;
+    flex-basis: auto !important;
     max-width: none;
     max-height: 360px;
   }
 
+  .panel-resizer {
+    display: none;
+  }
+
   .detail-card {
+    height: auto;
     max-height: none;
   }
 }

@@ -1876,9 +1876,7 @@ defineExpose({
 }
 
 :deep(.form-embedded-panel.outbound-form-modal),
-:deep(.form-embedded-content-only.outbound-form-modal),
-.form-embedded-panel,
-.form-embedded-content-only {
+.form-embedded-panel {
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -1893,6 +1891,28 @@ defineExpose({
     min-height: 0;
     min-width: 0;
     overflow: auto;
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 12px;
+  }
+}
+
+/* 详情「编辑」Tab（content-only）：高度随内容，交给外层 edit-tab-body 滚动 */
+:deep(.form-embedded-content-only.outbound-form-modal),
+.form-embedded-content-only {
+  display: flex;
+  flex-direction: column;
+  height: auto;
+  max-height: none;
+  min-height: 0;
+  overflow: visible;
+  padding-bottom: 0;
+
+  .embedded-body {
+    flex: none;
+    min-height: 0;
+    min-width: 0;
+    overflow: visible;
     display: flex;
     flex-direction: column;
     padding-bottom: 12px;
@@ -1918,6 +1938,7 @@ defineExpose({
 
 .section-block {
   background: #fff;
+  border: 1px solid var(--divider, #e5e6eb);
   border-radius: 6px;
   padding: 16px;
   margin-bottom: 12px;

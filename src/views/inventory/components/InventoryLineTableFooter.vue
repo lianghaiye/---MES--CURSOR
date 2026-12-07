@@ -48,9 +48,8 @@ function colWidthStyle(col) {
   return {}
 }
 
+/** 由内向外找真正可纵向滚动的容器（优先 edit-tab-body，勿误滚外层 page-content） */
 function findScrollParent(el) {
-  const pageContent = el?.closest?.('.page-content')
-  if (pageContent) return pageContent
   let node = el?.parentElement
   while (node && node !== document.body) {
     const style = getComputedStyle(node)
@@ -61,7 +60,7 @@ function findScrollParent(el) {
   return document.scrollingElement || document.documentElement
 }
 
-/** 明细增高后整页上移，保证「添加明细行」贴在可视区底部 */
+/** 明细增高后滚动容器上移，保证「添加明细行」贴在可视区底部 */
 function keepAddVisible() {
   const run = () => {
     const foot = footRef.value
@@ -77,9 +76,10 @@ function keepAddVisible() {
       const panel = foot.previousElementSibling
       const lastRow = panel?.querySelector?.('.ant-table-tbody > tr:last-child')
       const rowH = lastRow?.getBoundingClientRect().height || 39
-      const maxScroll = scroller.scrollHeight - scroller.clientHeight
+      const maxScroll = Math.max(0, scroller.scrollHeight - scroller.clientHeight)
       const remain = maxScroll - scroller.scrollTop
       if (remain > 2) delta = Math.min(rowH, remain)
+      else if (maxScroll > 2) delta = rowH
     }
 
     if (delta > 1) {
@@ -89,7 +89,9 @@ function keepAddVisible() {
   nextTick(() => {
     requestAnimationFrame(() => {
       run()
-      setTimeout(run, 100)
+      // 表格 DOM 增高稍滞后，再补两次
+      setTimeout(run, 80)
+      setTimeout(run, 200)
     })
   })
 }
