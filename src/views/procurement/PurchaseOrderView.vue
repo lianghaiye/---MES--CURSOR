@@ -166,34 +166,11 @@
           <PlusOutlined />
           新增
         </a-button>
-        <a-button size="small" @click="openToolbarApprove">
-          <CheckOutlined />
-          审核
-        </a-button>
+        <a-button size="small" @click="openToolbarApprove">审核</a-button>
         <a-button size="small" @click="handleBatchSubmit">批量提交</a-button>
-        <a-button
-          v-if="purchaseOrderMergeEnabled"
-          size="small"
-          :disabled="selectedOrderIds.length < 2"
-          @click="openMergeBySupplier"
-        >
-          按供应商合并
-        </a-button>
         <a-button size="small" @click="openToolbarPriceChangeApprove">审核订单变更</a-button>
-        <a-button size="small" @click="openReceiptModal">
-          <CheckCircleOutlined />
-          生成收货单
-        </a-button>
-        <a-button size="small" @click="openInboundModal">
-          <InboxOutlined />
-          生成入库单
-        </a-button>
-        <a-button size="small" @click="openPurchaseReturnFromToolbar">采购退货</a-button>
-        <a-button size="small" @click="handleComplete">
-          <CheckOutlined />
-          完成
-        </a-button>
-        <a-button size="small" danger @click="handleTerminate">终结</a-button>
+        <a-button size="small" @click="openReceiptModal">生成收货单</a-button>
+        <a-button size="small" @click="openInboundModal">生成入库单</a-button>
         <a-dropdown>
           <a-button size="small">
             批量打印
@@ -207,14 +184,22 @@
         </a-dropdown>
         <a-dropdown>
           <a-button size="small">
-            批量操作
+            更多
             <DownOutlined />
           </a-button>
           <template #overlay>
-            <a-menu @click="onBatchMenuClick">
-              <a-menu-item key="批量提交">批量提交</a-menu-item>
-              <a-menu-item key="批量审核">批量审核</a-menu-item>
-              <a-menu-item key="批量作废">批量作废</a-menu-item>
+            <a-menu @click="onMoreMenuClick">
+              <a-menu-item key="return">采购退货</a-menu-item>
+              <a-menu-item key="complete">完成</a-menu-item>
+              <a-menu-item key="terminate" danger>终结</a-menu-item>
+              <a-menu-item
+                v-if="purchaseOrderMergeEnabled"
+                key="merge"
+                :disabled="selectedOrderIds.length < 2"
+              >
+                按供应商合并
+              </a-menu-item>
+              <a-menu-item key="export">批量导出</a-menu-item>
             </a-menu>
           </template>
         </a-dropdown>
@@ -636,6 +621,15 @@
       v-model:settings="activeColumnSettings"
       :default-settings="activeDefaultColumnSettings"
     />
+
+    <ExportExcelModal
+      v-model:open="exportModalOpen"
+      v-model:settings="exportFieldSettings"
+      :default-settings="defaultExportFieldSettings"
+      :filtered-count="filteredList.length"
+      :selected-count="selectedOrderIds.length"
+      @export="doExport"
+    />
   </div>
 </template>
 
@@ -648,18 +642,13 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Modal, message } from 'ant-design-vue'
 import dayjs from 'dayjs'
-import {
-  PlusOutlined,
-  ReloadOutlined,
-  DownOutlined,
-  CheckOutlined,
-  CheckCircleOutlined,
-  InboxOutlined,
-} from '@ant-design/icons-vue'
+import { PlusOutlined, ReloadOutlined, DownOutlined } from '@ant-design/icons-vue'
+import ExportExcelModal from '@/components/ExportExcelModal.vue'
+import { useListExport } from '@/composables/useListExport'
+import { purchaseOrderExportFields } from '@/utils/exportFields/purchaseOrderExport'
 import { filterPurchaseOrders, computePurchaseOrderOverdueStatus } from '@/mock/purchaseOrders'
 import {
   purchaseOrderState,
-  approvePurchaseOrder,
   voidPurchaseOrder,
   completePurchaseOrder,
   evaluatePurchaseOrderComplete,
@@ -1065,6 +1054,16 @@ const selectedOrderIds = computed(() => {
   ]
 })
 
+/** 批量导出：筛选后全部单据 / 勾选单据（明细勾选反推） */
+const { exportModalOpen, exportFieldSettings, defaultExportFieldSettings, doExport } =
+  useListExport({
+    storageKey: 'purchase-order-list',
+    fieldDefinitions: purchaseOrderExportFields,
+    getFilteredRows: () => filteredList.value,
+    getSelectedRows: () => getPurchaseOrdersByIds(selectedOrderIds.value),
+    fileNamePrefix: '采购订单',
+  })
+
 const summary = computed(() => ({
   totalQty: filteredList.value.reduce((s, o) => s + (Number(o.totalQty) || 0), 0),
   amountInTax: filteredList.value.reduce((s, o) => s + (Number(o.amountInTax) || 0), 0),
@@ -1257,8 +1256,31 @@ onMounted(() => {
   refreshPurchaseOrderOverdueStatusAll()
 })
 
-function stubAction(name) {
-  message.info(`${name}功能开发中`)
+function onMergeDone() {
+  clearSelection()
+  handleSearch()
+}
+
+function onMoreMenuClick({ key }) {
+  if (key === 'return') {
+    openPurchaseReturnFromToolbar()
+    return
+  }
+  if (key === 'complete') {
+    handleComplete()
+    return
+  }
+  if (key === 'terminate') {
+    handleTerminate()
+    return
+  }
+  if (key === 'merge') {
+    openMergeBySupplier()
+    return
+  }
+  if (key === 'export') {
+    exportModalOpen.value = true
+  }
 }
 
 function openMergeBySupplier() {
@@ -1277,27 +1299,6 @@ function openMergeBySupplier() {
   }
   mergeOrderIds.value = [...selectedOrderIds.value]
   mergeModalOpen.value = true
-}
-
-function onMergeDone() {
-  clearSelection()
-  handleSearch()
-}
-
-function onBatchMenuClick({ key }) {
-  if (key === '批量提交') {
-    handleBatchSubmit()
-    return
-  }
-  if (key === '批量审核') {
-    handleBatchApprove()
-    return
-  }
-  if (key === '批量作废') {
-    handleBatchVoid()
-    return
-  }
-  stubAction(key)
 }
 
 function reportBatchResult({ ok, errors }, successLabel) {
@@ -1556,43 +1557,6 @@ function handleVoid(record) {
     onOk: () => {
       const result = voidPurchaseOrder(record.id)
       result.ok ? message.success(result.message) : message.warning(result.message)
-    },
-  })
-}
-
-function handleBatchApprove() {
-  if (!selectedOrderIds.value.length) {
-    message.warning('请先选择要审核的采购单')
-    return
-  }
-  const targets = getPurchaseOrdersByIds(selectedOrderIds.value).filter(canApprovePurchaseOrder)
-  if (!targets.length) {
-    message.warning('所选采购单均不可审核')
-    return
-  }
-  targets.forEach((o) => approvePurchaseOrder(o.id))
-  message.success(`已审核通过 ${targets.length} 条采购单`)
-  clearSelection()
-}
-
-function handleBatchVoid() {
-  if (!selectedOrderIds.value.length) {
-    message.warning('请先选择要作废的采购单')
-    return
-  }
-  const targets = getPurchaseOrdersByIds(selectedOrderIds.value).filter(canVoidPurchaseOrder)
-  if (!targets.length) {
-    message.warning('所选采购单均不可作废')
-    return
-  }
-  Modal.confirm({
-    title: '批量作废',
-    content: `确定作废选中的 ${targets.length} 条采购单吗？`,
-    okType: 'danger',
-    onOk: () => {
-      targets.forEach((o) => voidPurchaseOrder(o.id))
-      message.success(`已作废 ${targets.length} 条采购单`)
-      clearSelection()
     },
   })
 }
