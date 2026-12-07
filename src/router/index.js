@@ -51,6 +51,12 @@ const routes = [
     meta: { title: '产品标签打印', standalone: true },
   },
   {
+    path: '/equipment/device-qr-print-preview',
+    name: 'equipment-device-qr-print-preview',
+    component: () => import('@/views/equipment/DeviceQrPrintPreviewView.vue'),
+    meta: { title: '设备二维码打印', standalone: true },
+  },
+  {
     path: '/production/work-orders/preview',
     name: 'production-work-order-preview',
     component: () => import('@/views/production/WorkOrderPrintPreviewView.vue'),
@@ -1532,16 +1538,33 @@ const routes = [
         meta: { title: '设备台账' },
       },
       {
+        path: 'equipment/spare-parts',
+        name: 'equipment-spare-parts',
+        component: () =>
+          import('@/views/equipment/spare-parts/EquipmentSparePartView.vue'),
+        meta: { title: '备件台账' },
+      },
+      {
+        path: 'equipment/metric-library',
+        name: 'equipment-metric-library',
+        component: () =>
+          import('@/views/equipment/metric-library/EquipmentMetricLibraryView.vue'),
+        meta: { title: '设备指标库' },
+      },
+      {
+        path: 'equipment/plan-templates',
+        name: 'equipment-plan-templates',
+        component: () =>
+          import('@/views/equipment/plan-template/EquipmentPlanTemplateView.vue'),
+        meta: { title: '设备维保模板' },
+      },
+      {
         path: 'equipment/inspection-items',
-        name: 'equipment-inspection-items',
-        component: () => import('@/views/equipment/EquipmentInspectionItemView.vue'),
-        meta: { title: '点检项' },
+        redirect: '/equipment/metric-library',
       },
       {
         path: 'equipment/inspection-standards',
-        name: 'equipment-inspection-standards',
-        component: () => import('@/views/equipment/EquipmentInspectionStandardView.vue'),
-        meta: { title: '点检方案' },
+        redirect: { path: '/equipment/plan-templates', query: { bizScope: '点检' } },
       },
       {
         path: 'equipment/inspection-tasks',
@@ -1551,15 +1574,11 @@ const routes = [
       },
       {
         path: 'equipment/maintain-items',
-        name: 'equipment-maintain-items',
-        component: () => import('@/views/equipment/EquipmentMaintainItemView.vue'),
-        meta: { title: '保养项' },
+        redirect: '/equipment/metric-library',
       },
       {
         path: 'equipment/maintain-plans',
-        name: 'equipment-maintain-plans',
-        component: () => import('@/views/equipment/EquipmentMaintainPlanView.vue'),
-        meta: { title: '保养方案' },
+        redirect: { path: '/equipment/plan-templates', query: { bizScope: '保养' } },
       },
       {
         path: 'equipment/maintain-orders',

@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="feedback-list-page">
     <div class="filter-card">
       <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
@@ -415,12 +415,10 @@ export default { name: 'FeedbackListView' }
     background: #fafafa;
     font-weight: 500;
     padding: 8px;
-    font-size: 13px;
   }
 
   :deep(.ant-table-tbody > tr > td) {
     padding: 6px 8px;
-    font-size: 13px;
   }
 }
 

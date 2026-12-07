@@ -430,8 +430,9 @@ export function createEquipmentDeviceSeed() {
       responsible: '张工',
       manufacturer: '沈阳机床',
       installDate: '2023-03-15',
-      inspPlanId: 'eq-is-1',
-      mainPlanId: 'eq-mp-1',
+      serialNo: 'SN-CNC-2023-0015',
+      inspPlanId: '',
+      mainPlanId: '',
       remark: '主轴轴承已于 2025 年更换',
       creator: '系统管理员',
       createdAt: t,
@@ -450,8 +451,9 @@ export function createEquipmentDeviceSeed() {
       responsible: '李师傅',
       manufacturer: '奥太',
       installDate: '2022-11-08',
+      serialNo: 'WSME315-2201108',
       inspPlanId: '',
-      mainPlanId: 'eq-mp-2',
+      mainPlanId: '',
       remark: '',
       creator: '系统管理员',
       createdAt: t,
@@ -470,7 +472,8 @@ export function createEquipmentDeviceSeed() {
       responsible: '王班长',
       manufacturer: '卫华',
       installDate: '2021-06-20',
-      inspPlanId: 'eq-is-2',
+      serialNo: 'LDA5T-210620',
+      inspPlanId: '',
       mainPlanId: '',
       remark: '特种设备，需年检',
       creator: '系统管理员',
@@ -490,6 +493,7 @@ export function createEquipmentDeviceSeed() {
       responsible: '赵工',
       manufacturer: '自制',
       installDate: '2024-01-10',
+      serialNo: '',
       inspPlanId: '',
       mainPlanId: '',
       remark: '待校准压力传感器',
@@ -694,7 +698,9 @@ export function normalizeDevice(row = {}) {
     responsible: row.responsible || '',
     manufacturer: row.manufacturer || '',
     installDate: row.installDate || '',
-    // 绑定点检方案(点检标准 id) / 保养方案 id
+    // 厂家出厂序列号（与系统设备编码 code 区分）
+    serialNo: String(row.serialNo || '').trim(),
+    // 历史字段保留：台账表单已不绑方案，调度按分类匹配；导入/旧数据可读
     inspPlanId: row.inspPlanId || '',
     mainPlanId: row.mainPlanId || '',
     remark: row.remark || '',
@@ -763,6 +769,8 @@ export function normalizeMaintainPlan(row = {}) {
     needStop: row.needStop !== false,
     role: row.role || '',
     itemIds: Array.isArray(row.itemIds) ? row.itemIds.filter(Boolean) : [],
+    // 可选明细快照（与点检方案一致，便于打开编辑回显）
+    items: Array.isArray(row.items) ? row.items.map((it) => ({ ...it })) : [],
     enabled: row.enabled !== false,
     remark: row.remark || '',
     creator: row.creator || 'admin1',
@@ -788,13 +796,19 @@ export function normalizeSchedule(row = {}) {
 }
 
 export function normalizeInspectionStandard(row = {}) {
+  // 明细可来自设备指标库快照：保留 type/code/判定字段，兼容旧 checkType
   const items = Array.isArray(row.items)
     ? row.items.map((it, i) => ({
+        ...it,
         id: it.id || `item-${i + 1}`,
+        code: it.code || '',
         name: String(it.name || '').trim(),
-        checkType: it.checkType === '数值' ? '数值' : '勾选',
-        standard: it.standard || '',
+        type: it.type || '',
+        checkType: it.checkType === '数值' || it.type === 'number' ? '数值' : '勾选',
+        standard: it.standard || it.standardText || '',
+        standardText: it.standardText || it.standard || '',
         required: it.required !== false,
+        libraryFieldId: it.libraryFieldId || it.id || '',
       }))
     : []
   return {

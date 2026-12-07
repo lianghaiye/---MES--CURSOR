@@ -281,6 +281,24 @@ export const createPageRegistry = [
     keepAlive: 'QcFieldLibraryCreateView',
   },
   {
+    listPath: '/equipment/metric-library',
+    newPath: '/equipment/metric-library/new',
+    title: '新增指标',
+    name: 'equipment-metric-library-new',
+    view: () =>
+      import('@/views/equipment/metric-library/EquipmentMetricLibraryCreateView.vue'),
+    keepAlive: 'EquipmentMetricLibraryCreateView',
+  },
+  {
+    listPath: '/equipment/plan-templates',
+    newPath: '/equipment/plan-templates/new',
+    title: '新建设备维保模板',
+    name: 'equipment-plan-template-new',
+    view: () =>
+      import('@/views/equipment/plan-template/EquipmentPlanTemplateCreateView.vue'),
+    keepAlive: 'EquipmentPlanTemplateCreateView',
+  },
+  {
     listPath: '/board/carousel',
     newPath: '/board/carousel/new',
     title: '新建轮播方案',

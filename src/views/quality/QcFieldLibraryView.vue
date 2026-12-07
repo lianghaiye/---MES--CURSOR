@@ -93,10 +93,13 @@
         <template #bodyCell="{ column, record, index }">
           <template v-if="column.key === 'index'">{{ rowIndex(index) }}</template>
           <template v-else-if="column.key === 'status'">
-            <a-tag :color="record.status === '启用' ? 'success' : 'default'">
-              {{ record.status || '—' }}
-            </a-tag>
-            <a-tag v-if="record.isSystem" color="blue" style="margin-left: 4px">系统</a-tag>
+            <!-- 启用/系统同一行，避免列宽不够换行撑高 -->
+            <div class="status-tags">
+              <a-tag :color="record.status === '启用' ? 'success' : 'default'">
+                {{ record.status || '—' }}
+              </a-tag>
+              <a-tag v-if="record.isSystem" color="blue">系统</a-tag>
+            </div>
           </template>
           <template v-else-if="column.dataIndex === 'code'">
             <a class="code-link" @click.prevent="openDetail(record)">{{ record.code || '—' }}</a>
@@ -239,7 +242,7 @@ const typeOpts = qcFieldLibraryTypeOptions
 
 const columns = [
   { title: '序号', key: 'index', width: 56, align: 'center', fixed: 'left' },
-  { title: '状态', key: 'status', width: 110, fixed: 'left' },
+  { title: '状态', key: 'status', width: 128, fixed: 'left' },
   { title: '指标编码', dataIndex: 'code', width: 140, fixed: 'left' },
   { title: '名称', dataIndex: 'name', width: 140, ellipsis: true },
   { title: '字段类型', key: 'type', width: 110 },
@@ -395,5 +398,13 @@ function handleDelete(record) {
 
 .code-link:hover {
   color: #4096ff;
+}
+
+.status-tags {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
 }
 </style>

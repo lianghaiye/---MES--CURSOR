@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="product-info-page">
     <div class="page-layout">
       <div class="category-panel">
@@ -813,7 +813,6 @@ function onAddCategory() {
     background: #fafafa;
     font-weight: 500;
     padding: 8px;
-    font-size: 13px;
   }
 
   /* 冻结列 + ellipsis 时表头可能裁切排序图标，强制露出 */
@@ -827,7 +826,6 @@ function onAddCategory() {
 
   :deep(.ant-table-tbody > tr > td) {
     padding: 6px 8px;
-    font-size: 13px;
   }
 
   .unit-tag {

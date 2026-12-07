@@ -5,6 +5,7 @@
     :confirm-loading="saving"
     destroy-on-close
     width="720px"
+    :mask-closable="false"
     @ok="handleSave"
     @cancel="emit('update:open', false)"
   >
@@ -37,22 +38,12 @@
           </a-form-item>
         </a-col>
         <a-col :span="12">
-          <a-form-item label="点检方案" name="inspPlanId">
-            <a-select
-              v-model:value="form.inspPlanId"
+          <!-- 厂家出厂序列号，与系统设备编码区分 -->
+          <a-form-item label="设备序列号" name="serialNo">
+            <a-input
+              v-model:value="form.serialNo"
               allow-clear
-              :options="inspPlanOptions"
-              placeholder="可选绑定"
-            />
-          </a-form-item>
-        </a-col>
-        <a-col :span="12">
-          <a-form-item label="保养方案" name="mainPlanId">
-            <a-select
-              v-model:value="form.mainPlanId"
-              allow-clear
-              :options="mainPlanOptions"
-              placeholder="可选绑定"
+              placeholder="选填，厂家序列号"
             />
           </a-form-item>
         </a-col>
@@ -111,12 +102,15 @@
 </template>
 
 <script setup>
+/**
+ * 设备台账新增/编辑弹窗
+ * 不再在表单绑定点检/保养方案（调度按分类匹配）；补设备序列号 serialNo
+ */
 import { computed, reactive, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
 import { EQUIPMENT_STATUS, EQUIPMENT_STATUS_OPTIONS } from '@/mock/equipmentSeed'
 import {
   addDevice,
-  equipmentState,
   listCategorySelectOptions,
   updateDevice,
 } from '@/store/equipmentStore'
@@ -132,16 +126,6 @@ const saving = ref(false)
 const form = reactive(emptyForm())
 
 const categoryOptions = computed(() => listCategorySelectOptions())
-const inspPlanOptions = computed(() =>
-  equipmentState.standards
-    .filter((s) => s.enabled)
-    .map((s) => ({ label: `${s.code} ${s.name}`, value: s.id })),
-)
-const mainPlanOptions = computed(() =>
-  equipmentState.maintainPlans
-    .filter((p) => p.enabled)
-    .map((p) => ({ label: `${p.code} ${p.name}`, value: p.id })),
-)
 
 const installDateValue = computed({
   get: () => form.installDate || undefined,
@@ -161,6 +145,7 @@ function emptyForm() {
     code: '',
     name: '',
     category: '机加工设备',
+    serialNo: '',
     model: '',
     workshop: '',
     location: '',
@@ -168,8 +153,6 @@ function emptyForm() {
     responsible: '',
     manufacturer: '',
     installDate: '',
-    inspPlanId: undefined,
-    mainPlanId: undefined,
     remark: '',
   }
 }
@@ -191,11 +174,12 @@ async function handleSave() {
   }
   saving.value = true
   try {
-    // 未选方案写空串，避免 undefined 残留
+    // 表单已去掉方案绑定：保存时清空，避免旧绑定残留；调度改按分类匹配
     const payload = {
       ...form,
-      inspPlanId: form.inspPlanId || '',
-      mainPlanId: form.mainPlanId || '',
+      serialNo: (form.serialNo || '').trim(),
+      inspPlanId: '',
+      mainPlanId: '',
     }
     const res = props.record?.id
       ? updateDevice(props.record.id, payload)

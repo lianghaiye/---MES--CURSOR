@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="product-info-page master-item-info-page">
     <div class="page-layout">
       <div
@@ -1653,7 +1653,6 @@ onBeforeUnmount(() => {
     height: 48px;
     padding-top: 12px;
     padding-bottom: 12px;
-    font-size: 13px;
   }
 
   :deep(.ant-table-thead > tr > th) {

@@ -55,7 +55,9 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
-import { equipmentState, executeInspectionTask } from '@/store/equipmentStore'
+import { executeInspectionTask, resolveStandardItems } from '@/store/equipmentStore'
+import { getEquipmentPlanTemplateById } from '@/store/equipmentPlanTemplateStore'
+import { planTemplateToLegacyStandard } from '@/mock/equipmentPlanTemplate'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -70,8 +72,9 @@ const createRepair = ref(true)
 const results = reactive({})
 
 const items = computed(() => {
-  const std = equipmentState.standards.find((s) => s.id === props.task?.standardId)
-  return std?.items || []
+  const id = props.task?.standardId
+  const fromPlan = planTemplateToLegacyStandard(getEquipmentPlanTemplateById(id))
+  return resolveStandardItems(fromPlan || { id })
 })
 
 watch(

@@ -12,6 +12,7 @@ alwaysApply: false
 
 - 壳层：`src/styles/chrome-typography.less`
 - 表格：`src/styles/table-density.less`
+- **禁止**对 `.main-body` / 顶栏再挂 `zoom` 压字号（否则大号 14 会看起来像 ~11–12）
 
 ## 壳层字号 / 行高（px）
 
@@ -53,6 +54,8 @@ alwaysApply: false
 | 单元格 Tag | `--fs-tag` / `--lh-tag` | 12 / 18 | 12 / 18 | 11 / 16 | 略小于表体 |
 
 **表体必须跟正文同一档，禁止页面再写死 13px / 14px。**
+
+列表工具栏普通按钮、筛选区按钮、操作列链接均跟 `--fs-body`（大 14 / 中 13 / 小 12）。
 
 ## 避免
 

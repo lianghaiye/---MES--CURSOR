@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="factory-qc-page">
     <div class="filter-card">
       <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
@@ -449,7 +449,6 @@ function handleTerminate() {
 
   :deep(.ant-table-thead > tr > th) {
     background: #fafafa;
-    font-size: 13px;
   }
 }
 

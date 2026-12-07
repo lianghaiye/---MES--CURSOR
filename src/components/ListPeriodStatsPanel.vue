@@ -175,8 +175,10 @@ export default { name: 'ListPeriodStatsPanel' }
   border: 1px solid #e5e6eb;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 
+  /* 收起后只剩标题行：上下收紧，避免盒子空荡 */
   &.is-collapsed {
-    padding-bottom: 12px;
+    padding-top: 6px;
+    padding-bottom: 6px;
   }
 }
 
@@ -185,7 +187,7 @@ export default { name: 'ListPeriodStatsPanel' }
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 28px;
+  min-height: 24px;
 }
 
 .stats-header-left {

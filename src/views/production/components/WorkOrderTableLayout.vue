@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="work-order-table-layout">
     <div class="toolbar-row">
       <a-space wrap :size="8">
@@ -327,12 +327,10 @@ function canShowDispatchAction(record) {
     background: #fafafa;
     font-weight: 500;
     padding: 8px;
-    font-size: 13px;
   }
 
   :deep(.ant-table-tbody > tr > td) {
     padding: 6px 8px;
-    font-size: 13px;
   }
 }
 

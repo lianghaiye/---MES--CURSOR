@@ -1411,8 +1411,9 @@ onBeforeUnmount(() => {
 
 <style lang="less" scoped>
 .kit-supply {
+  /* 与 GlobalTabs / list-page 同缘：margin -12 抵 page-content，padding 12 对齐标签盒 */
   margin: -12px;
-  padding: 16px 20px 24px;
+  padding: 12px;
   background: #f0f2f5;
   min-height: calc(var(--vh-z, 100vh) - 112px);
   box-sizing: border-box;

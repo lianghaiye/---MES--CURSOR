@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="outsourcing-order-page">
     <OutsourcingOrderStatsPanel />
     <div class="filter-card">
@@ -195,43 +195,27 @@
 
     <div class="toolbar-row">
       <a-space wrap :size="8">
-        <a-button type="primary" size="small" @click="openCreate">
-          <PlusOutlined />
-          新增
-        </a-button>
-        <a-button size="small" @click="openToolbarApprove">
-          <CheckOutlined />
-          审核
-        </a-button>
+        <a-button type="primary" size="small" @click="openCreate">新增</a-button>
+        <a-button size="small" @click="openToolbarApprove">审核</a-button>
         <a-button size="small" @click="handleBatchSubmit">批量提交</a-button>
         <a-button size="small" @click="openToolbarPriceChangeApprove">审核订单变更</a-button>
-        <a-button size="small" @click="handleGenerateIssue">
-          <ExportOutlined />
-          生成发料出库单
-        </a-button>
-        <a-button size="small" @click="openReceiptModal">
-          <CheckCircleOutlined />
-          生成收货单
-        </a-button>
-        <a-button size="small" @click="openInboundModal">
-          <InboxOutlined />
-          生成入库单
-        </a-button>
-        <a-button size="small" @click="openExceptionFromToolbar">异常处理</a-button>
-        <a-button size="small" @click="handleComplete">
-          <CheckOutlined />
-          完成
-        </a-button>
-        <a-button size="small" danger @click="handleTerminate">终结</a-button>
+        <a-button size="small" @click="handleGenerateIssue">生成发料出库单</a-button>
+        <a-button size="small" @click="openReceiptModal">生成收货单</a-button>
+        <a-button size="small" @click="openInboundModal">生成入库单</a-button>
         <a-dropdown>
           <a-button size="small">
-            批量打印
+            更多操作
             <DownOutlined />
           </a-button>
           <template #overlay>
-            <a-menu @click="onPrintMenuClick">
-              <a-menu-item key="派单工">打印派单工</a-menu-item>
-              <a-menu-item key="发料出库单">打印发料出库单</a-menu-item>
+            <a-menu @click="onMoreMenuClick">
+              <a-menu-item key="exception">异常处理</a-menu-item>
+              <a-menu-item key="complete">完成</a-menu-item>
+              <a-menu-item key="terminate" danger>终结</a-menu-item>
+              <a-menu-divider />
+              <a-menu-item key="print-dispatch">打印派单工</a-menu-item>
+              <a-menu-item key="print-issue">打印发料出库单</a-menu-item>
+              <a-menu-item key="export">批量导出</a-menu-item>
             </a-menu>
           </template>
         </a-dropdown>
@@ -700,6 +684,15 @@
       v-model:settings="activeColumnSettings"
       :default-settings="activeDefaultColumnSettings"
     />
+
+    <ExportExcelModal
+      v-model:open="exportModalOpen"
+      v-model:settings="exportFieldSettings"
+      :default-settings="defaultExportFieldSettings"
+      :filtered-count="filteredList.length"
+      :selected-count="selectedOrderIds.length"
+      @export="doExport"
+    />
   </div>
 </template>
 
@@ -712,16 +705,10 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Modal, message } from 'ant-design-vue'
 import dayjs from 'dayjs'
-import {
-  PlusOutlined,
-  SearchOutlined,
-  ReloadOutlined,
-  CheckOutlined,
-  CheckCircleOutlined,
-  InboxOutlined,
-  ExportOutlined,
-  DownOutlined,
-} from '@ant-design/icons-vue'
+import { SearchOutlined, ReloadOutlined, DownOutlined } from '@ant-design/icons-vue'
+import ExportExcelModal from '@/components/ExportExcelModal.vue'
+import { useListExport } from '@/composables/useListExport'
+import { outsourcingOrderExportFields } from '@/utils/exportFields/outsourcingOrderExport'
 import {
   filterOutsourcingOrders,
   formatOutsourcingQtySummary,
@@ -1130,6 +1117,16 @@ const selectedOrderIds = computed(() => {
     ...new Set(detailRows.value.filter((row) => keySet.has(row.rowKey)).map((row) => row.orderId)),
   ]
 })
+
+/** 批量导出：筛选后全部单据 / 勾选单据（明细勾选反推） */
+const { exportModalOpen, exportFieldSettings, defaultExportFieldSettings, doExport } =
+  useListExport({
+    storageKey: 'outsourcing-order-list',
+    fieldDefinitions: outsourcingOrderExportFields,
+    getFilteredRows: () => filteredList.value,
+    getSelectedRows: () => getOutsourcingOrdersByIds(selectedOrderIds.value),
+    fileNamePrefix: '外协订单',
+  })
 
 const summary = computed(() => ({
   totalQty: filteredList.value.reduce((s, o) => s + (Number(o.totalQty) || 0), 0),
@@ -1656,7 +1653,7 @@ function handleTerminate() {
   })
 }
 
-function onPrintMenuClick({ key }) {
+function openBatchPrint(templateType) {
   if (!selectedOrderIds.value.length) {
     message.warning('请先勾选要打印的外协订单')
     return
@@ -1668,11 +1665,34 @@ function onPrintMenuClick({ key }) {
     message.warning('未找到可打印的外协订单')
     return
   }
-  printTemplateType.value =
-    key === OUTSOURCING_PRINT_TEMPLATE.ISSUE
-      ? OUTSOURCING_PRINT_TEMPLATE.ISSUE
-      : OUTSOURCING_PRINT_TEMPLATE.DISPATCH
+  printTemplateType.value = templateType
   printModalOpen.value = true
+}
+
+function onMoreMenuClick({ key }) {
+  if (key === 'exception') {
+    openExceptionFromToolbar()
+    return
+  }
+  if (key === 'complete') {
+    handleComplete()
+    return
+  }
+  if (key === 'terminate') {
+    handleTerminate()
+    return
+  }
+  if (key === 'print-dispatch') {
+    openBatchPrint(OUTSOURCING_PRINT_TEMPLATE.DISPATCH)
+    return
+  }
+  if (key === 'print-issue') {
+    openBatchPrint(OUTSOURCING_PRINT_TEMPLATE.ISSUE)
+    return
+  }
+  if (key === 'export') {
+    exportModalOpen.value = true
+  }
 }
 
 function onReceiptConfirmed() {
@@ -1755,12 +1775,10 @@ function onInboundSaved() {
     background: #fafafa;
     font-weight: 500;
     padding: 8px;
-    font-size: 13px;
   }
 
   :deep(.ant-table-tbody > tr > td) {
     padding: 6px 8px;
-    font-size: 13px;
   }
 }
 

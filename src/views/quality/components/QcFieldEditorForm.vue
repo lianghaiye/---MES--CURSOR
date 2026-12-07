@@ -6,10 +6,11 @@
       :label-col="{ flex: '0 0 88px' }"
       :wrapper-col="{ flex: '1 1 auto' }"
     >
-      <div class="form-section-box modal-basic-card">
+      <!-- 设备侧可自行渲染基本信息后传 hideBasicInfo -->
+      <div v-if="!hideBasicInfo" class="form-section-box modal-basic-card">
         <div class="section-label">基本信息</div>
         <a-row :gutter="[12, 12]">
-          <a-col v-if="showCode" :span="6">
+          <a-col v-if="showCode" :span="8">
             <a-form-item label="指标编码" :required="codeRequired">
               <a-input
                 :value="model.code"
@@ -20,7 +21,7 @@
               />
             </a-form-item>
           </a-col>
-          <a-col :span="6">
+          <a-col :span="8">
             <a-form-item label="指标类型" required>
               <a-radio-group
                 :value="indicatorKind"
@@ -32,7 +33,7 @@
               </a-radio-group>
             </a-form-item>
           </a-col>
-          <a-col :span="6">
+          <a-col :span="8">
             <a-form-item :label="indicatorKind === 'basic' ? '指标名称' : '父项名称'" required>
               <a-input
                 :value="model.name"
@@ -42,7 +43,7 @@
               />
             </a-form-item>
           </a-col>
-          <a-col :span="6">
+          <a-col :span="8">
             <a-form-item label="是否必填" required>
               <a-radio-group :value="model.required" @update:value="(v) => update('required', v)">
                 <a-radio :value="true">是</a-radio>
@@ -50,32 +51,34 @@
               </a-radio-group>
             </a-form-item>
           </a-col>
-          <a-col :span="12">
-            <a-form-item label="字段描述">
-              <a-input
+          <a-col :span="24">
+            <a-form-item label="字段说明" class="remark-like-item">
+              <a-textarea
                 :value="model.description"
                 allow-clear
-                placeholder="请输入字段描述"
+                :rows="2"
+                placeholder="选填"
+                class="desc-textarea"
                 @update:value="(v) => update('description', v)"
               />
             </a-form-item>
           </a-col>
           <template v-if="indicatorKind === 'composite'">
-            <a-col :span="6">
-              <a-form-item label="输入提示">
-                <a-input
-                  :value="model.placeholder"
-                  placeholder="请输入提示文案"
-                  @update:value="(v) => update('placeholder', v)"
-                />
-              </a-form-item>
-            </a-col>
-            <a-col :span="6">
+            <a-col :span="8">
               <a-form-item label="默认值">
                 <a-input
                   :value="model.defaultValue"
                   placeholder="请输入默认值"
                   @update:value="(v) => update('defaultValue', v)"
+                />
+              </a-form-item>
+            </a-col>
+            <a-col :span="24">
+              <a-form-item label="输入提示">
+                <a-input
+                  :value="model.placeholder"
+                  placeholder="请输入提示文案"
+                  @update:value="(v) => update('placeholder', v)"
                 />
               </a-form-item>
             </a-col>
@@ -86,7 +89,7 @@
       <div v-if="indicatorKind === 'basic'" class="form-section-box">
         <div class="section-label">指标配置</div>
         <a-row :gutter="[12, 12]">
-          <a-col :span="6">
+          <a-col :span="8">
             <a-form-item label="字段类型" required>
               <a-select
                 :value="model.type"
@@ -97,7 +100,7 @@
               />
             </a-form-item>
           </a-col>
-          <a-col :span="model.withUnit ? 12 : 6">
+          <a-col :span="8">
             <a-form-item label="是否带单位">
               <div class="unit-inline-row">
                 <a-checkbox :checked="model.withUnit" @update:checked="(v) => onWithUnitChange(v)">
@@ -121,7 +124,7 @@
               </div>
             </a-form-item>
           </a-col>
-          <a-col v-if="model.type === 'number'" :span="6">
+          <a-col v-if="model.type === 'number'" :span="8">
             <a-form-item label="数字设置">
               <a-checkbox
                 :checked="model.allowDecimal"
@@ -131,7 +134,7 @@
               </a-checkbox>
             </a-form-item>
           </a-col>
-          <a-col v-if="showFormatField" :span="6">
+          <a-col v-if="showFormatField" :span="8">
             <a-form-item label="字段格式">
               <a-input
                 :value="model.format"
@@ -141,7 +144,7 @@
               />
             </a-form-item>
           </a-col>
-          <a-col v-if="['text', 'textarea', 'number'].includes(model.type)" :span="6">
+          <a-col v-if="['text', 'textarea', 'number'].includes(model.type)" :span="8">
             <a-form-item label="默认值">
               <a-input
                 :value="model.defaultValue"
@@ -150,7 +153,7 @@
               />
             </a-form-item>
           </a-col>
-          <a-col v-if="model.type === 'text' || model.type === 'textarea'" :span="6">
+          <a-col v-if="model.type === 'text' || model.type === 'textarea'" :span="8">
             <a-form-item label="字符限制">
               <a-input-number
                 :value="model.charLimit"
@@ -161,7 +164,7 @@
               />
             </a-form-item>
           </a-col>
-          <a-col :span="12">
+          <a-col :span="24">
             <a-form-item label="输入提示">
               <a-input
                 :value="model.placeholder"
@@ -212,7 +215,7 @@
             <a-button type="text" danger size="small" @click="removeChild(i)">删除</a-button>
           </div>
           <a-row :gutter="[12, 12]">
-            <a-col :span="6">
+            <a-col :span="8">
               <a-form-item label="子项名称" required>
                 <a-input
                   :value="child.name"
@@ -221,7 +224,7 @@
                 />
               </a-form-item>
             </a-col>
-            <a-col :span="6">
+            <a-col :span="8">
               <a-form-item label="子项类型" required>
                 <a-select
                   :value="child.type || 'number'"
@@ -230,7 +233,7 @@
                 />
               </a-form-item>
             </a-col>
-            <a-col :span="6">
+            <a-col :span="8">
               <a-form-item label="是否必填">
                 <a-checkbox
                   :checked="child.required !== false"
@@ -240,7 +243,7 @@
                 </a-checkbox>
               </a-form-item>
             </a-col>
-            <a-col :span="6">
+            <a-col :span="8">
               <a-form-item label="单位">
                 <div class="unit-inline-row">
                   <a-select
@@ -273,7 +276,7 @@
             :gutter="[12, 12]"
             class="child-extra-row"
           >
-            <a-col v-if="child.type === 'date' || child.type === 'datetime'" :span="6">
+            <a-col v-if="child.type === 'date' || child.type === 'datetime'" :span="8">
               <a-form-item label="字段格式">
                 <a-input
                   :value="child.format"
@@ -282,7 +285,7 @@
                 />
               </a-form-item>
             </a-col>
-            <a-col v-if="child.type === 'number'" :span="6">
+            <a-col v-if="child.type === 'number'" :span="8">
               <a-form-item label="数字设置">
                 <a-checkbox
                   :checked="child.allowDecimal !== false"
@@ -292,7 +295,7 @@
                 </a-checkbox>
               </a-form-item>
             </a-col>
-            <a-col :span="6">
+            <a-col :span="24">
               <a-form-item label="输入提示">
                 <a-input
                   :value="child.placeholder"
@@ -303,7 +306,7 @@
             </a-col>
             <a-col
               v-if="child.type === 'text' || child.type === 'textarea' || child.type === 'number'"
-              :span="6"
+              :span="8"
             >
               <a-form-item label="默认值">
                 <a-input
@@ -313,7 +316,7 @@
                 />
               </a-form-item>
             </a-col>
-            <a-col v-if="child.type === 'text' || child.type === 'textarea'" :span="6">
+            <a-col v-if="child.type === 'text' || child.type === 'textarea'" :span="8">
               <a-form-item label="字符限制">
                 <a-input-number
                   :value="child.charLimit"
@@ -363,7 +366,7 @@
             </a-form-item>
           </template>
           <a-row :gutter="[12, 12]" class="child-judge-block">
-            <a-col :span="6">
+            <a-col :span="8">
               <a-form-item label="判定方式">
                 <a-select
                   :value="child.judgeRule || 'none'"
@@ -373,7 +376,7 @@
               </a-form-item>
             </a-col>
             <template v-if="child.judgeRule === 'range'">
-              <a-col :span="6">
+              <a-col :span="8">
                 <a-form-item label="下限（含）">
                   <a-input-number
                     :value="child.standardMin"
@@ -383,7 +386,7 @@
                   />
                 </a-form-item>
               </a-col>
-              <a-col :span="6">
+              <a-col :span="8">
                 <a-form-item label="上限（含）">
                   <a-input-number
                     :value="child.standardMax"
@@ -394,7 +397,7 @@
                 </a-form-item>
               </a-col>
             </template>
-            <a-col v-else-if="child.judgeRule === 'equals'" :span="6">
+            <a-col v-else-if="child.judgeRule === 'equals'" :span="8">
               <a-form-item label="标准值">
                 <a-input
                   :value="child.standardValue"
@@ -403,7 +406,7 @@
                 />
               </a-form-item>
             </a-col>
-            <a-col v-else-if="child.judgeRule === 'optionPass'" :span="6">
+            <a-col v-else-if="child.judgeRule === 'optionPass'" :span="8">
               <a-form-item label="合格选项">
                 <a-select
                   :value="child.passOptions || []"
@@ -417,7 +420,8 @@
               </a-form-item>
             </a-col>
             <a-col v-else-if="child.judgeRule === 'manual'" :span="24">
-              <a-form-item label="结论选项（含结果映射）" required>
+              <!-- 长标签+多行选项：改为上下布局，避免盖住「结论选项」 -->
+              <a-form-item label="结论选项" required class="manual-options-item">
                 <div class="manual-options-panel">
                   <div
                     v-for="(item, oi) in ensureChildManualOptions(child, i)"
@@ -456,18 +460,17 @@
                   <a-button type="link" size="small" @click="addChildManualOption(i)">
                     + 添加选项
                   </a-button>
-                  <div class="option-map-hint">
-                    「合格 / 不合格」文案可改、不可删除；「让步合格 /
-                    部分合格」可删。可追加选项。映射支持质检通过 / 质检不通过 / 部分通过。
-                  </div>
+                  <div class="option-map-hint">{{ resultMapHint }}</div>
                 </div>
               </a-form-item>
             </a-col>
-            <a-col :span="6">
-              <a-form-item label="标准说明">
-                <a-input
+            <a-col :span="24">
+              <a-form-item label="标准说明" class="remark-like-item">
+                <a-textarea
                   :value="child.standardText"
+                  :rows="2"
                   placeholder="选填"
+                  class="desc-textarea"
                   @update:value="(v) => updateChild(i, 'standardText', v)"
                 />
               </a-form-item>
@@ -482,7 +485,7 @@
       <div class="form-section-box">
         <div class="section-label">合格标准</div>
         <a-row :gutter="[12, 12]">
-          <a-col :span="6">
+          <a-col :span="8">
             <a-form-item label="判定方式">
               <a-select
                 :value="model.judgeRule"
@@ -492,7 +495,7 @@
               />
             </a-form-item>
           </a-col>
-          <a-col v-if="model.judgeRule === 'range'" :span="6">
+          <a-col v-if="model.judgeRule === 'range'" :span="8">
             <a-form-item label="下限（含）">
               <a-input-number
                 :value="model.standardMin"
@@ -502,7 +505,7 @@
               />
             </a-form-item>
           </a-col>
-          <a-col v-if="model.judgeRule === 'range'" :span="6">
+          <a-col v-if="model.judgeRule === 'range'" :span="8">
             <a-form-item label="上限（含）">
               <a-input-number
                 :value="model.standardMax"
@@ -512,7 +515,7 @@
               />
             </a-form-item>
           </a-col>
-          <a-col v-if="model.judgeRule === 'optionPass'" :span="6">
+          <a-col v-if="model.judgeRule === 'optionPass'" :span="8">
             <a-form-item label="合格选项">
               <a-select
                 :value="model.passOptions"
@@ -526,7 +529,8 @@
             </a-form-item>
           </a-col>
           <a-col v-if="model.judgeRule === 'manual'" :span="24">
-            <a-form-item label="结论选项（含结果映射）" required>
+            <!-- 长标签+多行选项：改为上下布局，避免盖住「结论选项」 -->
+            <a-form-item label="结论选项" required class="manual-options-item">
               <div class="manual-options-panel">
                 <div
                   v-for="(item, oi) in ensureManualOptions()"
@@ -563,14 +567,11 @@
                   </a-button>
                 </div>
                 <a-button type="link" size="small" @click="addManualOption">+ 添加选项</a-button>
-                <div class="option-map-hint">
-                  「合格 / 不合格」文案可改、不可删除；「让步合格 /
-                  部分合格」可删。可追加选项。映射支持质检通过 / 质检不通过 / 部分通过。可勾选默认。
-                </div>
+                <div class="option-map-hint">{{ resultMapHint }}</div>
               </div>
             </a-form-item>
           </a-col>
-          <a-col v-if="model.judgeRule === 'equals'" :span="6">
+          <a-col v-if="model.judgeRule === 'equals'" :span="8">
             <a-form-item label="标准值">
               <a-input
                 :value="model.standardValue"
@@ -580,17 +581,19 @@
               />
             </a-form-item>
           </a-col>
-          <a-col :span="6">
-            <a-form-item label="标准说明">
-              <a-input
+          <a-col :span="24">
+            <a-form-item label="标准说明" class="remark-like-item">
+              <a-textarea
                 :value="model.standardText"
                 allow-clear
+                :rows="2"
                 placeholder="选填，不填则自动生成"
+                class="desc-textarea"
                 @update:value="(v) => update('standardText', v)"
               />
             </a-form-item>
           </a-col>
-          <a-col v-if="showSyncToLibrary" :span="6">
+          <a-col v-if="showSyncToLibrary" :span="8">
             <a-form-item label="同步到库">
               <a-switch
                 :checked="model.syncToLibrary"
@@ -604,9 +607,9 @@
         <div class="option-map-hint standard-hint">
           {{
             indicatorKind === 'composite'
-              ? '父项级标准；子项另有判定。人工判定项在录入时选择合格/不合格/让步合格/部分合格。'
+              ? '父项级标准；子项另有判定。人工判定项在录入时选择本项结论。'
               : model.judgeRule === 'manual'
-                ? '录入时除实测值外，须选择本项结论（可自定义选项文案，并映射质检通过/不通过/部分通过）。'
+                ? standardManualHint
                 : '单项合格提示；可配合模板「整单合格规则」约束判定通过。'
           }}
         </div>
@@ -627,6 +630,7 @@ import {
   QC_FIELD_JUDGE_RULE_OPTIONS,
   QC_UNIT_POSITION,
   QC_UNIT_POSITION_OPTIONS,
+  createDefaultManualOptionItems,
   isLockedManualOption,
   normalizeManualOptionItems,
 } from '@/utils/qcFieldStandard'
@@ -646,6 +650,23 @@ const props = defineProps({
   /** @deprecated 分类已取消，保留 prop 以免调用方报错 */
   showCategory: { type: Boolean, default: false },
   showSyncToLibrary: { type: Boolean, default: false },
+  /** 隐藏内置基本信息区（由外层自定义时用） */
+  hideBasicInfo: { type: Boolean, default: false },
+  /** 结果映射下拉（设备域可传合格/不合格，避免「质检通过」） */
+  resultOptions: { type: Array, default: null },
+  /** 人工判定默认选项；空则用质检默认四项 */
+  defaultManualOptions: { type: Array, default: null },
+  /** 结论选项下方说明文案 */
+  resultMapHint: {
+    type: String,
+    default:
+      '「合格 / 不合格」文案可改、不可删除；「让步合格 / 部分合格」可删。可追加选项。映射支持质检通过 / 质检不通过 / 部分通过。可勾选默认。',
+  },
+  /** 合格标准区底部说明（人工判定时） */
+  standardManualHint: {
+    type: String,
+    default: '录入时除实测值外，须选择本项结论（可自定义选项文案，并映射质检通过/不通过/部分通过）。',
+  },
 })
 
 const emit = defineEmits(['update:model'])
@@ -653,8 +674,22 @@ const emit = defineEmits(['update:model'])
 const basicTypeOpts = qcFieldLibraryBasicTypeOptions
 const unitPositionOpts = QC_UNIT_POSITION_OPTIONS
 const judgeRuleOpts = QC_FIELD_JUDGE_RULE_OPTIONS
-const manualResultOpts = QC_CONCLUSION_RESULT_OPTIONS
+const manualResultOpts = computed(() =>
+  Array.isArray(props.resultOptions) && props.resultOptions.length
+    ? props.resultOptions
+    : QC_CONCLUSION_RESULT_OPTIONS,
+)
+const resultMapHint = computed(() => props.resultMapHint)
+const standardManualHint = computed(() => props.standardManualHint)
 const childTypeOpts = QC_CHILD_FIELD_TYPE_OPTIONS
+
+/** 解析默认人工判定选项（设备可注入不含让步的两项） */
+function resolveDefaultManualOptions() {
+  if (Array.isArray(props.defaultManualOptions) && props.defaultManualOptions.length) {
+    return props.defaultManualOptions.map((o) => ({ ...o }))
+  }
+  return createDefaultManualOptionItems()
+}
 
 const indicatorKind = computed(() =>
   props.model.type === 'composite' || props.model.indicatorKind === 'composite'
@@ -694,22 +729,25 @@ function update(key, value) {
 function onJudgeRuleChange(v) {
   const next = { judgeRule: v }
   if (v === QC_FIELD_JUDGE_RULE.MANUAL) {
-    next.manualOptionItems = normalizeManualOptionItems({
-      manualOptionItems: props.model.manualOptionItems,
-    })
+    const existing = props.model.manualOptionItems
+    next.manualOptionItems =
+      Array.isArray(existing) && existing.length
+        ? normalizeManualOptionItems({ manualOptionItems: existing })
+        : resolveDefaultManualOptions()
   }
   patch(next)
 }
 
 function ensureManualOptions() {
-  const items = normalizeManualOptionItems(props.model)
   if (
     props.model.judgeRule === QC_FIELD_JUDGE_RULE.MANUAL &&
     (!Array.isArray(props.model.manualOptionItems) || !props.model.manualOptionItems.length)
   ) {
+    const items = resolveDefaultManualOptions()
     patch({ manualOptionItems: items })
+    return items
   }
-  return props.model.manualOptionItems?.length ? normalizeManualOptionItems(props.model) : items
+  return normalizeManualOptionItems(props.model)
 }
 
 function updateManualOption(index, key, value) {
@@ -731,7 +769,7 @@ function addManualOption() {
   const list = normalizeManualOptionItems(props.model).map((o) => ({ ...o }))
   list.push({
     value: '',
-    result: QC_CONCLUSION_RESULT_OPTIONS[0]?.value || '质检通过',
+    result: manualResultOpts.value[0]?.value || '质检通过',
     locked: false,
     isDefault: false,
   })
@@ -750,25 +788,28 @@ function onChildJudgeRuleChange(childIndex, v) {
   const children = [...(props.model.children || [])]
   const child = { ...children[childIndex], judgeRule: v }
   if (v === QC_FIELD_JUDGE_RULE.MANUAL) {
-    child.manualOptionItems = normalizeManualOptionItems({
-      manualOptionItems: child.manualOptionItems,
-    })
+    const existing = child.manualOptionItems
+    child.manualOptionItems =
+      Array.isArray(existing) && existing.length
+        ? normalizeManualOptionItems({ manualOptionItems: existing })
+        : resolveDefaultManualOptions()
   }
   children[childIndex] = child
   patch({ children })
 }
 
 function ensureChildManualOptions(child, childIndex) {
-  const items = normalizeManualOptionItems(child)
   if (
     child.judgeRule === QC_FIELD_JUDGE_RULE.MANUAL &&
     (!Array.isArray(child.manualOptionItems) || !child.manualOptionItems.length)
   ) {
+    const items = resolveDefaultManualOptions()
     const children = [...(props.model.children || [])]
     children[childIndex] = { ...child, manualOptionItems: items }
     patch({ children })
+    return items
   }
-  return child.manualOptionItems?.length ? normalizeManualOptionItems(child) : items
+  return normalizeManualOptionItems(child)
 }
 
 function updateChildManualOption(childIndex, optIndex, key, value) {
@@ -799,7 +840,7 @@ function addChildManualOption(childIndex) {
   const list = normalizeManualOptionItems(child).map((o) => ({ ...o }))
   list.push({
     value: '',
-    result: QC_CONCLUSION_RESULT_OPTIONS[0]?.value || '质检通过',
+    result: manualResultOpts.value[0]?.value || '质检通过',
     locked: false,
     isDefault: false,
   })
@@ -1218,7 +1259,37 @@ function updateChildOptionFillPlaceholder(childIndex, optIndex, value) {
   border-top: 1px dashed #e8e8e8;
 }
 
+/* 结论选项多行时：标签与第一行输入顶对齐（勿垂直居中整块） */
+.manual-options-item {
+  :deep(.ant-form-item-row) {
+    align-items: flex-start;
+  }
+  :deep(.ant-form-item-label) {
+    padding-top: 5px; /* 对齐 small 输入框文字行 */
+    label {
+      white-space: nowrap;
+      height: auto;
+      line-height: 22px;
+    }
+  }
+}
+
 .manual-options-panel {
+  max-width: 560px;
+}
+
+/* 字段说明 / 标准说明：同宽多行，标签顶对齐 */
+.remark-like-item {
+  :deep(.ant-form-item-row) {
+    align-items: flex-start;
+  }
+  :deep(.ant-form-item-label) {
+    padding-top: 5px;
+  }
+}
+
+.desc-textarea {
+  width: 100%;
   max-width: 560px;
 }
 

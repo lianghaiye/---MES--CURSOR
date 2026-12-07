@@ -26,7 +26,13 @@
             <a-textarea v-model:value="result" :rows="3" placeholder="更换部件/调整参数等" />
           </a-form-item>
           <a-form-item label="备件消耗">
-            <a-input v-model:value="spareParts" placeholder="如：轴承 1 套" />
+            <SparePartSelect v-model="sparePartIds" size="middle" />
+          </a-form-item>
+          <a-form-item label="用量说明">
+            <a-input
+              v-model:value="sparePartsExtra"
+              placeholder="选填，如：轴承 1 套"
+            />
           </a-form-item>
           <a-form-item label="备注">
             <a-input v-model:value="remark" />
@@ -44,6 +50,8 @@
 import { computed, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
 import { acceptRepairOrder, dispatchRepairOrder, finishRepairOrder } from '@/store/equipmentStore'
+import { resolveSpareDisplayText } from '@/store/equipmentSparePartStore'
+import SparePartSelect from '@/views/equipment/spare-parts/components/SparePartSelect.vue'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -55,7 +63,8 @@ const emit = defineEmits(['update:open', 'saved'])
 const saving = ref(false)
 const handler = ref('')
 const result = ref('')
-const spareParts = ref('')
+const sparePartIds = ref([])
+const sparePartsExtra = ref('')
 const remark = ref('')
 
 const title = computed(() => {
@@ -70,10 +79,25 @@ watch(
     if (!open) return
     handler.value = props.order?.handler || ''
     result.value = props.order?.result || ''
-    spareParts.value = props.order?.spareParts || ''
+    sparePartIds.value = Array.isArray(props.order?.sparePartIds)
+      ? [...props.order.sparePartIds]
+      : []
+    sparePartsExtra.value = props.order?.sparePartsExtra || ''
+    // 旧单仅有文本时放进用量说明，避免丢失
+    if (!sparePartIds.value.length && props.order?.spareParts && !sparePartsExtra.value) {
+      sparePartsExtra.value = props.order.spareParts
+    }
     remark.value = props.order?.remark || ''
   },
 )
+
+/** 合并备件名称快照 + 用量说明 */
+function buildSparePartsSnapshot() {
+  const names = resolveSpareDisplayText(sparePartIds.value, '')
+  const extra = String(sparePartsExtra.value || '').trim()
+  if (names && extra) return `${names}；${extra}`
+  return names || extra
+}
 
 async function handleOk() {
   saving.value = true
@@ -84,7 +108,9 @@ async function handleOk() {
     } else if (props.mode === 'finish') {
       res = finishRepairOrder(props.order.id, {
         result: result.value,
-        spareParts: spareParts.value,
+        sparePartIds: sparePartIds.value,
+        sparePartsExtra: String(sparePartsExtra.value || '').trim(),
+        spareParts: buildSparePartsSnapshot(),
         remark: remark.value,
       })
     } else {

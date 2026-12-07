@@ -49,7 +49,12 @@
           </a-col>
           <a-col :span="24">
             <a-form-item label="备注" class="remark-item" name="remark">
-              <a-textarea v-model:value="form.remark" :rows="2" size="small" allow-clear />
+              <a-textarea
+                v-model:value="form.remark"
+                :rows="3"
+                placeholder="选填"
+                style="width: 100%"
+              />
             </a-form-item>
           </a-col>
         </a-row>

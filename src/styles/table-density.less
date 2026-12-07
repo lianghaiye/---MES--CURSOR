@@ -97,12 +97,18 @@ html[data-theme='dark'] {
     overflow: hidden !important;
   }
 
-  /* 操作列链接：跟表体，不要另用小号 */
+  /*
+   * 操作列按钮 / 链接：必须显式跟表体 token。
+   * 勿用 inherit——ant-btn-sm 默认 14px，在小/中档会比表体（12/13）明显偏大。
+   */
+  .ant-table-tbody > tr > td .ant-btn,
+  .ant-table-tbody > tr > td .ant-btn-sm,
   .ant-table-tbody > tr > td .ant-btn-link,
   .ant-table-tbody > tr > td .link-code,
   .ant-table-tbody > tr > td a {
-    font-size: inherit !important;
-    line-height: inherit !important;
+    font-size: var(--fs-body, var(--td-body-size)) !important;
+    line-height: var(--lh-body, var(--td-body-lh)) !important;
+    font-weight: 400 !important;
   }
 
   /* 单元格 Tag：略小于表体 */

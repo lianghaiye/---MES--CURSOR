@@ -29,8 +29,7 @@ export const EQUIPMENT_IMPORT_KINDS = {
       '安装位置',
       '责任人',
       '车间',
-      '点检方案',
-      '保养方案',
+      '设备序列号',
       '设备编码',
     ],
     sample: [
@@ -40,12 +39,11 @@ export const EQUIPMENT_IMPORT_KINDS = {
       'B-03',
       '李强',
       '注塑车间',
-      '',
-      '',
+      'HT200-2024-0088',
       '',
     ],
     notes:
-      '设备编码留空自动生成；分类须与「设备分类」名称一致；点检/保养方案填方案编码（可选）。',
+      '设备编码留空自动生成；分类须与「设备分类」名称一致；设备序列号为厂家出厂号（可选）。',
   },
   inspItems: {
     label: '点检项',
@@ -179,22 +177,6 @@ export function validateEquipmentImport(kind, table) {
         errs.push({ line, msg: `设备编码 ${code} 已存在` })
         return
       }
-      const inspCode = col('点检方案') >= 0 ? (r[col('点检方案')] || '').trim() : ''
-      const mainCode = col('保养方案') >= 0 ? (r[col('保养方案')] || '').trim() : ''
-      const insp = inspCode
-        ? equipmentState.standards.find((s) => s.code === inspCode)
-        : null
-      const main = mainCode
-        ? equipmentState.maintainPlans.find((p) => p.code === mainCode)
-        : null
-      if (inspCode && !insp) {
-        errs.push({ line, msg: `点检方案编码「${inspCode}」不存在` })
-        return
-      }
-      if (mainCode && !main) {
-        errs.push({ line, msg: `保养方案编码「${mainCode}」不存在` })
-        return
-      }
       if (code) codes.add(code)
       rows.push({
         code,
@@ -204,8 +186,10 @@ export function validateEquipmentImport(kind, table) {
         location: col('安装位置') >= 0 ? (r[col('安装位置')] || '').trim() : '',
         responsible: col('责任人') >= 0 ? (r[col('责任人')] || '').trim() : '',
         workshop: col('车间') >= 0 ? (r[col('车间')] || '').trim() : '',
-        inspPlanId: insp?.id || '',
-        mainPlanId: main?.id || '',
+        // 厂家序列号；点检/保养改按分类匹配，导入不再写方案绑定
+        serialNo: col('设备序列号') >= 0 ? (r[col('设备序列号')] || '').trim() : '',
+        inspPlanId: '',
+        mainPlanId: '',
       })
     })
   } else if (kind === 'inspItems') {

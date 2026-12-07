@@ -26,11 +26,25 @@ import {
   CALENDAR_DAY_TYPE,
   SCHEDULE_KIND,
 } from '@/mock/equipmentSeed'
+import { libraryFieldToEquipmentPlanItem } from '@/mock/equipmentMetricLibrary'
+import {
+  getEquipmentMetricFieldById,
+  registerEquipmentMetricPlanRefChecker,
+} from '@/store/equipmentMetricLibraryStore'
+import {
+  getEquipmentPlanTemplateById,
+  listEnabledInspectionPlanAsStandards,
+  listEnabledMaintainPlansFromTemplates,
+} from '@/store/equipmentPlanTemplateStore'
+import {
+  equipmentPlanMatchesDevice,
+  planTemplateToLegacyStandard,
+} from '@/mock/equipmentPlanTemplate'
 
 const STORAGE_KEY = 'i_doms_equipment_v1'
 const SEED_VERSION_KEY = 'i_doms_equipment_seed_v'
-/** v3：生产日历日类型 + CSV 导入配套 */
-const CURRENT_SEED_VERSION = '3'
+/** v5：点检/保养项合并为设备指标库（指标库另有独立 seed） */
+const CURRENT_SEED_VERSION = '5'
 
 function nowText() {
   return dayjs().format('YYYY-MM-DD HH:mm:ss')
@@ -107,6 +121,13 @@ export const equipmentState = reactive({
   schedules: initial.schedules,
   scheduleLogs: initial.scheduleLogs,
   calendarDays: initial.calendarDays,
+})
+
+// 指标库删除前校验：是否被点检/保养方案 itemIds 引用（须在 equipmentState 就绪后注册）
+registerEquipmentMetricPlanRefChecker((id) => {
+  if (!id) return false
+  if ((equipmentState.standards || []).some((s) => (s.itemIds || []).includes(id))) return true
+  return (equipmentState.maintainPlans || []).some((p) => (p.itemIds || []).includes(id))
 })
 
 function persist() {
@@ -491,40 +512,47 @@ export function generateInspectionTasksForToday(operator = 'admin1') {
     }
   }
   let created = 0
-  equipmentState.standards
-    .filter((s) => s.enabled)
-    .forEach((std) => {
-      const devices = equipmentState.devices.filter((d) => {
-        if (d.status === EQUIPMENT_STATUS.SCRAPPED) return false
-        if (d.inspPlanId) return d.inspPlanId === std.id
-        return d.category === std.category
-      })
-      devices.forEach((device) => {
-        const exists = equipmentState.inspectionTasks.some(
-          (t) => t.planDate === today && t.standardId === std.id && t.deviceId === device.id,
-        )
-        if (exists) return
-        taskSeq += 1
-        equipmentState.inspectionTasks.unshift({
-          id: `eq-it-${Date.now()}-${taskSeq}`,
-          taskNo: nextNo('DJ', taskSeq),
-          standardId: std.id,
-          standardName: std.name,
-          deviceId: device.id,
-          deviceCode: device.code,
-          deviceName: device.name,
-          planDate: today,
-          status: INSPECTION_TASK_STATUS.PENDING,
-          executor: '',
-          executedAt: '',
-          results: [],
-          remark: '',
-          createdAt: nowText(),
-          creator: operator,
-        })
-        created += 1
-      })
+  // 优先读设备维保模板（业务类型=点检）；无则回落旧 standards
+  const standards = listEnabledInspectionPlanAsStandards()
+  const list = standards.length
+    ? standards
+    : equipmentState.standards.filter((s) => s.enabled)
+  list.forEach((std) => {
+    // 适用范围：全局 / 单设备 / 分类（对齐质检模板）；兼容旧 inspPlanId 绑定
+    const devices = equipmentState.devices.filter((d) => {
+      if (d.status === EQUIPMENT_STATUS.SCRAPPED) return false
+      if (d.inspPlanId) return d.inspPlanId === std.id
+      if (std.scopeType || (std.objects && std.objects.length)) {
+        return equipmentPlanMatchesDevice(std, d)
+      }
+      return d.category === std.category
     })
+    devices.forEach((device) => {
+      const exists = equipmentState.inspectionTasks.some(
+        (t) => t.planDate === today && t.standardId === std.id && t.deviceId === device.id,
+      )
+      if (exists) return
+      taskSeq += 1
+      equipmentState.inspectionTasks.unshift({
+        id: `eq-it-${Date.now()}-${taskSeq}`,
+        taskNo: nextNo('DJ', taskSeq),
+        standardId: std.id,
+        standardName: std.name,
+        deviceId: device.id,
+        deviceCode: device.code,
+        deviceName: device.name,
+        planDate: today,
+        status: INSPECTION_TASK_STATUS.PENDING,
+        executor: '',
+        executedAt: '',
+        results: [],
+        remark: '',
+        createdAt: nowText(),
+        creator: operator,
+      })
+      created += 1
+    })
+  })
   return { ok: true, created }
 }
 
@@ -534,8 +562,10 @@ export function executeInspectionTask(id, payload = {}, operator = 'admin1') {
   if (task.status !== INSPECTION_TASK_STATUS.PENDING) {
     return { ok: false, message: '任务已执行，不可重复提交' }
   }
-  const standard = equipmentState.standards.find((s) => s.id === task.standardId)
-  const items = resolveStandardItems(standard)
+  const standard =
+    equipmentState.standards.find((s) => s.id === task.standardId) ||
+    planTemplateToLegacyStandard(getEquipmentPlanTemplateById(task.standardId))
+  const items = resolveStandardItems(standard || { id: task.standardId })
   const resultMap = payload.results || {}
   const results = items.map((item) => {
     const r = resultMap[item.id] || {}
@@ -669,6 +699,8 @@ export function addRepairOrder(payload = {}, operator = 'admin1') {
     reporter: payload.reporter || operator,
     handler: '',
     result: '',
+    sparePartIds: [],
+    sparePartsExtra: '',
     spareParts: '',
     reportedAt: t,
     closedAt: '',
@@ -690,6 +722,12 @@ export function updateRepairOrder(id, payload = {}, operator = 'admin1') {
   const nextStatus = payload.status || order.status
   if (payload.handler != null) order.handler = payload.handler
   if (payload.result != null) order.result = payload.result
+  if (payload.sparePartIds != null) {
+    order.sparePartIds = Array.isArray(payload.sparePartIds)
+      ? payload.sparePartIds.filter(Boolean)
+      : []
+  }
+  if (payload.sparePartsExtra != null) order.sparePartsExtra = payload.sparePartsExtra
   if (payload.spareParts != null) order.spareParts = payload.spareParts
   if (payload.remark != null) order.remark = payload.remark
   order.status = nextStatus
@@ -729,6 +767,11 @@ export function finishRepairOrder(id, payload = {}, operator = 'admin1') {
     id,
     {
       result: payload.result,
+      // 备件主数据 id + 文本快照（不扣库存）
+      sparePartIds: Array.isArray(payload.sparePartIds)
+        ? payload.sparePartIds.filter(Boolean)
+        : [],
+      sparePartsExtra: String(payload.sparePartsExtra || '').trim(),
       spareParts: payload.spareParts || '',
       remark: payload.remark,
       status: REPAIR_STATUS.ACCEPT,
@@ -878,11 +921,25 @@ export function deleteInspectionItem(id) {
   return { ok: true }
 }
 
-/** 按方案 itemIds 拼执行用点检项；无引用则用内嵌 items */
+/**
+ * 按方案拼执行用点检项：
+ * 1) 设备维保模板 fields
+ * 2) 指标库 itemIds
+ * 3) 内嵌 items / 旧 inspectionItems
+ */
 export function resolveStandardItems(standard) {
   if (!standard) return []
+  const plan = getEquipmentPlanTemplateById(standard.id)
+  if (plan?.fields?.length) {
+    return planTemplateToLegacyStandard(plan).items
+  }
   const ids = standard.itemIds || []
   if (ids.length) {
+    const fromMetric = ids
+      .map((id) => getEquipmentMetricFieldById(id))
+      .filter(Boolean)
+      .map((f) => libraryFieldToEquipmentPlanItem(f))
+    if (fromMetric.length) return fromMetric
     const mapped = ids
       .map((id) => equipmentState.inspectionItems.find((i) => i.id === id))
       .filter(Boolean)
@@ -1013,19 +1070,34 @@ export function generateMaintainOrdersFromPlans(operator = 'admin1') {
     }
   }
   let created = 0
-  equipmentState.maintainPlans
-    .filter((p) => p.enabled)
-    .forEach((plan) => {
+  const plansFromTpl = listEnabledMaintainPlansFromTemplates()
+  const plans = plansFromTpl.length
+    ? plansFromTpl
+    : equipmentState.maintainPlans.filter((p) => p.enabled)
+  plans.forEach((plan) => {
       const items = (plan.itemIds || [])
-        .map((id) => equipmentState.maintainItems.find((i) => i.id === id))
+        .map((id) => {
+          const metric = getEquipmentMetricFieldById(id)
+          if (metric) return { id: metric.id, name: metric.name, done: false }
+          const legacy = equipmentState.maintainItems.find((i) => i.id === id)
+          return legacy ? { id: legacy.id, name: legacy.name, done: false } : null
+        })
         .filter(Boolean)
-        .map((i, idx) => ({ id: i.id || `m-${idx}`, name: i.name, done: false }))
+      if (!items.length && (plan.items || []).length) {
+        plan.items.forEach((it, idx) => {
+          items.push({ id: it.libraryFieldId || it.id || `m-${idx}`, name: it.name, done: false })
+        })
+      }
       if (!items.length) return
-      const devices = equipmentState.devices.filter(
-        (d) =>
-          d.status !== EQUIPMENT_STATUS.SCRAPPED &&
-          (d.mainPlanId === plan.id || (!d.mainPlanId && d.category === plan.category)),
-      )
+      // 适用范围：全局 / 单设备 / 分类；兼容旧 mainPlanId 绑定
+      const devices = equipmentState.devices.filter((d) => {
+        if (d.status === EQUIPMENT_STATUS.SCRAPPED) return false
+        if (d.mainPlanId) return d.mainPlanId === plan.id
+        if (plan.scopeType || (plan.objects && plan.objects.length)) {
+          return equipmentPlanMatchesDevice(plan, d)
+        }
+        return d.category === plan.category
+      })
       devices.forEach((device) => {
         const exists = equipmentState.maintainOrders.some(
           (o) =>

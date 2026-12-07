@@ -100,9 +100,15 @@
     </div>
 
     <div class="section-block modal-basic-card">
-      <div class="section-title">
-        发料物料明细 ({{ issueLines.length }})
-        <span class="section-hint">左侧色条与上方产品对应；共用物料为橙色</span>
+      <div class="section-title-row">
+        <div class="section-title">
+          发料物料明细 ({{ issueLines.length }})
+          <span class="section-hint">左侧色条与上方产品对应；共用橙色；手工添加灰色</span>
+        </div>
+        <a-button type="primary" size="small" @click="pickerOpen = true">
+          <PlusOutlined />
+          添加物料
+        </a-button>
       </div>
       <a-table
         :columns="materialColumns"
@@ -136,6 +142,9 @@
           </template>
           <template v-else-if="column.key === 'sourceProduct'">
             <div class="source-products">
+              <a-tag v-if="record.manualAdd && !(record.sourceProducts || []).length" class="shared-tag">
+                手工添加
+              </a-tag>
               <span
                 v-for="src in record.sourceProducts || []"
                 :key="src.lineId"
@@ -215,6 +224,14 @@
     >
       <a-textarea v-model:value="remarkDraft" :rows="4" allow-clear placeholder="请输入备注" />
     </a-modal>
+
+    <SelectBomMaterialModal
+      v-model:open="pickerOpen"
+      title="添加发料物料"
+      picker-default-item-type="物料"
+      :include-spu-templates="false"
+      @selected="onMaterialsSelected"
+    />
   </a-modal>
 </template>
 
@@ -222,7 +239,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import dayjs from 'dayjs'
 import { message } from 'ant-design-vue'
-import { InfoCircleOutlined } from '@ant-design/icons-vue'
+import { InfoCircleOutlined, PlusOutlined } from '@ant-design/icons-vue'
 import { submitOutsourcingIssue } from '@/store/outsourcingOrderStore'
 import { warehouseOptions } from '@/mock/purchaseOrderOptions'
 import { enrichOutboundLineStock } from '@/utils/outboundLineHelpers'
@@ -231,10 +248,19 @@ import { formatNumber, inputNumberFormatter, inputNumberParser } from '@/utils/n
 import {
   buildOutsourcingIssueMaterialRows,
   buildOutsourcingIssueProductRows,
+  calcOutsourcingMaterialIssueProgress,
 } from '@/utils/outsourcingIssueMaterials'
 import { isProcessOutsourceOrder } from '@/utils/outsourcingMode'
 import OutsourcingIssueLineEditModal from './OutsourcingIssueLineEditModal.vue'
+import SelectBomMaterialModal from '@/views/product-process/components/SelectBomMaterialModal.vue'
 import LongTextEditCell from '@/components/LongTextEditCell.vue'
+
+/** 手工添加物料色条 */
+const MANUAL_ADD_COLOR = {
+  key: 'manual',
+  bar: '#8C8C8C',
+  bg: 'rgba(0, 0, 0, 0.04)',
+}
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -253,11 +279,12 @@ const editOpen = ref(false)
 const editingLine = ref(null)
 const remarkOpen = ref(false)
 const remarkDraft = ref('')
+const pickerOpen = ref(false)
 
 const issueTipMessage = computed(() =>
   isProcessOutsourceOrder(props.outsourcingOrder)
-    ? '工序外协：勾选产品并填写本次套数后，优先按工序投料生成发料物料；无投料时按源工单 EBOM 关联的下级物料展开发料。'
-    : '勾选上方外协产品并填写本次套数后，系统按产品 BOM 自动生成下方发料物料；改套数将覆盖重算物料数量。橙色表示多产品共用物料。',
+    ? '工序外协：勾选产品并填写本次套数后，优先按工序投料生成发料物料；无投料时按源工单 EBOM 展开。也可「添加物料」手工增补。'
+    : '勾选上方外协产品并填写本次套数后按产品 BOM 生成发料物料；改套数将重算 BOM 物料（手工添加行保留）。也可「添加物料」增补。橙色为共用物料。',
 )
 const remarkTargetId = ref('')
 const warehouseOpts = warehouseOptions
@@ -358,13 +385,80 @@ function refreshLineStock(line) {
 }
 
 function rebuildMaterials() {
+  const manualKept = (issueLines.value || []).filter((l) => l.manualAdd)
   const rows = buildOutsourcingIssueMaterialRows(productRows.value, props.outsourcingOrder).map(
     (row) => {
       refreshLineStock(row)
       return row
     },
   )
-  issueLines.value = rows
+  const bomCodes = new Set(
+    rows.map((r) => String(r.itemCode || '').trim()).filter(Boolean),
+  )
+  // BOM 已覆盖的编码不再保留手工行，避免重复
+  const manuals = manualKept.filter((m) => {
+    const code = String(m.itemCode || '').trim()
+    return !code || !bomCodes.has(code)
+  })
+  issueLines.value = [...rows, ...manuals]
+}
+
+function onMaterialsSelected(items = []) {
+  if (!items.length) return
+  const existingCodes = new Set(
+    issueLines.value.map((l) => String(l.itemCode || '').trim()).filter(Boolean),
+  )
+  let added = 0
+  let skipped = 0
+  const nextRows = [...issueLines.value]
+
+  for (const item of items) {
+    const code = String(item.code || '').trim()
+    if (!code) {
+      skipped += 1
+      continue
+    }
+    if (existingCodes.has(code)) {
+      skipped += 1
+      continue
+    }
+    const progress = calcOutsourcingMaterialIssueProgress(props.outsourcingOrder, code)
+    const hasPlan = Number(progress.planQty) > 0
+    const line = {
+      id: `wx-mat-manual-${code}-${Date.now()}-${added}`,
+      manualAdd: true,
+      itemCode: code,
+      itemName: item.name || '',
+      specModel: item.specModel || '',
+      material: item.material || '',
+      drawingNo: item.drawingNo || '',
+      blankSizeText: '',
+      barcodeType: '',
+      unitUsage: 1,
+      unit: item.inventoryUnit || '件',
+      issueQty: hasPlan ? Math.min(1, progress.remainingQty || 1) : 1,
+      shipWarehouse: undefined,
+      remark: '',
+      sourceProducts: [],
+      shared: false,
+      colorKey: MANUAL_ADD_COLOR.key,
+      colorBar: MANUAL_ADD_COLOR.bar,
+      colorBg: MANUAL_ADD_COLOR.bg,
+      planQty: progress.planQty,
+      appliedIssueQty: progress.appliedIssueQty,
+      issuedQty: progress.issuedQty,
+      // 非 BOM 计划内物料不封顶，便于补发
+      remainingQty: hasPlan ? progress.remainingQty : undefined,
+    }
+    refreshLineStock(line)
+    nextRows.push(line)
+    existingCodes.add(code)
+    added += 1
+  }
+
+  issueLines.value = nextRows
+  if (added) message.success(`已添加 ${added} 项物料`)
+  if (skipped) message.info(`${skipped} 项已在明细中，已跳过`)
 }
 
 function onSetQtyChange(record) {
@@ -490,28 +584,32 @@ function handleConfirm() {
     props.outsourcingOrder.id,
     {
       productSets,
-      materialLines: submitMaterials.map((l) => ({
-        lineId: l.sourceProducts?.[0]?.lineId || '',
-        sourceProductLineIds: (l.sourceProducts || []).map((s) => s.lineId),
-        sourceProductText: (l.sourceProducts || [])
+      materialLines: submitMaterials.map((l) => {
+        const fromProducts = (l.sourceProducts || [])
           .map((s) => s.productName || s.productCode)
           .filter(Boolean)
-          .join('、'),
-        itemName: l.itemName,
-        itemCode: l.itemCode,
-        productName: l.itemName,
-        productCode: l.itemCode,
-        specModel: l.specModel,
-        material: l.material,
-        drawingNo: l.drawingNo,
-        issueQty: l.issueQty,
-        shipWarehouse: l.shipWarehouse,
-        remark: l.remark,
-        barcodeType: l.barcodeType,
-        blankSizeText: l.blankSizeText,
-        unitUsage: l.unitUsage,
-        unit: l.unit,
-      })),
+          .join('、')
+        return {
+          lineId: l.sourceProducts?.[0]?.lineId || '',
+          sourceProductLineIds: (l.sourceProducts || []).map((s) => s.lineId),
+          sourceProductText: fromProducts || (l.manualAdd ? '手工添加' : ''),
+          manualAdd: Boolean(l.manualAdd),
+          itemName: l.itemName,
+          itemCode: l.itemCode,
+          productName: l.itemName,
+          productCode: l.itemCode,
+          specModel: l.specModel,
+          material: l.material,
+          drawingNo: l.drawingNo,
+          issueQty: l.issueQty,
+          shipWarehouse: l.shipWarehouse,
+          remark: l.remark,
+          barcodeType: l.barcodeType,
+          blankSizeText: l.blankSizeText,
+          unitUsage: l.unitUsage,
+          unit: l.unit,
+        }
+      }),
     },
     {
       shipDate: form.shipDate.format('YYYY-MM-DD'),
@@ -553,6 +651,18 @@ export default { name: 'OutsourcingGenerateIssueModal' }
 
 .section-block {
   margin-bottom: 16px;
+}
+
+.section-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+
+  .section-title {
+    margin-bottom: 0;
+  }
 }
 
 .section-title {

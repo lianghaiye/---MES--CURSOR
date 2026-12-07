@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="purchase-order-page">
     <PurchaseOrderStatsPanel />
     <div class="filter-card">
@@ -1827,12 +1827,10 @@ function onInboundSaved() {
     background: #fafafa;
     font-weight: 500;
     padding: 8px;
-    font-size: 13px;
   }
 
   :deep(.ant-table-tbody > tr > td) {
     padding: 6px 8px;
-    font-size: 13px;
   }
 }
 

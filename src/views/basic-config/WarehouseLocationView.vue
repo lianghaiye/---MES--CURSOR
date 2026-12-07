@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="location-page">
     <div class="filter-card">
       <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
@@ -410,13 +410,11 @@ function confirmDelete(record) {
     background: #f7f8fa;
     font-weight: 600;
     padding: 8px;
-    font-size: 13px;
     color: #4e5969;
   }
 
   :deep(.ant-table-tbody > tr > td) {
     padding: 6px 8px;
-    font-size: 13px;
   }
 }
 

@@ -119,6 +119,9 @@
   background: var(--card-bg, #fff);
   border: 1px solid var(--divider, #e5e6eb);
   border-radius: 8px;
+  /* 防止横向表单备注等整行字段撑破描边卡片 */
+  overflow: hidden;
+  box-sizing: border-box;
 
   > .section-title,
   > .section-label {

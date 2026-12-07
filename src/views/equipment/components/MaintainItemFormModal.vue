@@ -57,7 +57,12 @@
           </a-col>
           <a-col :span="24">
             <a-form-item label="保养内容" name="content" class="remark-item">
-              <a-textarea v-model:value="form.content" :rows="2" size="small" allow-clear />
+              <a-textarea
+                v-model:value="form.content"
+                :rows="3"
+                placeholder="请输入保养内容"
+                style="width: 100%"
+              />
             </a-form-item>
           </a-col>
         </a-row>

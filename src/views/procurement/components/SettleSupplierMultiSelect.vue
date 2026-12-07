@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="supplier-field">
     <div class="supplier-toolbar">
       <a-button type="primary" ghost size="small" :disabled="disabled" @click="openPicker">
@@ -449,7 +449,6 @@ function confirmPicker() {
   :deep(.ant-table-thead > tr > th),
   :deep(.ant-table-tbody > tr > td) {
     padding: 6px 8px;
-    font-size: 13px;
   }
 }
 

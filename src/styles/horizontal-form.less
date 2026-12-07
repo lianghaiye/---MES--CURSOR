@@ -3,6 +3,11 @@
  * 使用方式：<a-form layout="inline" class="horizontal-form"> + a-row/a-col
  */
 .horizontal-form {
+  /* inline 布局默认 inline-flex，栅格里整行字段会把 label+100% 控件叠出溢出；统一按 flex 行算宽 */
+  &.ant-form-inline .ant-form-item {
+    display: flex;
+  }
+
   .ant-form-item {
     width: 100%;
     margin-bottom: 0;
@@ -12,11 +17,16 @@
   .ant-form-item-row {
     flex-wrap: nowrap;
     align-items: center;
+    width: 100%;
   }
 
+  /* 标签统一约 88px，保证各列控件左缘对齐（含备注整行） */
   .ant-form-item-label {
-    flex: 0 0 auto;
+    flex: 0 0 88px !important;
+    width: 88px !important;
+    max-width: 88px !important;
     padding-bottom: 0;
+    text-align: right;
 
     > label {
       height: 32px;
@@ -31,9 +41,18 @@
     }
   }
 
+  /* ant-col 默认 flex 会抢宽，强制控件吃掉 label 以外的剩余空间 */
   .ant-form-item-control {
-    flex: 1;
-    min-width: 0;
+    flex: 1 1 0 !important;
+    width: auto !important;
+    max-width: none !important;
+    min-width: 0 !important;
+  }
+
+  .ant-form-item-control-input,
+  .ant-form-item-control-input-content {
+    width: 100%;
+    max-width: 100%;
   }
 
   .ant-input,
@@ -59,35 +78,49 @@
     font-size: var(--fs-body, 12px) !important;
   }
 
-  /* TextArea：禁止沿用 small Input 的固定高度，避免只剩字数统计条 */
+  /* TextArea：禁止沿用 small Input 的固定高度；整行拉满与上方控件右缘对齐 */
   textarea.ant-input,
   .ant-input-textarea .ant-input,
   .ant-input-textarea textarea {
-    width: 100%;
+    display: block;
+    width: 100% !important;
+    max-width: 100% !important;
     height: auto !important;
-    min-height: 54px;
+    min-height: 72px;
     line-height: 1.5715 !important;
     resize: vertical;
+    box-sizing: border-box;
   }
 
   .ant-input-textarea,
   .ant-input-textarea-show-count {
-    width: 100%;
+    display: block;
+    width: 100% !important;
+    max-width: 100% !important;
   }
 
-  .remark-item .ant-form-item-label {
-    flex: 0 0 68px;
-    align-self: flex-start;
+  /* 备注整行：标签顶对齐，控件铺满剩余宽度 */
+  .remark-item {
+    display: flex !important;
+    width: 100% !important;
+    max-width: 100%;
+    box-sizing: border-box;
 
-    > label {
-      height: auto;
-      line-height: 22px;
-      padding-top: 4px;
+    .ant-form-item-row {
+      align-items: flex-start;
+      width: 100%;
+      flex-wrap: nowrap;
     }
-  }
 
-  .remark-item .ant-form-item-row {
-    align-items: flex-start;
+    .ant-form-item-label {
+      align-self: flex-start;
+
+      > label {
+        height: auto;
+        line-height: 22px;
+        padding-top: 5px;
+      }
+    }
   }
 }
 
@@ -170,11 +203,11 @@
     line-height: 1;
   }
 
-  /* 统一中号高度，避免左侧 small 按钮相对右侧 radio 偏矮/显偏下 */
+  /* 统一中号高度；字号跟系统表体，禁止写死 14 */
   .ant-btn {
     height: 32px !important;
     padding-inline: 15px;
-    font-size: 14px;
+    font-size: var(--fs-body, 12px) !important;
     border-radius: 6px;
     display: inline-flex !important;
     align-items: center !important;
@@ -206,7 +239,7 @@
     height: 32px !important;
     line-height: 30px !important;
     padding-inline: 12px;
-    font-size: 14px;
+    font-size: var(--fs-body, 12px) !important;
   }
 }
 

@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="sales-order-page">
     <!-- 筛选区 -->
     <div class="filter-card">
@@ -1690,12 +1690,10 @@ function confirmDelete(record) {
     background: #fafafa;
     font-weight: 500;
     padding: 8px;
-    font-size: 13px;
   }
 
   :deep(.ant-table-tbody > tr > td) {
     padding: 6px 8px;
-    font-size: 13px;
   }
 }
 

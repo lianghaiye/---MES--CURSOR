@@ -20,30 +20,15 @@ body,
 }
 
 /*
- * 顶栏 + 主内容区同一 zoom，避免顶栏（未缩放）相对页签/侧栏（已缩放）视觉偏大。
- * 不要挂 html：html { zoom } 会导致顶栏 Menu「…」/ Dropdown 定位错位。
- * 顶栏溢出菜单已挂 document.body（见 AppHeader.menuPopupContainer）。
+ * 不再对壳层做 zoom：0.8 会把大号表体/页签 14px 压成约 11.2（看起来像 12）。
+ * 字号以 data-table-density 的 --fs-* 真值为准（大 14 / 中 13 / 小 12）。
+ * --vh-z 仍给各页 min-height 用，等同「视口高 − 顶栏」。
  */
-.main-layout > .app-header,
 .main-layout > .main-body {
-  zoom: 0.8;
-}
-
-.main-layout > .main-body {
-  /*
-   * 缩放后的视口高度：zoom 内 100vh 不随缩放变化。
-   * 顶栏已同 zoom，按 --header-height 在缩放坐标中扣除。
-   * 弹窗 teleport 到 body 取不到该变量，回退 100vh。
-   */
-  --vh-z: calc(100vh / 0.8 - var(--header-height, 56px));
+  --vh-z: calc(100vh - var(--header-height, 56px));
 }
 
 @media print {
-  .main-layout > .app-header,
-  .main-layout > .main-body {
-    zoom: 1;
-  }
-
   .main-layout > .main-body {
     --vh-z: 100vh;
   }

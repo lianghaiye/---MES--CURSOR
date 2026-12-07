@@ -62,6 +62,10 @@
           新增设备
         </a-button>
         <a-button size="small" @click="importOpen = true">导入</a-button>
+        <a-button size="small" @click="openQrPrint">
+          <PrinterOutlined />
+          打印二维码
+        </a-button>
       </a-space>
       <a-button type="text" size="small" @click="handleSearch">
         <ReloadOutlined />
@@ -77,6 +81,7 @@
         bordered
         :pagination="false"
         :scroll="{ x: 1200 }"
+        :row-selection="rowSelection"
       >
         <template #bodyCell="{ column, record, index }">
           <template v-if="column.key === 'index'">{{ rowIndex(index) }}</template>
@@ -85,12 +90,6 @@
           </template>
           <template v-else-if="column.key === 'category'">
             <a-tag>{{ record.category }}</a-tag>
-          </template>
-          <template v-else-if="column.key === 'inspPlan'">
-            {{ planName(record.inspPlanId, 'insp') }}
-          </template>
-          <template v-else-if="column.key === 'mainPlan'">
-            {{ planName(record.mainPlanId, 'main') }}
           </template>
           <template v-else-if="column.key === 'action'">
             <a-space :size="0">
@@ -120,6 +119,7 @@
 
     <DeviceFormModal v-model:open="modalOpen" :record="editRecord" @saved="tick++" />
     <DeviceQrModal v-model:open="qrOpen" :device="qrDevice" />
+    <DeviceQrPrintModal v-model:open="qrPrintOpen" :items="qrPrintItems" />
     <EquipmentImportModal v-model:open="importOpen" kind="devices" @imported="tick++" />
   </div>
 </template>
@@ -127,7 +127,7 @@
 <script setup>
 import { computed, reactive, ref } from 'vue'
 import { Modal, message } from 'ant-design-vue'
-import { PlusOutlined, ReloadOutlined } from '@ant-design/icons-vue'
+import { PlusOutlined, PrinterOutlined, ReloadOutlined } from '@ant-design/icons-vue'
 import ListFilterBar from '@/components/ListFilterBar.vue'
 import ListFilterFields from '@/components/ListFilterFields.vue'
 import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
@@ -136,13 +136,12 @@ import { EQUIPMENT_STATUS, EQUIPMENT_STATUS_OPTIONS } from '@/mock/equipmentSeed
 import {
   deleteDevice,
   equipmentState,
-  getInspectionStandardById,
-  getMaintainPlanById,
   listCategorySelectOptions,
   listDevices,
 } from '@/store/equipmentStore'
 import DeviceFormModal from './components/DeviceFormModal.vue'
 import DeviceQrModal from './components/DeviceQrModal.vue'
+import DeviceQrPrintModal from './components/DeviceQrPrintModal.vue'
 import EquipmentImportModal from './components/EquipmentImportModal.vue'
 
 const filters = reactive({ code: '', name: '', category: undefined, status: undefined })
@@ -173,35 +172,51 @@ const editRecord = ref(null)
 const qrOpen = ref(false)
 const qrDevice = ref(null)
 const importOpen = ref(false)
+const selectedRowKeys = ref([])
+const qrPrintOpen = ref(false)
+const qrPrintItems = ref([])
 
 const categoryOptions = computed(() => listCategorySelectOptions())
+
+/** 勾选设备，供批量打印二维码 */
+const rowSelection = computed(() => ({
+  selectedRowKeys: selectedRowKeys.value,
+  onChange: (keys) => {
+    selectedRowKeys.value = keys
+  },
+}))
 
 const columns = [
   { title: '序号', key: 'index', width: 56, align: 'center', fixed: 'left' },
   { title: '设备编码', dataIndex: 'code', width: 130, fixed: 'left' },
   { title: '设备名称', dataIndex: 'name', width: 140, ellipsis: true },
   { title: '设备类别', key: 'category', width: 110 },
+  { title: '设备序列号', dataIndex: 'serialNo', width: 140, ellipsis: true },
   { title: '规格型号', dataIndex: 'model', width: 110 },
   { title: '车间', dataIndex: 'workshop', width: 100 },
   { title: '位置', dataIndex: 'location', width: 100 },
-  { title: '点检方案', key: 'inspPlan', width: 140, ellipsis: true },
-  { title: '保养方案', key: 'mainPlan', width: 140, ellipsis: true },
   { title: '状态', key: 'status', width: 90 },
   { title: '责任人', dataIndex: 'responsible', width: 90 },
   { title: '投用日期', dataIndex: 'installDate', width: 110 },
   { title: '操作', key: 'action', width: 180, fixed: 'right' },
 ]
 
-function planName(id, type) {
-  if (!id) return '—'
-  const row =
-    type === 'insp' ? getInspectionStandardById(id) : getMaintainPlanById(id)
-  return row?.name || '—'
-}
-
 function openQr(record) {
   qrDevice.value = record
   qrOpen.value = true
+}
+
+/** 工具栏：勾选后打开打印选项（对齐产品「打印标签」） */
+function openQrPrint() {
+  const rows = selectedRowKeys.value.length
+    ? filteredList.value.filter((d) => selectedRowKeys.value.includes(d.id))
+    : []
+  if (!rows.length) {
+    message.warning('请先勾选要打印二维码的设备')
+    return
+  }
+  qrPrintItems.value = rows
+  qrPrintOpen.value = true
 }
 
 const filteredList = computed(() => {
