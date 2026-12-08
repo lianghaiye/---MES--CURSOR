@@ -292,11 +292,27 @@ export const createPageRegistry = [
   {
     listPath: '/equipment/plan-templates',
     newPath: '/equipment/plan-templates/new',
-    title: '新建设备维保模板',
+    title: '新建设备维保方案',
     name: 'equipment-plan-template-new',
     view: () =>
       import('@/views/equipment/plan-template/EquipmentPlanTemplateCreateView.vue'),
     keepAlive: 'EquipmentPlanTemplateCreateView',
+  },
+  {
+    listPath: '/equipment/inspection-tasks',
+    newPath: '/equipment/inspection-tasks/new',
+    title: '新增点检任务',
+    name: 'equipment-inspection-task-new',
+    view: () => import('@/views/equipment/CheckTaskCreateView.vue'),
+    keepAlive: 'CheckTaskCreateView',
+  },
+  {
+    listPath: '/equipment/patrol-tasks',
+    newPath: '/equipment/patrol-tasks/new',
+    title: '新增巡检任务',
+    name: 'equipment-patrol-task-new',
+    view: () => import('@/views/equipment/CheckTaskCreateView.vue'),
+    keepAlive: 'CheckTaskCreateView',
   },
   {
     listPath: '/board/carousel',

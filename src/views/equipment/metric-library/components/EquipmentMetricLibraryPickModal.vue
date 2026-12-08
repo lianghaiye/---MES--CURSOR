@@ -22,13 +22,14 @@
           </a-form-item>
         </a-col>
         <a-col :xs="24" :sm="12" :md="8">
-          <a-form-item label="类型">
+          <a-form-item label="指标类型">
             <a-select
-              v-model:value="filters.type"
+              v-model:value="filters.metricKind"
               allow-clear
               size="small"
               placeholder="全部"
-              :options="typeOpts"
+              :options="metricKindOpts"
+              :disabled="Boolean(scene)"
             />
           </a-form-item>
         </a-col>
@@ -59,6 +60,9 @@
         >
           <template #bodyCell="{ column, record, index }">
             <template v-if="column.key === 'index'">{{ rowIndex(index) }}</template>
+            <template v-else-if="column.key === 'metricKind'">
+              <a-tag :color="metricKindColor(record)">{{ metricKindLabel(record) }}</a-tag>
+            </template>
             <template v-else-if="column.key === 'type'">
               <a-tag :color="equipmentMetricTypeTagColor(record.type)">
                 {{ equipmentMetricTypeLabel(record.type) }}
@@ -143,9 +147,11 @@ import { computed, reactive, ref, watch } from 'vue'
 import { Modal, message } from 'ant-design-vue'
 import { CloseOutlined } from '@ant-design/icons-vue'
 import {
+  EQUIPMENT_METRIC_SCENE,
+  equipmentMetricSceneOptions,
   equipmentMetricTypeTagColor,
-  equipmentMetricTypeOptions,
   equipmentMetricTypeLabel,
+  primaryEquipmentScene,
 } from '@/mock/equipmentMetricLibrary'
 import { listEquipmentMetricFields } from '@/store/equipmentMetricLibraryStore'
 import { buildStandardText } from '@/utils/qcFieldStandard'
@@ -165,25 +171,37 @@ const tableScrollY = 360
 
 const filters = reactive({
   keyword: '',
-  type: undefined,
+  metricKind: undefined,
 })
-const applied = ref({ keyword: '', type: undefined })
+const applied = ref({ keyword: '', metricKind: undefined })
 const selectedRowKeys = ref([])
 const selectedRows = ref([])
 const pagination = reactive({ current: 1, pageSize: 10 })
 
-const typeOpts = equipmentMetricTypeOptions
+/** 与列表「指标类型」列一致：点巡检 / 保养 */
+const metricKindOpts = equipmentMetricSceneOptions
 
 const columns = [
   { title: '#', key: 'index', width: 48, align: 'center' },
-  { title: '编码', dataIndex: 'code', width: 130 },
-  { title: '名称', dataIndex: 'name', width: 140, ellipsis: true },
-  { title: '类型', key: 'type', width: 100 },
-  { title: '必填', key: 'required', width: 80, align: 'center' },
-  { title: '单位', key: 'unit', width: 88 },
-  { title: '合格标准', key: 'standard', width: 140, ellipsis: true },
+  { title: '编码', dataIndex: 'code', width: 120 },
+  { title: '名称', dataIndex: 'name', width: 130, ellipsis: true },
+  { title: '指标类型', key: 'metricKind', width: 110 },
+  { title: '字段类型', key: 'type', width: 90 },
+  { title: '必填', key: 'required', width: 72, align: 'center' },
+  { title: '单位', key: 'unit', width: 80 },
+  { title: '合格标准', key: 'standard', width: 130, ellipsis: true },
   { title: '状态', key: 'inPlan', width: 90, align: 'center' },
 ]
+
+function metricKindLabel(record) {
+  return primaryEquipmentScene(record) === EQUIPMENT_METRIC_SCENE.MAINTAIN
+    ? '保养指标'
+    : '点巡检指标'
+}
+
+function metricKindColor(record) {
+  return primaryEquipmentScene(record) === EQUIPMENT_METRIC_SCENE.MAINTAIN ? 'purple' : 'blue'
+}
 
 const existingCodeSet = computed(() => {
   const set = new Set()
@@ -215,8 +233,8 @@ const filteredList = computed(() =>
   listEquipmentMetricFields({
     status: '启用',
     keyword: applied.value.keyword,
-    type: applied.value.type,
-    scene: props.scene || undefined,
+    // 模板传入 scene 时锁定；否则按筛选「指标类型」
+    scene: props.scene || applied.value.metricKind || undefined,
   }),
 )
 
@@ -301,7 +319,8 @@ function handleSearch() {
 
 function handleReset() {
   filters.keyword = ''
-  filters.type = undefined
+  // 模板已限定场景时回显对应指标类型
+  filters.metricKind = props.scene || undefined
   handleSearch()
 }
 

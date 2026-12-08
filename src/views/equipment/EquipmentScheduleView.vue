@@ -1,21 +1,17 @@
 <template>
   <div class="eq-page">
     <div class="toolbar-row">
-      <a-button type="primary" size="small" @click="openCreate">
-        <PlusOutlined />
-        新建调度规则
-      </a-button>
+      <a-space :size="8">
+        <a-button type="primary" size="small" @click="openCreate">
+          <PlusOutlined />
+          添加定时任务
+        </a-button>
+        <a-button size="small" @click="policyOpen = true">日历规则设置</a-button>
+      </a-space>
     </div>
 
     <div class="table-card">
-      <div class="section-head">
-        生产日历（点击切换：生产日 → 休息日 → 停线日 → 默认）
-        <span class="cal-legend">
-          <i class="lg work" />生产日
-          <i class="lg rest" />休息日
-          <i class="lg stop" />停线日
-        </span>
-      </div>
+      <div class="section-head">生产日历</div>
       <div class="cal-nav">
         <a-button size="small" @click="shiftMonth(-1)">上月</a-button>
         <b>{{ monthLabel }}</b>
@@ -32,13 +28,24 @@
           class="cal-cell"
           :class="[cell.typeClass, { muted: !cell.inMonth, today: cell.isToday }]"
           :disabled="!cell.inMonth"
+          :title="cell.tip"
           @click="onCycleDay(cell.date)"
         >
           <span class="d">{{ cell.day }}</span>
           <span class="t">{{ cell.typeLabel }}</span>
+          <div v-if="cell.items.length" class="cal-tags">
+            <span
+              v-for="row in cell.items"
+              :key="`${row.kind}-${row.status}`"
+              class="tag"
+              :class="[kindStyleClass(row.kind), statusColorClass(row.status)]"
+              :title="itemTip(row)"
+            >
+              {{ row.label }}
+            </span>
+          </div>
         </button>
       </div>
-      <div class="cal-tip">休息日 / 停线日自动跳过任务生成；仅「生产日」执行调度。</div>
     </div>
 
     <div class="table-card">
@@ -49,11 +56,29 @@
         size="small"
         bordered
         :pagination="false"
+        :scroll="{ x: 1880 }"
       >
         <template #bodyCell="{ column, record, index }">
           <template v-if="column.key === 'index'">{{ index + 1 }}</template>
           <template v-else-if="column.key === 'kind'">
             <a-tag>{{ record.kind }}</a-tag>
+          </template>
+          <template v-else-if="column.key === 'freq'">
+            {{ formatScheduleFreq(record) }}
+          </template>
+          <template v-else-if="column.key === 'assignee'">
+            <span :title="formatScheduleAssignee(record)">{{ formatScheduleAssignee(record) }}</span>
+          </template>
+          <template v-else-if="column.key === 'calendarPolicy'">
+            {{
+              record.calendarPolicy === SCHEDULE_CALENDAR_POLICY.SKIP ? '跳过' : '顺延'
+            }}
+          </template>
+          <template v-else-if="column.key === 'period'">
+            {{ periodText(record) }}
+          </template>
+          <template v-else-if="column.key === 'devices'">
+            <span :title="deviceBindText(record)">{{ deviceBindText(record) }}</span>
           </template>
           <template v-else-if="column.key === 'enabled'">
             <a-switch
@@ -95,6 +120,11 @@
     </div>
 
     <ScheduleFormModal v-model:open="modalOpen" :record="editRecord" @saved="tick++" />
+    <CalendarPolicyModal
+      v-model:open="policyOpen"
+      :month="monthCursor"
+      @saved="tick++"
+    />
   </div>
 </template>
 
@@ -103,30 +133,55 @@ import { computed, ref } from 'vue'
 import dayjs from 'dayjs'
 import { Modal, message } from 'ant-design-vue'
 import { PlusOutlined } from '@ant-design/icons-vue'
-import { CALENDAR_DAY_TYPE } from '@/mock/equipmentSeed'
+import {
+  CALENDAR_DAY_TYPE,
+  CALENDAR_TASK_STATUS,
+  SCHEDULE_CALENDAR_POLICY,
+  SCHEDULE_KIND,
+  formatScheduleAssignee,
+  formatScheduleFreq,
+  isScheduleDueOnDate,
+} from '@/mock/equipmentSeed'
 import {
   cycleCalendarDay,
   deleteSchedule,
   equipmentState,
   getCalendarDayType,
+  getMonthCalendarTaskOverlay,
+  isPostponedCatchUpDue,
   listScheduleLogs,
   listSchedules,
   runScheduleNow,
   updateSchedule,
 } from '@/store/equipmentStore'
 import ScheduleFormModal from './components/ScheduleFormModal.vue'
+import CalendarPolicyModal from './components/CalendarPolicyModal.vue'
 
 const tick = ref(0)
 const modalOpen = ref(false)
+const policyOpen = ref(false)
 const editRecord = ref(null)
 const monthCursor = ref(dayjs().startOf('month'))
 const weekNames = ['一', '二', '三', '四', '五', '六', '日']
 
 const monthLabel = computed(() => monthCursor.value.format('YYYY年MM月'))
 
+const monthOverlay = computed(() => {
+  void tick.value
+  void equipmentState.schedules.length
+  void equipmentState.inspectionTasks.length
+  void equipmentState.maintainOrders.length
+  void equipmentState.repairOrders.length
+  void Object.keys(equipmentState.calendarDays).length
+  void equipmentState.calendarPolicy
+  return getMonthCalendarTaskOverlay(monthCursor.value)
+})
+
 const monthCells = computed(() => {
   void tick.value
   void Object.keys(equipmentState.calendarDays).length
+  void equipmentState.calendarPolicy
+  const overlay = monthOverlay.value
   const start = monthCursor.value.startOf('month')
   const end = monthCursor.value.endOf('month')
   // dayjs: 0=周日；网格从周一开始
@@ -141,12 +196,21 @@ const monthCells = computed(() => {
       typeLabel: '',
       typeClass: '',
       isToday: false,
+      items: [],
+      tip: '',
     })
   }
   let cur = start
   while (cur.isBefore(end) || cur.isSame(end, 'day')) {
     const date = cur.format('YYYY-MM-DD')
     const type = getCalendarDayType(date)
+    const items = overlay[date]?.items || []
+    const tipParts = items.map((row) => {
+      if (row.orderCount) {
+        return `${row.label}（工单${row.orderCount}，明细 ${row.doneCount}/${row.lineCount}）`
+      }
+      return row.label
+    })
     cells.push({
       key: date,
       inMonth: true,
@@ -160,11 +224,41 @@ const monthCells = computed(() => {
             ? 'stop'
             : 'work',
       isToday: date === dayjs().format('YYYY-MM-DD'),
+      items,
+      tip: tipParts.join('\n'),
     })
     cur = cur.add(1, 'day')
   }
   return cells
 })
+
+/** 点检虚线 / 巡检实心 / 保养实线 */
+function kindStyleClass(kind) {
+  if (kind === SCHEDULE_KIND.PATROL) return 'style-fill'
+  if (kind === SCHEDULE_KIND.MAINTAIN) return 'style-solid'
+  return 'style-dash'
+}
+
+function statusColorClass(status) {
+  const map = {
+    [CALENDAR_TASK_STATUS.WAIT_GENERATE]: 'st-wait-generate',
+    [CALENDAR_TASK_STATUS.WAIT_START]: 'st-wait-start',
+    [CALENDAR_TASK_STATUS.DOING]: 'st-doing',
+    [CALENDAR_TASK_STATUS.DONE]: 'st-done',
+    [CALENDAR_TASK_STATUS.ABNORMAL]: 'st-abnormal',
+    [CALENDAR_TASK_STATUS.REPAIR_WAIT]: 'st-repair-wait',
+    [CALENDAR_TASK_STATUS.REPAIR_DOING]: 'st-repair-doing',
+    [CALENDAR_TASK_STATUS.REPAIR_DONE]: 'st-repair-done',
+  }
+  return map[status] || 'st-wait-generate'
+}
+
+function itemTip(row) {
+  if (row.orderCount) {
+    return `${row.label}：工单 ${row.orderCount}，明细进度 ${row.doneCount}/${row.lineCount}`
+  }
+  return `${row.label}（启用规则预览，尚未生成工单）`
+}
 
 function shiftMonth(delta) {
   monthCursor.value = monthCursor.value.add(delta, 'month')
@@ -178,14 +272,43 @@ function onCycleDay(date) {
 
 const columns = [
   { title: '序号', key: 'index', width: 56, align: 'center' },
-  { title: '规则名称', dataIndex: 'name', width: 180 },
-  { title: '类型', key: 'kind', width: 90 },
-  { title: '时间点', dataIndex: 'time', width: 90 },
-  { title: '启用', key: 'enabled', width: 80 },
-  { title: '上次执行', dataIndex: 'lastRunAt', width: 160 },
-  { title: '结果', dataIndex: 'lastResult', ellipsis: true },
-  { title: '操作', key: 'action', width: 200 },
+  { title: '规则名称', dataIndex: 'name', width: 150 },
+  { title: '类型', key: 'kind', width: 72 },
+  { title: '执行计划', key: 'freq', width: 140 },
+  { title: '派工', key: 'assignee', width: 130, ellipsis: true },
+  { title: '非生产日', key: 'calendarPolicy', width: 88 },
+  { title: '生效期', key: 'period', width: 130, ellipsis: true },
+  { title: '适用设备', key: 'devices', width: 130, ellipsis: true },
+  { title: '启用', key: 'enabled', width: 72 },
+  { title: '上次执行', dataIndex: 'lastRunAt', width: 140 },
+  { title: '结果', dataIndex: 'lastResult', width: 120, ellipsis: true },
+  { title: '创建人', dataIndex: 'creator', width: 100 },
+  { title: '创建时间', dataIndex: 'createdAt', width: 160 },
+  { title: '更新人', dataIndex: 'updater', width: 100 },
+  { title: '更新时间', dataIndex: 'updatedAt', width: 160 },
+  { title: '操作', key: 'action', width: 200, fixed: 'right' },
 ]
+
+/** 空=全部设备各自匹配方案；否则拼设备编码/名称 */
+function deviceBindText(record) {
+  const ids = Array.isArray(record.deviceIds) ? record.deviceIds.filter(Boolean) : []
+  if (!ids.length) return '全部设备匹配方案'
+  const map = new Map((equipmentState.devices || []).map((d) => [d.id, d]))
+  const names = ids.map((id) => {
+    const d = map.get(id)
+    return d ? `${d.code || ''} ${d.name || ''}`.trim() : id
+  })
+  return names.join('、') || '全部设备匹配方案'
+}
+
+function periodText(record) {
+  const s = record.startDate || ''
+  const e = record.endDate || ''
+  if (!s && !e) return '长期'
+  if (s && e) return `${s} ~ ${e}`
+  if (s) return `${s} 起`
+  return `至 ${e}`
+}
 
 const logColumns = [
   { title: '时间', dataIndex: 'time', width: 160 },
@@ -227,13 +350,27 @@ function toggleEnabled(record, v) {
 }
 
 function runNow(record) {
-  const res = runScheduleNow(record.id)
-  if (!res.ok) {
-    message.warning(res.message)
+  const due =
+    isScheduleDueOnDate(record, dayjs()) || isPostponedCatchUpDue(record, dayjs())
+  const doRun = () => {
+    const res = runScheduleNow(record.id)
+    if (!res.ok) {
+      message.warning(res.message)
+      return
+    }
+    message.success(res.message || '执行完成')
+    tick.value += 1
+  }
+  if (due) {
+    doRun()
     return
   }
-  message.success(res.message || '执行完成')
-  tick.value += 1
+  Modal.confirm({
+    title: '今日不在执行计划内',
+    content: `当前规则为「${formatScheduleFreq(record)}」，仍要立即生成任务吗？`,
+    okText: '仍要执行',
+    onOk: doRun,
+  })
 }
 
 function handleDelete(record) {
@@ -266,32 +403,6 @@ function handleDelete(record) {
   align-items: center;
   gap: 8px;
 }
-.cal-legend {
-  font-size: 12px;
-  font-weight: 400;
-  color: #4e5969;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  .lg {
-    width: 10px;
-    height: 10px;
-    border-radius: 2px;
-    display: inline-block;
-  }
-  .lg.work {
-    background: #e6f4ff;
-    border: 1px solid #91caff;
-  }
-  .lg.rest {
-    background: #f5f5f5;
-    border: 1px solid #d9d9d9;
-  }
-  .lg.stop {
-    background: #fff7e6;
-    border: 1px solid #ffd591;
-  }
-}
 .cal-nav {
   display: flex;
   align-items: center;
@@ -318,7 +429,7 @@ function handleDelete(record) {
   border: 1px solid #f0f0f0;
   border-radius: 6px;
   background: #fff;
-  min-height: 52px;
+  min-height: 96px;
   padding: 4px 6px;
   cursor: pointer;
   text-align: left;
@@ -334,7 +445,7 @@ function handleDelete(record) {
     background: #e6f4ff;
   }
   &.rest {
-    background: #fafafa;
+    background: #f5f5f5;
   }
   &.stop {
     background: #fff7e6;
@@ -348,10 +459,118 @@ function handleDelete(record) {
     font-size: 11px;
     color: #4e5969;
   }
+  .cal-tags {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 3px;
+    margin-top: 4px;
+  }
+  .tag {
+    font-size: 11px;
+    line-height: 18px;
+    padding: 0 5px;
+    border-radius: 3px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
 }
-.cal-tip {
-  margin-top: 8px;
-  font-size: 12px;
-  color: #8b95a7;
+/* 标签样式：形态区分类型，颜色区分状态 */
+.tag.style-dash {
+  background: #fff;
+  border-width: 1px;
+  border-style: dashed;
+}
+.tag.style-solid {
+  background: #fff;
+  border-width: 1px;
+  border-style: solid;
+}
+.tag.style-fill {
+  border-width: 1px;
+  border-style: solid;
+  color: #fff;
+}
+.tag.style-dash.st-wait-generate,
+.tag.style-solid.st-wait-generate {
+  border-color: #8c8c8c;
+  color: #8c8c8c;
+}
+.tag.style-fill.st-wait-generate {
+  background: #8c8c8c;
+  border-color: #8c8c8c;
+  color: #fff;
+}
+.tag.style-dash.st-wait-start,
+.tag.style-solid.st-wait-start {
+  border-color: #1677ff;
+  color: #1677ff;
+}
+.tag.style-fill.st-wait-start {
+  background: #1677ff;
+  border-color: #1677ff;
+  color: #fff;
+}
+.tag.style-dash.st-doing,
+.tag.style-solid.st-doing {
+  border-color: #fa8c16;
+  color: #fa8c16;
+}
+.tag.style-fill.st-doing {
+  background: #fa8c16;
+  border-color: #fa8c16;
+  color: #fff;
+}
+.tag.style-dash.st-done,
+.tag.style-solid.st-done {
+  border-color: #52c41a;
+  color: #52c41a;
+}
+.tag.style-fill.st-done {
+  background: #52c41a;
+  border-color: #52c41a;
+  color: #fff;
+}
+.tag.style-dash.st-abnormal,
+.tag.style-solid.st-abnormal {
+  border-color: #ff4d4f;
+  color: #ff4d4f;
+}
+.tag.style-fill.st-abnormal {
+  background: #ff4d4f;
+  border-color: #ff4d4f;
+  color: #fff;
+}
+.tag.style-dash.st-repair-wait,
+.tag.style-solid.st-repair-wait {
+  border-color: #eb2f96;
+  color: #eb2f96;
+}
+.tag.style-fill.st-repair-wait {
+  background: #eb2f96;
+  border-color: #eb2f96;
+  color: #fff;
+}
+.tag.style-dash.st-repair-doing,
+.tag.style-solid.st-repair-doing {
+  border-color: #722ed1;
+  color: #722ed1;
+}
+.tag.style-fill.st-repair-doing {
+  background: #722ed1;
+  border-color: #722ed1;
+  color: #fff;
+}
+.tag.style-dash.st-repair-done,
+.tag.style-solid.st-repair-done {
+  border-color: #13c2c2;
+  color: #13c2c2;
+}
+.tag.style-fill.st-repair-done {
+  background: #13c2c2;
+  border-color: #13c2c2;
+  color: #fff;
 }
 </style>

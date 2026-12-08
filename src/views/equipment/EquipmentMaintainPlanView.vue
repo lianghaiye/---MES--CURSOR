@@ -198,7 +198,9 @@ function handleGenerate() {
   genLoading.value = true
   try {
     const res = generateMaintainOrdersFromPlans()
-    message.success(`已生成 ${res.created || 0} 条保养工单`)
+    message.success(
+      `已生成 ${res.created || 0} 张保养工单（${res.lineCreated || 0} 台设备）`,
+    )
     tick.value += 1
   } finally {
     genLoading.value = false

@@ -1,9 +1,11 @@
 /**
  * 表单输入控件统一高度 32px（对齐 form-fields.mdc）
  * 覆盖 size="small" 默认 24px；不含 TextArea / 多选 Select
+ * TextArea + allow-clear 外层类名为 ant-input-affix-wrapper-textarea-with-clear-btn，
+ * 必须排除固定 32px，否则拖拽拉高会溢出盖住下方内容
  */
-.ant-input-affix-wrapper,
-.ant-input-affix-wrapper-sm,
+.ant-input-affix-wrapper:not(.ant-input-affix-wrapper-textarea-with-clear-btn),
+.ant-input-affix-wrapper-sm:not(.ant-input-affix-wrapper-textarea-with-clear-btn),
 .ant-input-number,
 .ant-input-number-sm,
 .ant-picker,
@@ -11,6 +13,13 @@
   min-height: 32px;
   height: 32px;
   box-sizing: border-box;
+}
+
+.ant-input-affix-wrapper.ant-input-affix-wrapper-textarea-with-clear-btn {
+  height: auto;
+  min-height: 0;
+  max-height: none;
+  align-items: flex-start;
 }
 
 /* 裸 Input（无 affix）；排除 textarea */

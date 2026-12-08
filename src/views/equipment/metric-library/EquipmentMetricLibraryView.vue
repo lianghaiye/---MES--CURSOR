@@ -109,7 +109,7 @@
           </template>
           <template v-else-if="column.key === 'scene'">
             <a-tag :color="primaryScene(record) === '保养' ? 'purple' : 'blue'">
-              {{ primaryScene(record) === '保养' ? '保养指标' : '点检指标' }}
+              {{ primaryScene(record) === '保养' ? '保养指标' : '点巡检指标' }}
             </a-tag>
           </template>
           <template v-else-if="column.key === 'type'">
@@ -243,14 +243,15 @@ const detailRecord = ref(null)
 const statusOpts = equipmentMetricStatusOptions.map((v) => ({ label: v, value: v }))
 const sceneOpts = equipmentMetricSceneOptions
 
+// fixed 列必须从左连续：中间夹非固定列会导致横向拖动出现白影错位
 const columns = [
   { title: '序号', key: 'index', width: 56, align: 'center', fixed: 'left' },
   { title: '状态', key: 'status', width: 120, fixed: 'left' },
-  { title: '指标类型', key: 'scene', width: 100 },
   { title: '指标编码', dataIndex: 'code', width: 120, fixed: 'left' },
+  { title: '指标类型', key: 'scene', width: 100 },
   { title: '指标名称', dataIndex: 'name', width: 140, ellipsis: true },
-  { title: '点检部位', dataIndex: 'part', width: 100, ellipsis: true },
-  { title: '点检方法', dataIndex: 'method', width: 90 },
+  { title: '检查部位', dataIndex: 'part', width: 100, ellipsis: true },
+  { title: '检查方法', dataIndex: 'method', width: 90 },
   { title: '字段类型', key: 'type', width: 120 },
   { title: '标准/保养内容', key: 'standard', width: 180, ellipsis: true },
   { title: '创建人', dataIndex: 'creator', width: 90 },

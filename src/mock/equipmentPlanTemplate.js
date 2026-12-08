@@ -1,5 +1,5 @@
 /**
- * 设备维保模板（对齐质检模板形态；业务类型仅 点检 / 保养）
+ * 设备维保方案（对齐质检模板形态；业务类型：点检 / 巡检 / 保养）
  * 独立种子，不写入 qcTemplateStore
  */
 import dayjs from 'dayjs'
@@ -28,16 +28,24 @@ import { getEquipmentMetricFieldById } from '@/store/equipmentMetricLibraryStore
 
 export const equipmentPlanTemplateStatusOptions = ['启用', '停用']
 
-/** 业务类型（对应质检模板 bizScope，设备域仅点检/保养） */
+/** 业务类型（点检 / 巡检 / 保养；巡检与点检共用点巡检指标） */
 export const EQUIPMENT_PLAN_BIZ_SCOPE = {
   INSP: '点检',
+  PATROL: '巡检',
   MAINTAIN: '保养',
 }
 
 export const equipmentPlanBizScopeOptions = [
   EQUIPMENT_PLAN_BIZ_SCOPE.INSP,
+  EQUIPMENT_PLAN_BIZ_SCOPE.PATROL,
   EQUIPMENT_PLAN_BIZ_SCOPE.MAINTAIN,
 ]
+
+/** 模板业务类型 → 指标库 scenes 过滤值（巡检复用点检） */
+export function metricSceneForPlanBizScope(bizScope) {
+  if (bizScope === EQUIPMENT_PLAN_BIZ_SCOPE.MAINTAIN) return EQUIPMENT_METRIC_SCENE.MAINTAIN
+  return EQUIPMENT_METRIC_SCENE.INSP
+}
 
 /** 适用范围：对齐质检模板（全局 / 单设备 / 设备分类） */
 export const EQUIPMENT_PLAN_SCOPE_TYPE = {
@@ -84,6 +92,11 @@ export function normalizePlanField(f = {}, idx = 0) {
     method: f.method || '',
     checkType: f.checkType || (f.type === 'number' ? '数值' : '勾选'),
     standard: f.standard || f.standardText || '',
+    // 保养项目快照（与指标库「保养指标」表单对齐）
+    maintainType: String(f.maintainType || '').trim(),
+    hours: f.hours != null && f.hours !== '' ? Number(f.hours) : null,
+    sparePartIds: Array.isArray(f.sparePartIds) ? f.sparePartIds.filter(Boolean) : [],
+    spare: String(f.spare || '').trim(),
     ...standard,
     ...complex,
     standardText:
@@ -116,7 +129,9 @@ export function createEquipmentPlanTemplate(partial = {}) {
   const bizScope =
     partial.bizScope === EQUIPMENT_PLAN_BIZ_SCOPE.MAINTAIN
       ? EQUIPMENT_PLAN_BIZ_SCOPE.MAINTAIN
-      : EQUIPMENT_PLAN_BIZ_SCOPE.INSP
+      : partial.bizScope === EQUIPMENT_PLAN_BIZ_SCOPE.PATROL
+        ? EQUIPMENT_PLAN_BIZ_SCOPE.PATROL
+        : EQUIPMENT_PLAN_BIZ_SCOPE.INSP
   const fields = (Array.isArray(partial.fields) ? partial.fields : []).map((f, i) =>
     normalizePlanField(f, i),
   )
@@ -273,7 +288,20 @@ export function createEquipmentPlanTemplateSeed() {
     })
   })
 
-  return [...insp, ...main]
+  // 演示：复制首条点检方案为巡检模板
+  const patrol = insp[0]
+    ? [
+        createEquipmentPlanTemplate({
+          ...insp[0],
+          id: 'eq-pt-patrol-demo',
+          code: 'XJFA-001',
+          name: `${insp[0].name}（巡检）`,
+          bizScope: EQUIPMENT_PLAN_BIZ_SCOPE.PATROL,
+        }),
+      ]
+    : []
+
+  return [...insp, ...patrol, ...main]
 }
 
 export function cloneEquipmentPlanTemplates() {
@@ -281,6 +309,9 @@ export function cloneEquipmentPlanTemplates() {
 }
 
 export function filterEquipmentPlanTemplates(list = [], filters = {}) {
+  const scopeObjectKw = String(filters.scopeObject || '').trim().toLowerCase()
+  const creator = String(filters.creator || '').trim()
+  const createdAtRange = filters.createdAtRange
   return (list || []).filter((row) => {
     if (filters.status && row.status !== filters.status) return false
     if (filters.bizScope && row.bizScope !== filters.bizScope) return false
@@ -290,12 +321,36 @@ export function filterEquipmentPlanTemplates(list = [], filters = {}) {
       const hay = `${row.code || ''} ${row.name || ''}`.toLowerCase()
       if (!hay.includes(kw)) return false
     }
+    if (scopeObjectKw) {
+      const objs = Array.isArray(row.objects) ? row.objects : []
+      const labels = objs.map((o) => o.label || o.value).filter(Boolean)
+      const scopeType = row.scopeType || EQUIPMENT_PLAN_SCOPE_TYPE.CATEGORY
+      const hay = [
+        scopeType === EQUIPMENT_PLAN_SCOPE_TYPE.GLOBAL ? '全部设备' : '',
+        equipmentPlanScopeTypeLabel(scopeType),
+        row.category || '',
+        ...labels,
+      ]
+        .join(' ')
+        .toLowerCase()
+      if (!hay.includes(scopeObjectKw)) return false
+    }
+    if (creator && !String(row.creator || '').includes(creator)) return false
+    if (Array.isArray(createdAtRange) && createdAtRange.length === 2 && createdAtRange[0] && createdAtRange[1]) {
+      const day = String(row.createdAt || '').slice(0, 10)
+      if (!day || day < createdAtRange[0] || day > createdAtRange[1]) return false
+    }
     return true
   })
 }
 
 export function nextEquipmentPlanTemplateCode(list = [], bizScope = EQUIPMENT_PLAN_BIZ_SCOPE.INSP) {
-  const prefix = bizScope === EQUIPMENT_PLAN_BIZ_SCOPE.MAINTAIN ? 'BYFA' : 'DJFA'
+  const prefix =
+    bizScope === EQUIPMENT_PLAN_BIZ_SCOPE.MAINTAIN
+      ? 'BYFA'
+      : bizScope === EQUIPMENT_PLAN_BIZ_SCOPE.PATROL
+        ? 'XJFA'
+        : 'DJFA'
   const nums = (list || [])
     .map((t) => {
       const m = String(t.code || '').match(new RegExp(`${prefix}-(\\d+)`, 'i'))
@@ -307,8 +362,8 @@ export function nextEquipmentPlanTemplateCode(list = [], bizScope = EQUIPMENT_PL
 }
 
 /**
- * 判断维保模板是否适用于某台设备（对齐质检模板适用范围）
- * 优先级：全局 > 单设备 objects > 分类 objects / category
+ * 判断维保方案是否适用于某台设备（对齐质检模板适用范围）
+ * 匹配试算优先级：单设备 > 分类 > 全局
  */
 export function equipmentPlanMatchesDevice(plan, device) {
   if (!plan || !device) return false
@@ -381,7 +436,15 @@ export function planTemplateToLegacyMaintainPlan(t) {
     needStop: t.needStop,
     role: t.role,
     itemIds: t.itemIds || t.fields.map((f) => f.libraryFieldId).filter(Boolean),
-    items: (t.fields || []).map((f) => ({ ...f })),
+    items: (t.fields || []).map((f) => ({
+      ...f,
+      id: f.libraryFieldId || f.id || f.code,
+      maintainType: f.maintainType || '',
+      hours: f.hours != null && f.hours !== '' ? Number(f.hours) : null,
+      sparePartIds: Array.isArray(f.sparePartIds) ? f.sparePartIds.filter(Boolean) : [],
+      spare: f.spare || '',
+      standardText: f.standardText || f.standard || '',
+    })),
     enabled: t.status === '启用',
     remark: t.remark || '',
   }

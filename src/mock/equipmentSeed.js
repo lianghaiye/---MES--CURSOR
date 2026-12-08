@@ -7,6 +7,7 @@ import dayjs from 'dayjs'
 export const EQUIPMENT_STATUS = {
   IN_USE: '在用',
   IDLE: '闲置',
+  FAULT: '故障',
   REPAIRING: '维修中',
   SCRAPPED: '报废',
 }
@@ -28,7 +29,167 @@ export const EQUIPMENT_CATEGORY_OPTIONS = [
 /** 调度规则触发类型 */
 export const SCHEDULE_KIND = {
   INSPECTION: '点检',
+  PATROL: '巡检',
   MAINTAIN: '保养',
+}
+
+/** 调度执行频率（配置用；不自动到点跑，靠「立即执行」演示） */
+export const SCHEDULE_FREQ = {
+  DAILY: 'daily',
+  WEEKLY: 'weekly',
+  MONTHLY: 'monthly',
+  INTERVAL: 'interval',
+}
+
+export const SCHEDULE_FREQ_OPTIONS = [
+  { label: '每天', value: SCHEDULE_FREQ.DAILY },
+  { label: '每周', value: SCHEDULE_FREQ.WEEKLY },
+  { label: '每月', value: SCHEDULE_FREQ.MONTHLY },
+  { label: '每N天', value: SCHEDULE_FREQ.INTERVAL },
+]
+
+/** 命中休息日/停线日（法定假日可在日历标为休息日）时的策略 */
+export const SCHEDULE_CALENDAR_POLICY = {
+  SKIP: 'skip',
+  POSTPONE: 'postpone',
+}
+
+export const SCHEDULE_CALENDAR_POLICY_OPTIONS = [
+  { label: '跳过（不生成）', value: SCHEDULE_CALENDAR_POLICY.SKIP },
+  { label: '顺延至下一生产日', value: SCHEDULE_CALENDAR_POLICY.POSTPONE },
+]
+
+/** 调度派工对象 */
+export const SCHEDULE_ASSIGN_TYPE = {
+  PERSON: 'person',
+  GROUP: 'group',
+  DEVICE_OWNER: 'deviceOwner',
+}
+
+export const SCHEDULE_ASSIGN_TYPE_OPTIONS = [
+  { label: '指定人员', value: SCHEDULE_ASSIGN_TYPE.PERSON },
+  { label: '指定班组', value: SCHEDULE_ASSIGN_TYPE.GROUP },
+  { label: '设备负责人', value: SCHEDULE_ASSIGN_TYPE.DEVICE_OWNER },
+]
+
+/** 列表展示派工文案 */
+export function formatScheduleAssignee(row = {}) {
+  if (row.assignType === SCHEDULE_ASSIGN_TYPE.GROUP) {
+    return row.groupName ? `班组：${row.groupName}` : '班组：—'
+  }
+  if (row.assignType === SCHEDULE_ASSIGN_TYPE.DEVICE_OWNER) {
+    return '设备负责人'
+  }
+  return row.assigneeName ? `人员：${row.assigneeName}` : '人员：—'
+}
+
+/** 规则名称留空时：类型-执行频率-派工方式 + 定时任务 */
+export function buildDefaultScheduleName(row = {}) {
+  const kind =
+    row.kind === SCHEDULE_KIND.MAINTAIN
+      ? SCHEDULE_KIND.MAINTAIN
+      : row.kind === SCHEDULE_KIND.PATROL
+        ? SCHEDULE_KIND.PATROL
+        : SCHEDULE_KIND.INSPECTION
+  const freqOpt = SCHEDULE_FREQ_OPTIONS.find((o) => o.value === row.freq)
+  const freqLabel = freqOpt?.label || '每天'
+  const assignLabel =
+    row.assignType === SCHEDULE_ASSIGN_TYPE.GROUP
+      ? '指定班组'
+      : row.assignType === SCHEDULE_ASSIGN_TYPE.DEVICE_OWNER
+        ? '设备负责人'
+        : '指定人员'
+  return `${kind}-${freqLabel}-${assignLabel}定时任务`
+}
+
+/** 周一=1 … 周日=7 */
+export const SCHEDULE_WEEKDAY_OPTIONS = [
+  { label: '周一', value: 1 },
+  { label: '周二', value: 2 },
+  { label: '周三', value: 3 },
+  { label: '周四', value: 4 },
+  { label: '周五', value: 5 },
+  { label: '周六', value: 6 },
+  { label: '周日', value: 7 },
+]
+
+/** 每月可选日号 1~28（避开月末差异） */
+export const SCHEDULE_MONTH_DAY_OPTIONS = Array.from({ length: 28 }, (_, i) => ({
+  label: `${i + 1}日`,
+  value: i + 1,
+}))
+
+const WEEKDAY_SHORT = { 1: '一', 2: '二', 3: '三', 4: '四', 5: '五', 6: '六', 7: '日' }
+
+/** 归一化每月日号多选；兼容旧单值 monthDay */
+export function normalizeScheduleMonthDays(row = {}) {
+  const fromArr = Array.isArray(row.monthDays) ? row.monthDays : null
+  const raw = fromArr != null ? fromArr : row.monthDay != null && row.monthDay !== '' ? [row.monthDay] : []
+  const days = raw
+    .map((d) => Number(d))
+    .filter((d) => d >= 1 && d <= 28)
+  return [...new Set(days)].sort((a, b) => a - b)
+}
+
+/** 列表/详情展示：如「每天 07:30」「每周一、三 08:00」「每月1、15日 09:00」 */
+export function formatScheduleFreq(row = {}) {
+  const time = String(row.time || '08:00').trim() || '08:00'
+  const freq = row.freq || SCHEDULE_FREQ.DAILY
+  if (freq === SCHEDULE_FREQ.WEEKLY) {
+    const days = (Array.isArray(row.weekdays) ? row.weekdays : [])
+      .map((d) => Number(d))
+      .filter((d) => d >= 1 && d <= 7)
+      .sort((a, b) => a - b)
+    const label = days.length
+      ? days.map((d) => WEEKDAY_SHORT[d] || d).join('、')
+      : '一'
+    return `每周${label} ${time}`
+  }
+  if (freq === SCHEDULE_FREQ.MONTHLY) {
+    const days = normalizeScheduleMonthDays(row)
+    const label = (days.length ? days : [1]).join('、')
+    return `每月${label}日 ${time}`
+  }
+  if (freq === SCHEDULE_FREQ.INTERVAL) {
+    const n = Math.max(1, Number(row.intervalDays) || 1)
+    return `每${n}天 ${time}`
+  }
+  return `每天 ${time}`
+}
+
+/**
+ * 判断某日是否落在规则执行日（不含生产日历；日历另判）
+ * @param {object} row
+ * @param {string|import('dayjs').Dayjs} date
+ */
+export function isScheduleDueOnDate(row = {}, date = dayjs()) {
+  const d = dayjs(date)
+  if (!d.isValid()) return false
+  const start = row.startDate ? dayjs(row.startDate) : null
+  const end = row.endDate ? dayjs(row.endDate) : null
+  if (start && start.isValid() && d.isBefore(start, 'day')) return false
+  if (end && end.isValid() && d.isAfter(end, 'day')) return false
+
+  const freq = row.freq || SCHEDULE_FREQ.DAILY
+  if (freq === SCHEDULE_FREQ.WEEKLY) {
+    // dayjs: 0=周日 → 7；1=周一 … 6=周六
+    const wd = d.day() === 0 ? 7 : d.day()
+    const days = (Array.isArray(row.weekdays) ? row.weekdays : [1]).map((x) => Number(x))
+    return days.includes(wd)
+  }
+  if (freq === SCHEDULE_FREQ.MONTHLY) {
+    const days = normalizeScheduleMonthDays(row)
+    const set = new Set(days.length ? days : [1])
+    return set.has(d.date())
+  }
+  if (freq === SCHEDULE_FREQ.INTERVAL) {
+    const n = Math.max(1, Number(row.intervalDays) || 1)
+    const anchor = row.startDate ? dayjs(row.startDate) : dayjs(row.createdAt || undefined)
+    if (!anchor.isValid()) return true
+    const diff = d.startOf('day').diff(anchor.startOf('day'), 'day')
+    return diff >= 0 && diff % n === 0
+  }
+  return true
 }
 
 /** 生产日历日类型（简化，非完整排产日历） */
@@ -43,16 +204,124 @@ export const CALENDAR_DAY_TYPE_OPTIONS = Object.values(CALENDAR_DAY_TYPE).map((v
   value: v,
 }))
 
+/** 休息日快捷方案（星期：1=周一 … 7=周日） */
+export const CALENDAR_REST_PRESET = {
+  DOUBLE: 'double', // 双休 六、日
+  SUNDAY: 'sunday', // 单休 周日
+  CUSTOM: 'custom',
+}
+
+export const CALENDAR_REST_PRESET_OPTIONS = [
+  { label: '双休（周六、周日）', value: CALENDAR_REST_PRESET.DOUBLE },
+  { label: '单休（周日）', value: CALENDAR_REST_PRESET.SUNDAY },
+  { label: '自定义星期', value: CALENDAR_REST_PRESET.CUSTOM },
+]
+
+export function createDefaultCalendarPolicy() {
+  return {
+    restPreset: CALENDAR_REST_PRESET.DOUBLE,
+    restWeekdays: [6, 7],
+    stopWeekdays: [],
+    stopMonthDays: [],
+  }
+}
+
+export function normalizeCalendarPolicy(row = {}) {
+  const weekdays = (Array.isArray(row.restWeekdays) ? row.restWeekdays : [])
+    .map((d) => Number(d))
+    .filter((d) => d >= 1 && d <= 7)
+  const uniqueRest = [...new Set(weekdays)].sort((a, b) => a - b)
+  let restPreset = row.restPreset
+  if (
+    restPreset !== CALENDAR_REST_PRESET.DOUBLE &&
+    restPreset !== CALENDAR_REST_PRESET.SUNDAY &&
+    restPreset !== CALENDAR_REST_PRESET.CUSTOM
+  ) {
+    // 兼容旧数据：仅有 weekdays 时推断
+    const key = uniqueRest.join(',')
+    if (!uniqueRest.length || key === '6,7') restPreset = CALENDAR_REST_PRESET.DOUBLE
+    else if (key === '7') restPreset = CALENDAR_REST_PRESET.SUNDAY
+    else restPreset = CALENDAR_REST_PRESET.CUSTOM
+  }
+  let restWeekdays = uniqueRest
+  if (restPreset === CALENDAR_REST_PRESET.DOUBLE) restWeekdays = [6, 7]
+  else if (restPreset === CALENDAR_REST_PRESET.SUNDAY) restWeekdays = [7]
+  else if (!restWeekdays.length) restWeekdays = [6, 7]
+
+  const stopWeekdays = [
+    ...new Set(
+      (Array.isArray(row.stopWeekdays) ? row.stopWeekdays : [])
+        .map((d) => Number(d))
+        .filter((d) => d >= 1 && d <= 7),
+    ),
+  ].sort((a, b) => a - b)
+  const stopMonthDays = [
+    ...new Set(
+      (Array.isArray(row.stopMonthDays) ? row.stopMonthDays : [])
+        .map((d) => Number(d))
+        .filter((d) => d >= 1 && d <= 28),
+    ),
+  ].sort((a, b) => a - b)
+
+  return {
+    restPreset,
+    restWeekdays,
+    stopWeekdays,
+    stopMonthDays,
+  }
+}
+
+/** 按规则解析日类型（不含手工覆盖） */
+export function resolveCalendarDayTypeByPolicy(dateStr, policy = {}) {
+  const p = normalizeCalendarPolicy(policy)
+  const d = dayjs(dateStr)
+  if (!d.isValid()) return CALENDAR_DAY_TYPE.WORK
+  const wd = d.day() === 0 ? 7 : d.day()
+  const monthDay = d.date()
+  if (p.stopWeekdays.includes(wd) || p.stopMonthDays.includes(monthDay)) {
+    return CALENDAR_DAY_TYPE.STOP
+  }
+  if (p.restWeekdays.includes(wd)) return CALENDAR_DAY_TYPE.REST
+  return CALENDAR_DAY_TYPE.WORK
+}
+
 export const INSPECTION_CYCLE_OPTIONS = [
   { label: '每班', value: '每班' },
   { label: '每日', value: '每日' },
   { label: '每周', value: '每周' },
 ]
 
+/** 点检项结论 */
+export const CHECK_ITEM_CONCLUSION = {
+  OK: '正常',
+  ABNORMAL: '异常',
+  WATCH: '待观察',
+}
+
+/** 明细行状态（点检/巡检） */
 export const INSPECTION_TASK_STATUS = {
   PENDING: '待执行',
   DONE: '已完成',
+  WATCH: '待观察',
   ABNORMAL: '异常',
+  VOIDED: '作废',
+}
+
+/** 工单头状态（点检/巡检/保养共用） */
+export const EQUIPMENT_ORDER_STATUS = {
+  PENDING: '待执行',
+  PARTIAL: '部分完成',
+  DONE: '已完成',
+  ABNORMAL: '异常',
+  VOIDED: '已作废',
+}
+
+/** 点检/巡检工单任务来源 */
+export const CHECK_ORDER_SOURCE = {
+  SCHEDULE: '调度生成',
+  MANUAL: '新增',
+  RECHECK: '复检',
+  OTHER: '其他',
 }
 
 export const MAINTAIN_TYPE_OPTIONS = [
@@ -68,22 +337,178 @@ export function buildDeviceQrPayload(code) {
   return c ? `idom://equipment/device?code=${encodeURIComponent(c)}` : ''
 }
 
+/** 保养明细行状态；头状态用 EQUIPMENT_ORDER_STATUS */
 export const MAINTAIN_ORDER_STATUS = {
   PENDING: '待执行',
   DONE: '已完成',
   OVERDUE: '已逾期',
+  PARTIAL: '部分完成',
+  ABNORMAL: '异常',
+  VOIDED: '作废',
+}
+
+/**
+ * 按明细行汇总工单头状态
+ * - 全部作废 → 已作废
+ * - 全待执行 → 待执行
+ * - 有待执行且有已处理 → 部分完成
+ * - 其余（含异常/完成/作废混排）→ 已完成
+ */
+export function rollupOrderStatusFromLines(lines = [], linePending = '待执行') {
+  const list = Array.isArray(lines) ? lines : []
+  if (!list.length) return EQUIPMENT_ORDER_STATUS.PENDING
+  const pending = list.filter((l) => l.status === linePending || !l.status).length
+  const voided = list.filter((l) => String(l.status || '') === '作废').length
+  if (voided === list.length) return EQUIPMENT_ORDER_STATUS.VOIDED
+  if (pending === list.length) return EQUIPMENT_ORDER_STATUS.PENDING
+  if (pending > 0) return EQUIPMENT_ORDER_STATUS.PARTIAL
+  return EQUIPMENT_ORDER_STATUS.DONE
+}
+
+/** 列表用：任务状态筛选项 */
+export const EQUIPMENT_ORDER_STATUS_FILTER_OPTIONS = [
+  { label: EQUIPMENT_ORDER_STATUS.PENDING, value: EQUIPMENT_ORDER_STATUS.PENDING },
+  { label: EQUIPMENT_ORDER_STATUS.PARTIAL, value: EQUIPMENT_ORDER_STATUS.PARTIAL },
+  { label: EQUIPMENT_ORDER_STATUS.DONE, value: EQUIPMENT_ORDER_STATUS.DONE },
+  { label: EQUIPMENT_ORDER_STATUS.VOIDED, value: EQUIPMENT_ORDER_STATUS.VOIDED },
+]
+
+/** 保养结论筛选项 */
+export const MAINTAIN_CONCLUSION_FILTER_OPTIONS = [
+  { label: '已完成', value: '已完成' },
+  { label: '异常', value: '异常' },
+  { label: '作废', value: '作废' },
+]
+
+/** 列表用：明细执行状态 */
+export const CHECK_LINE_EXEC_STATUS = {
+  PENDING: '待执行',
+  DONE: '已完成',
+  VOIDED: '作废',
+}
+
+export const CHECK_LINE_EXEC_STATUS_OPTIONS = [
+  { label: CHECK_LINE_EXEC_STATUS.PENDING, value: CHECK_LINE_EXEC_STATUS.PENDING },
+  { label: CHECK_LINE_EXEC_STATUS.DONE, value: CHECK_LINE_EXEC_STATUS.DONE },
+  { label: CHECK_LINE_EXEC_STATUS.VOIDED, value: CHECK_LINE_EXEC_STATUS.VOIDED },
+]
+
+/** 点巡结论展示值 */
+export const CHECK_SHEET_CONCLUSION = {
+  OK: '正常',
+  ABNORMAL: '异常',
+  WATCH: '待观察',
+  REPAIR: '维修',
+  REPAIR_AFFECT: '维修（影响生产）',
+  REPAIR_SEVERE: '维修（严重故障）',
+}
+
+/** 任务结论筛选项（「维修」匹配所有维修变体） */
+export const CHECK_SHEET_CONCLUSION_FILTER_OPTIONS = [
+  { label: CHECK_SHEET_CONCLUSION.OK, value: CHECK_SHEET_CONCLUSION.OK },
+  { label: CHECK_SHEET_CONCLUSION.ABNORMAL, value: CHECK_SHEET_CONCLUSION.ABNORMAL },
+  { label: CHECK_SHEET_CONCLUSION.WATCH, value: CHECK_SHEET_CONCLUSION.WATCH },
+  { label: CHECK_SHEET_CONCLUSION.REPAIR, value: CHECK_SHEET_CONCLUSION.REPAIR },
+  { label: CHECK_SHEET_CONCLUSION.REPAIR_AFFECT, value: CHECK_SHEET_CONCLUSION.REPAIR_AFFECT },
+  { label: CHECK_SHEET_CONCLUSION.REPAIR_SEVERE, value: CHECK_SHEET_CONCLUSION.REPAIR_SEVERE },
+]
+
+/** 由处置标志推导点巡结论文案 */
+export function resolveCheckSheetConclusion({
+  hasAbnormal = false,
+  hasWatch = false,
+  markAsWatch = false,
+  createRepair = false,
+  affectProduction = false,
+  severeAbnormal = false,
+  sheetConclusion = '',
+} = {}) {
+  if (sheetConclusion) return sheetConclusion
+  if (createRepair) {
+    if (affectProduction) return CHECK_SHEET_CONCLUSION.REPAIR_AFFECT
+    if (severeAbnormal) return CHECK_SHEET_CONCLUSION.REPAIR_SEVERE
+    return CHECK_SHEET_CONCLUSION.REPAIR
+  }
+  if (markAsWatch) return CHECK_SHEET_CONCLUSION.WATCH
+  if (hasAbnormal) return CHECK_SHEET_CONCLUSION.ABNORMAL
+  if (hasWatch) return CHECK_SHEET_CONCLUSION.WATCH
+  return CHECK_SHEET_CONCLUSION.OK
+}
+
+/** 列表展示：任务头状态（历史「异常」归入已完成；已作废保留） */
+export function displayEquipmentOrderStatus(status) {
+  if (status === EQUIPMENT_ORDER_STATUS.VOIDED || status === '已作废') {
+    return EQUIPMENT_ORDER_STATUS.VOIDED
+  }
+  if (status === EQUIPMENT_ORDER_STATUS.ABNORMAL) return EQUIPMENT_ORDER_STATUS.DONE
+  return status || EQUIPMENT_ORDER_STATUS.PENDING
+}
+
+/** 列表展示：明细执行状态（作废单独展示） */
+export function displayCheckLineExecStatus(status) {
+  if (!status || status === INSPECTION_TASK_STATUS.PENDING) return CHECK_LINE_EXEC_STATUS.PENDING
+  if (
+    status === INSPECTION_TASK_STATUS.VOIDED ||
+    status === MAINTAIN_ORDER_STATUS.VOIDED ||
+    status === '作废'
+  ) {
+    return CHECK_LINE_EXEC_STATUS.VOIDED
+  }
+  return CHECK_LINE_EXEC_STATUS.DONE
+}
+
+/** 点检/巡检行是否已执行完成（含异常、待观察、作废） */
+export function isCheckLineExecuted(status) {
+  return (
+    status === INSPECTION_TASK_STATUS.DONE ||
+    status === INSPECTION_TASK_STATUS.ABNORMAL ||
+    status === INSPECTION_TASK_STATUS.WATCH ||
+    status === INSPECTION_TASK_STATUS.VOIDED
+  )
 }
 
 export const REPAIR_STATUS = {
   PENDING: '待派工',
   DOING: '维修中',
   ACCEPT: '待验收',
-  CLOSED: '已关闭',
+  /** 验收通过后的终态（历史「已关闭」归一为已完成） */
+  CLOSED: '已完成',
+}
+
+/** 兼容本地旧数据「已关闭」 */
+export function normalizeRepairStatus(status) {
+  if (status === '已关闭') return REPAIR_STATUS.CLOSED
+  return status || REPAIR_STATUS.PENDING
+}
+
+/** 生产日历任务叠加状态（展示文案） */
+export const CALENDAR_TASK_STATUS = {
+  WAIT_GENERATE: '待生成',
+  WAIT_START: '待开始',
+  DOING: '执行中',
+  DONE: '已完成',
+  ABNORMAL: '异常待处理',
+  REPAIR_WAIT: '维修待处理',
+  REPAIR_DOING: '维修中',
+  REPAIR_DONE: '维修完成',
+}
+
+/** 状态优先级：越大越优先展示（维修* 均高于异常，避免完工仍显示异常） */
+export const CALENDAR_TASK_STATUS_RANK = {
+  [CALENDAR_TASK_STATUS.REPAIR_DOING]: 80,
+  [CALENDAR_TASK_STATUS.REPAIR_WAIT]: 70,
+  [CALENDAR_TASK_STATUS.REPAIR_DONE]: 65,
+  [CALENDAR_TASK_STATUS.ABNORMAL]: 60,
+  [CALENDAR_TASK_STATUS.DOING]: 50,
+  [CALENDAR_TASK_STATUS.WAIT_START]: 40,
+  [CALENDAR_TASK_STATUS.DONE]: 20,
+  [CALENDAR_TASK_STATUS.WAIT_GENERATE]: 10,
 }
 
 export const REPAIR_SOURCE_OPTIONS = [
   { label: '人工报修', value: '人工报修' },
   { label: '点检异常', value: '点检异常' },
+  { label: '巡检异常', value: '巡检异常' },
   { label: '保养异常', value: '保养异常' },
 ]
 
@@ -382,7 +807,7 @@ export function createMaintainPlanSeed() {
   ]
 }
 
-/** 定时调度规则（简化：每日定点，不做完整生产日历） */
+/** 定时调度规则种子（含完整频次配置；执行靠手动「立即执行」） */
 export function createScheduleSeed() {
   const t = nowText()
   return [
@@ -390,26 +815,75 @@ export function createScheduleSeed() {
       id: 'eq-sch-1',
       name: '每日点检任务生成',
       kind: SCHEDULE_KIND.INSPECTION,
+      freq: SCHEDULE_FREQ.DAILY,
       time: '07:30',
+      weekdays: [],
+      monthDays: [],
+      intervalDays: 1,
+      startDate: '',
+      endDate: '',
+      calendarPolicy: SCHEDULE_CALENDAR_POLICY.POSTPONE,
+      assignType: SCHEDULE_ASSIGN_TYPE.PERSON,
+      assigneeName: '张三',
+      groupId: '',
+      groupName: '',
       enabled: true,
       remark: '按已启用点检方案匹配分类下设备生成当日任务',
       lastRunAt: '',
       lastResult: '',
       creator: '系统管理员',
       createdAt: t,
+      updater: '系统管理员',
       updatedAt: t,
     },
     {
-      id: 'eq-sch-2',
-      name: '保养方案到期生成',
-      kind: SCHEDULE_KIND.MAINTAIN,
-      time: '09:00',
+      id: 'eq-sch-patrol',
+      name: '每日巡检任务',
+      kind: SCHEDULE_KIND.PATROL,
+      freq: SCHEDULE_FREQ.DAILY,
+      time: '08:00',
+      weekdays: [],
+      monthDays: [],
+      intervalDays: 1,
+      startDate: '',
+      endDate: '',
+      calendarPolicy: SCHEDULE_CALENDAR_POLICY.POSTPONE,
+      assignType: SCHEDULE_ASSIGN_TYPE.GROUP,
+      assigneeName: '',
+      groupId: 'eg-1',
+      groupName: '加工小组',
       enabled: true,
-      remark: '按保养方案周期与提前天数生成保养工单',
+      remark: '按已启用巡检方案匹配设备生成当日巡检任务',
       lastRunAt: '',
       lastResult: '',
       creator: '系统管理员',
       createdAt: t,
+      updater: '系统管理员',
+      updatedAt: t,
+    },
+    {
+      id: 'eq-sch-2',
+      name: '每日保养生成',
+      kind: SCHEDULE_KIND.MAINTAIN,
+      freq: SCHEDULE_FREQ.DAILY,
+      time: '09:00',
+      weekdays: [],
+      monthDays: [],
+      intervalDays: 1,
+      startDate: '',
+      endDate: '',
+      calendarPolicy: SCHEDULE_CALENDAR_POLICY.POSTPONE,
+      assignType: SCHEDULE_ASSIGN_TYPE.PERSON,
+      assigneeName: '李四',
+      groupId: '',
+      groupName: '',
+      enabled: true,
+      remark: '按启用保养模板每日生成工单（演示日历待生成）',
+      lastRunAt: '',
+      lastResult: '',
+      creator: '系统管理员',
+      createdAt: t,
+      updater: '系统管理员',
       updatedAt: t,
     },
   ]
@@ -569,100 +1043,334 @@ export function createInspectionStandardSeed() {
   ]
 }
 
-export function createInspectionTaskSeed(devices = [], standards = []) {
-  const today = dayjs().format('YYYY-MM-DD')
-  const t = nowText()
-  const cnc = devices.find((d) => d.code === 'EQ-CNC-001') || devices[0]
-  const crane = devices.find((d) => d.code === 'EQ-CRANE-003') || devices[2]
-  const stdCnc = standards.find((s) => s.code === 'IS-CNC-DAY') || standards[0]
-  const stdCrane = standards.find((s) => s.code === 'IS-CRANE-SHIFT') || standards[1]
-  return [
-    {
-      id: 'eq-it-1',
-      taskNo: `DJ${dayjs().format('YYYYMMDD')}001`,
-      standardId: stdCnc?.id,
-      standardName: stdCnc?.name || '数控车床日点检',
-      deviceId: cnc?.id,
-      deviceCode: cnc?.code,
-      deviceName: cnc?.name,
-      planDate: today,
-      status: INSPECTION_TASK_STATUS.PENDING,
-      executor: '',
-      executedAt: '',
-      results: [],
-      remark: '',
-      createdAt: t,
-    },
-    {
-      id: 'eq-it-2',
-      taskNo: `DJ${dayjs().format('YYYYMMDD')}002`,
-      standardId: stdCrane?.id,
-      standardName: stdCrane?.name || '行车班前点检',
-      deviceId: crane?.id,
-      deviceCode: crane?.code,
-      deviceName: crane?.name,
-      planDate: today,
-      status: INSPECTION_TASK_STATUS.PENDING,
-      executor: '',
-      executedAt: '',
-      results: [],
-      remark: '',
-      createdAt: t,
-    },
-  ]
+/** 当月工作日（周一~周五），用于日历状态演示铺点 */
+function listDemoWorkDates(month = dayjs(), count = 10) {
+  const start = month.startOf('month')
+  const end = month.endOf('month')
+  const out = []
+  let d = start
+  while ((d.isBefore(end) || d.isSame(end, 'day')) && out.length < count) {
+    const wd = d.day()
+    if (wd !== 0 && wd !== 6) out.push(d.format('YYYY-MM-DD'))
+    d = d.add(1, 'day')
+  }
+  return out
 }
 
-export function createMaintainOrderSeed(devices = []) {
-  const today = dayjs().format('YYYY-MM-DD')
-  const nextWeek = dayjs().add(7, 'day').format('YYYY-MM-DD')
-  const t = nowText()
-  const cnc = devices.find((d) => d.code === 'EQ-CNC-001') || devices[0]
-  const weld = devices.find((d) => d.code === 'EQ-WELD-002') || devices[1]
-  return [
+function demoDevice(devices, index = 0) {
+  return devices[index] || devices[0] || null
+}
+
+function buildCheckOrder({
+  id,
+  bizScope,
+  planDate,
+  device,
+  standard,
+  lineStatus,
+  executor = '张三',
+}) {
+  if (!device) return null
+  const lineId = `${id}-line-1`
+  const doneish =
+    lineStatus === INSPECTION_TASK_STATUS.DONE ||
+    lineStatus === INSPECTION_TASK_STATUS.ABNORMAL ||
+    lineStatus === INSPECTION_TASK_STATUS.WATCH
+  // 任务头状态统一：待执行 / 部分完成 / 已完成（异常明细视作已完成）
+  const headerStatus =
+    lineStatus === INSPECTION_TASK_STATUS.ABNORMAL ||
+    lineStatus === INSPECTION_TASK_STATUS.DONE ||
+    lineStatus === INSPECTION_TASK_STATUS.WATCH
+      ? EQUIPMENT_ORDER_STATUS.DONE
+      : lineStatus === 'partial'
+        ? EQUIPMENT_ORDER_STATUS.PARTIAL
+        : EQUIPMENT_ORDER_STATUS.PENDING
+  const seedSheetConclusion =
+    lineStatus === INSPECTION_TASK_STATUS.ABNORMAL
+      ? CHECK_SHEET_CONCLUSION.ABNORMAL
+      : lineStatus === INSPECTION_TASK_STATUS.WATCH
+        ? CHECK_SHEET_CONCLUSION.WATCH
+        : lineStatus === INSPECTION_TASK_STATUS.DONE
+          ? CHECK_SHEET_CONCLUSION.OK
+          : ''
+  const lines =
+    lineStatus === 'partial'
+      ? [
+          {
+            id: `${id}-line-1`,
+            orderId: id,
+            deviceId: device.id,
+            deviceCode: device.code,
+            deviceName: device.name,
+            standardId: standard?.id || '',
+            standardName: standard?.name || (bizScope === '巡检' ? '巡检方案' : '点检标准'),
+            status: INSPECTION_TASK_STATUS.DONE,
+            executor,
+            executedAt: `${planDate} 10:00:00`,
+            results: [],
+            sheetConclusion: CHECK_SHEET_CONCLUSION.OK,
+            remark: '',
+          },
+          {
+            id: `${id}-line-2`,
+            orderId: id,
+            deviceId: device.id,
+            deviceCode: device.code,
+            deviceName: device.name,
+            standardId: standard?.id || '',
+            standardName: standard?.name || (bizScope === '巡检' ? '巡检方案' : '点检标准'),
+            status: INSPECTION_TASK_STATUS.PENDING,
+            executor: '',
+            executedAt: '',
+            results: [],
+            sheetConclusion: '',
+            remark: '',
+          },
+        ]
+      : [
+          {
+            id: lineId,
+            orderId: id,
+            deviceId: device.id,
+            deviceCode: device.code,
+            deviceName: device.name,
+            standardId: standard?.id || '',
+            standardName: standard?.name || (bizScope === '巡检' ? '巡检方案' : '点检标准'),
+            status: lineStatus,
+            executor: doneish ? executor : '',
+            executedAt: doneish ? `${planDate} 10:00:00` : '',
+            results: [],
+            sheetConclusion: seedSheetConclusion,
+            remark: '',
+          },
+        ]
+  const prefix = bizScope === '巡检' ? 'XJ' : 'DJ'
+  return {
+    id,
+    orderNo: `${prefix}${dayjs(planDate).format('YYYYMMDD')}${id.slice(-3)}`,
+    taskNo: `${prefix}${dayjs(planDate).format('YYYYMMDD')}${id.slice(-3)}`,
+    bizScope,
+    planDate,
+    assignType: SCHEDULE_ASSIGN_TYPE.PERSON,
+    executor,
+    groupId: '',
+    groupName: '',
+    status: headerStatus,
+    lineCount: lines.length,
+    doneCount: lines.filter((l) => isCheckLineExecuted(l.status)).length,
+    scheduleId: '',
+    taskSource: CHECK_ORDER_SOURCE.OTHER,
+    lines,
+    remark: '日历状态演示',
+    createdAt: nowText(),
+    creator: '系统管理员',
+  }
+}
+
+function buildMaintainOrder({ id, planDate, device, lineStatus, executor = '李四' }) {
+  if (!device) return null
+  /** 与指标库 eq-mi-* 对齐，执行页展示类型/工时/备件/内容 */
+  const itemSnap = [
     {
-      id: 'eq-mo-1',
-      orderNo: `BY${dayjs().format('YYYYMMDD')}001`,
-      deviceId: cnc?.id,
-      deviceCode: cnc?.code,
-      deviceName: cnc?.name,
+      id: 'eq-mi-1',
+      name: '清理导轨及防护罩',
       maintainType: '一级保养',
-      planDate: today,
-      status: MAINTAIN_ORDER_STATUS.PENDING,
-      items: [
-        { id: 'm1', name: '清理导轨及防护罩', done: false },
-        { id: 'm2', name: '检查液压油/切削液', done: false },
-        { id: 'm3', name: '紧固松动螺栓', done: false },
-      ],
-      executor: '',
-      executedAt: '',
-      remark: '',
-      createdAt: t,
+      hours: 0.5,
+      spare: '无',
+      standardText: '清除积屑、检查防护罩紧固',
     },
     {
-      id: 'eq-mo-2',
-      orderNo: `BY${dayjs().format('YYYYMMDD')}002`,
-      deviceId: weld?.id,
-      deviceCode: weld?.code,
-      deviceName: weld?.name,
-      maintainType: '日常保养',
-      planDate: nextWeek,
+      id: 'eq-mi-2',
+      name: '检查液压油/切削液',
+      maintainType: '一级保养',
+      hours: 0.3,
+      spare: '切削液',
+      sparePartIds: ['eq-sp-1'],
+      standardText: '目视液位与清洁度，不足则补充',
+    },
+  ]
+  const itemsDone = itemSnap.map((it) => ({ ...it, done: true }))
+  const itemsPending = itemSnap.map((it) => ({ ...it, done: false }))
+  const itemsPartial = [
+    { ...itemSnap[0], done: true },
+    { ...itemSnap[1], done: false },
+  ]
+  let status = MAINTAIN_ORDER_STATUS.PENDING
+  let items = itemsPending
+  let headerStatus = EQUIPMENT_ORDER_STATUS.PENDING
+  if (lineStatus === 'partial') {
+    status = MAINTAIN_ORDER_STATUS.PENDING
+    items = itemsPartial
+    headerStatus = EQUIPMENT_ORDER_STATUS.PARTIAL
+  } else if (lineStatus === MAINTAIN_ORDER_STATUS.DONE) {
+    status = MAINTAIN_ORDER_STATUS.DONE
+    items = itemsDone
+    headerStatus = EQUIPMENT_ORDER_STATUS.DONE
+  } else if (lineStatus === MAINTAIN_ORDER_STATUS.ABNORMAL) {
+    status = MAINTAIN_ORDER_STATUS.ABNORMAL
+    items = itemsDone
+    headerStatus = EQUIPMENT_ORDER_STATUS.ABNORMAL
+  }
+  const lines = [
+    {
+      id: `${id}-line-1`,
+      orderId: id,
+      deviceId: device.id,
+      deviceCode: device.code,
+      deviceName: device.name,
+      planId: '',
+      planName: '演示保养方案',
+      maintainType: '一级保养',
+      status,
+      items,
+      executor:
+        status === MAINTAIN_ORDER_STATUS.PENDING && lineStatus !== 'partial' ? '' : executor,
+      executedAt:
+        status === MAINTAIN_ORDER_STATUS.DONE || status === MAINTAIN_ORDER_STATUS.ABNORMAL
+          ? `${planDate} 11:00:00`
+          : '',
+      remark: '',
+    },
+  ]
+  // 执行中：两台设备一行完成一行未完
+  if (lineStatus === 'partial') {
+    lines.push({
+      id: `${id}-line-2`,
+      orderId: id,
+      deviceId: device.id,
+      deviceCode: device.code,
+      deviceName: device.name,
+      planId: '',
+      planName: '演示保养方案',
+      maintainType: '一级保养',
       status: MAINTAIN_ORDER_STATUS.PENDING,
-      items: [
-        { id: 'm1', name: '清理焊枪嘴', done: false },
-        { id: 'm2', name: '检查接地线', done: false },
-      ],
+      items: itemsPending,
       executor: '',
       executedAt: '',
       remark: '',
-      createdAt: t,
-    },
-  ]
+    })
+    lines[0].status = MAINTAIN_ORDER_STATUS.DONE
+    lines[0].items = itemsDone
+    lines[0].executor = executor
+    lines[0].executedAt = `${planDate} 11:00:00`
+  }
+  return {
+    id,
+    orderNo: `BY${dayjs(planDate).format('YYYYMMDD')}${id.slice(-3)}`,
+    bizScope: '保养',
+    planDate,
+    assignType: SCHEDULE_ASSIGN_TYPE.PERSON,
+    executor,
+    groupId: '',
+    groupName: '',
+    status: headerStatus,
+    lineCount: lines.length,
+    doneCount: lines.filter(
+      (l) =>
+        l.status === MAINTAIN_ORDER_STATUS.DONE || l.status === MAINTAIN_ORDER_STATUS.ABNORMAL,
+    ).length,
+    scheduleId: '',
+    lines,
+    remark: '日历状态演示',
+    createdAt: nowText(),
+    creator: '系统管理员',
+  }
 }
 
+/**
+ * 点检/巡检工单种子：覆盖日历演示状态
+ * 第 1 个工作日不建单 → 待生成；其后依次：待开始/执行中/已完成/异常/维修*
+ */
+export function createInspectionTaskSeed(devices = [], standards = []) {
+  const dates = listDemoWorkDates(dayjs(), 8)
+  const std = standards[0]
+  const d0 = demoDevice(devices, 0)
+  const d1 = demoDevice(devices, 1)
+  const d2 = demoDevice(devices, 2)
+  const orders = []
+  // dates[0] 留空 → 待生成（靠每日调度规则预览）
+  const scenarios = [
+    { date: dates[1], status: INSPECTION_TASK_STATUS.PENDING },
+    { date: dates[2], status: 'partial' },
+    { date: dates[3], status: INSPECTION_TASK_STATUS.DONE },
+    { date: dates[4], status: INSPECTION_TASK_STATUS.ABNORMAL }, // 异常待处理（无维修）
+    { date: dates[5], status: INSPECTION_TASK_STATUS.ABNORMAL }, // + 维修待处理
+    { date: dates[6], status: INSPECTION_TASK_STATUS.ABNORMAL }, // + 维修中
+    { date: dates[7], status: INSPECTION_TASK_STATUS.ABNORMAL }, // + 维修完成
+  ]
+  scenarios.forEach((sc, i) => {
+    if (!sc.date) return
+    const insp = buildCheckOrder({
+      id: `eq-it-demo-insp-${i + 1}`,
+      bizScope: '点检',
+      planDate: sc.date,
+      device: d0,
+      standard: std,
+      lineStatus: sc.status,
+    })
+    const patrol = buildCheckOrder({
+      id: `eq-it-demo-pat-${i + 1}`,
+      bizScope: '巡检',
+      planDate: sc.date,
+      device: d1,
+      standard: std,
+      lineStatus: sc.status,
+      executor: '王五',
+    })
+    if (insp) orders.push(insp)
+    if (patrol) orders.push(patrol)
+  })
+  // 额外保证至少有今日点检可在列表看到
+  if (!orders.length && d0) {
+    const o = buildCheckOrder({
+      id: 'eq-it-ord-1',
+      bizScope: '点检',
+      planDate: dayjs().format('YYYY-MM-DD'),
+      device: d0,
+      standard: std,
+      lineStatus: INSPECTION_TASK_STATUS.PENDING,
+    })
+    if (o) orders.push(o)
+  }
+  void d2
+  return orders
+}
+
+/** 保养工单种子：与点检/巡检同一套日历演示日 */
+export function createMaintainOrderSeed(devices = []) {
+  const dates = listDemoWorkDates(dayjs(), 8)
+  const d0 = demoDevice(devices, 0)
+  const orders = []
+  const scenarios = [
+    { date: dates[1], status: MAINTAIN_ORDER_STATUS.PENDING },
+    { date: dates[2], status: 'partial' },
+    { date: dates[3], status: MAINTAIN_ORDER_STATUS.DONE },
+    { date: dates[4], status: MAINTAIN_ORDER_STATUS.ABNORMAL },
+    { date: dates[5], status: MAINTAIN_ORDER_STATUS.ABNORMAL },
+    { date: dates[6], status: MAINTAIN_ORDER_STATUS.ABNORMAL },
+    { date: dates[7], status: MAINTAIN_ORDER_STATUS.ABNORMAL },
+  ]
+  scenarios.forEach((sc, i) => {
+    if (!sc.date) return
+    const o = buildMaintainOrder({
+      id: `eq-mo-demo-${i + 1}`,
+      planDate: sc.date,
+      device: d0,
+      lineStatus: sc.status,
+    })
+    if (o) orders.push(o)
+  })
+  return orders
+}
+
+/** 维修种子：覆盖待处理/维修中/已完成，并关联日历异常演示设备 */
 export function createRepairOrderSeed(devices = []) {
   const t = nowText()
+  const dates = listDemoWorkDates(dayjs(), 8)
+  const d0 = demoDevice(devices, 0)
+  const d1 = demoDevice(devices, 1)
   const test = devices.find((d) => d.code === 'EQ-TEST-004') || devices[3]
-  return [
+  const repairs = [
     {
       id: 'eq-ro-1',
       orderNo: `WX${dayjs().format('YYYYMMDD')}001`,
@@ -683,6 +1391,50 @@ export function createRepairOrderSeed(devices = []) {
       updatedAt: t,
     },
   ]
+  const mk = (id, device, source, status, planDate) => {
+    if (!device || !planDate) return null
+    return {
+      id,
+      orderNo: `WX${dayjs(planDate).format('YYYYMMDD')}${id.slice(-2)}`,
+      deviceId: device.id,
+      deviceCode: device.code,
+      deviceName: device.name,
+      source,
+      faultDesc: `${source}演示：${device.code}`,
+      status,
+      reporter: '系统管理员',
+      handler: status === REPAIR_STATUS.PENDING ? '' : '维修班',
+      result:
+        status === REPAIR_STATUS.CLOSED || status === REPAIR_STATUS.ACCEPT ? '已修复' : '',
+      spareParts: '',
+      spareUsages: [],
+      reportedAt: `${planDate} 12:00:00`,
+      finishedAt:
+        status === REPAIR_STATUS.CLOSED || status === REPAIR_STATUS.ACCEPT
+          ? `${planDate} 15:30:00`
+          : status === REPAIR_STATUS.DOING
+            ? ''
+            : '',
+      closedAt: status === REPAIR_STATUS.CLOSED ? `${planDate} 16:00:00` : '',
+      remark: '日历状态演示',
+      createdAt: t,
+      updatedAt: t,
+    }
+  }
+  // dates[5] 维修待处理；dates[6] 维修中；dates[7] 维修完成 — 点检/巡检/保养各一条
+  ;[
+    [dates[5], REPAIR_STATUS.PENDING],
+    [dates[6], REPAIR_STATUS.DOING],
+    [dates[7], REPAIR_STATUS.CLOSED],
+  ].forEach(([date, status], i) => {
+    const a = mk(`eq-ro-demo-insp-${i}`, d0, '点检异常', status, date)
+    const b = mk(`eq-ro-demo-pat-${i}`, d1, '巡检异常', status, date)
+    const c = mk(`eq-ro-demo-main-${i}`, d0, '保养异常', status, date)
+    if (a) repairs.push(a)
+    if (b) repairs.push(b)
+    if (c) repairs.push(c)
+  })
+  return repairs.filter(Boolean)
 }
 
 export function normalizeDevice(row = {}) {
@@ -779,18 +1531,204 @@ export function normalizeMaintainPlan(row = {}) {
   }
 }
 
+/** 点检/巡检工单头 + 明细规范化（兼容旧扁平任务） */
+export function normalizeCheckOrder(row = {}) {
+  const id = row.id || `eq-it-ord-${Date.now()}`
+  let lines = Array.isArray(row.lines) ? row.lines.map((l) => ({ ...l })) : []
+  // 旧扁平：设备字段在头上 → 升为单行
+  if (!lines.length && (row.deviceId || row.deviceCode)) {
+    lines = [
+      {
+        id: `${id}-line-1`,
+        orderId: id,
+        deviceId: row.deviceId,
+        deviceCode: row.deviceCode,
+        deviceName: row.deviceName,
+        standardId: row.standardId,
+        standardName: row.standardName,
+        status: row.status === EQUIPMENT_ORDER_STATUS.PARTIAL ? INSPECTION_TASK_STATUS.PENDING : row.status,
+        executor: row.executor || '',
+        executedAt: row.executedAt || '',
+        results: Array.isArray(row.results) ? row.results : [],
+        remark: row.remark || '',
+      },
+    ]
+  }
+  lines = lines.map((l, i) => ({
+    id: l.id || `${id}-line-${i + 1}`,
+    orderId: id,
+    deviceId: l.deviceId,
+    deviceCode: l.deviceCode || '',
+    deviceName: l.deviceName || '',
+    standardId: l.standardId || '',
+    standardName: l.standardName || '',
+    status: l.status || INSPECTION_TASK_STATUS.PENDING,
+    executor: l.executor || '',
+    executedAt: l.executedAt || '',
+    results: Array.isArray(l.results) ? l.results : [],
+    remark: l.remark || '',
+    affectProduction: !!l.affectProduction,
+    severeAbnormal: !!l.severeAbnormal,
+    markAsWatch: !!l.markAsWatch,
+    sheetConclusion: l.sheetConclusion || '',
+    disposition: l.disposition || '',
+    repairOrderId: l.repairOrderId || '',
+    repairOrderNo: l.repairOrderNo || '',
+  }))
+  const doneCount = lines.filter((l) => isCheckLineExecuted(l.status)).length
+  const orderNo = row.orderNo || row.taskNo || ''
+  const taskSource = Object.values(CHECK_ORDER_SOURCE).includes(row.taskSource)
+    ? row.taskSource
+    : row.scheduleId
+      ? CHECK_ORDER_SOURCE.SCHEDULE
+      : CHECK_ORDER_SOURCE.OTHER
+  return {
+    id,
+    orderNo,
+    taskNo: orderNo,
+    bizScope: row.bizScope === '巡检' ? '巡检' : '点检',
+    planDate: row.planDate || '',
+    assignType:
+      row.assignType === SCHEDULE_ASSIGN_TYPE.GROUP
+        ? SCHEDULE_ASSIGN_TYPE.GROUP
+        : row.assignType === SCHEDULE_ASSIGN_TYPE.DEVICE_OWNER
+          ? SCHEDULE_ASSIGN_TYPE.DEVICE_OWNER
+          : SCHEDULE_ASSIGN_TYPE.PERSON,
+    executor: row.executor || '',
+    groupId: row.groupId || '',
+    groupName: row.groupName || '',
+    status: rollupOrderStatusFromLines(lines),
+    lineCount: lines.length,
+    doneCount,
+    scheduleId: row.scheduleId || '',
+    taskSource,
+    lines,
+    remark: row.remark || '',
+    createdAt: row.createdAt || nowText(),
+    creator: row.creator || 'admin1',
+  }
+}
+
+/** 保养工单头 + 明细规范化（兼容旧扁平工单） */
+export function normalizeMaintainOrder(row = {}) {
+  const id = row.id || `eq-mo-ord-${Date.now()}`
+  let lines = Array.isArray(row.lines) ? row.lines.map((l) => ({ ...l })) : []
+  if (!lines.length && (row.deviceId || row.deviceCode)) {
+    lines = [
+      {
+        id: `${id}-line-1`,
+        orderId: id,
+        deviceId: row.deviceId,
+        deviceCode: row.deviceCode,
+        deviceName: row.deviceName,
+        planId: row.planId || '',
+        planName: row.planName || '',
+        maintainType: row.maintainType || '日常保养',
+        status: row.status === EQUIPMENT_ORDER_STATUS.PARTIAL ? MAINTAIN_ORDER_STATUS.PENDING : row.status,
+        items: Array.isArray(row.items) ? row.items.map((it) => ({ ...it })) : [],
+        executor: row.executor || '',
+        executedAt: row.executedAt || '',
+        remark: row.remark || '',
+      },
+    ]
+  }
+  lines = lines.map((l, i) => ({
+    id: l.id || `${id}-line-${i + 1}`,
+    orderId: id,
+    deviceId: l.deviceId,
+    deviceCode: l.deviceCode || '',
+    deviceName: l.deviceName || '',
+    planId: l.planId || '',
+    planName: l.planName || '',
+    maintainType: l.maintainType || '日常保养',
+    status: l.status || MAINTAIN_ORDER_STATUS.PENDING,
+    items: Array.isArray(l.items) ? l.items.map((it) => ({ ...it })) : [],
+    executor: l.executor || '',
+    executedAt: l.executedAt || '',
+    remark: l.remark || '',
+    disposition: l.disposition || '',
+    repairOrderId: l.repairOrderId || '',
+    repairOrderNo: l.repairOrderNo || '',
+  }))
+  const doneCount = lines.filter(
+    (l) =>
+      l.status === MAINTAIN_ORDER_STATUS.DONE || l.status === MAINTAIN_ORDER_STATUS.ABNORMAL,
+  ).length
+  return {
+    id,
+    orderNo: row.orderNo || '',
+    bizScope: '保养',
+    planDate: row.planDate || '',
+    assignType:
+      row.assignType === SCHEDULE_ASSIGN_TYPE.GROUP
+        ? SCHEDULE_ASSIGN_TYPE.GROUP
+        : row.assignType === SCHEDULE_ASSIGN_TYPE.DEVICE_OWNER
+          ? SCHEDULE_ASSIGN_TYPE.DEVICE_OWNER
+          : SCHEDULE_ASSIGN_TYPE.PERSON,
+    executor: row.executor || '',
+    groupId: row.groupId || '',
+    groupName: row.groupName || '',
+    status: rollupOrderStatusFromLines(lines),
+    lineCount: lines.length,
+    doneCount,
+    scheduleId: row.scheduleId || '',
+    lines,
+    remark: row.remark || '',
+    createdAt: row.createdAt || nowText(),
+    creator: row.creator || 'admin1',
+  }
+}
+
 export function normalizeSchedule(row = {}) {
+  // deviceIds 空 = 不额外收窄设备；非空则与模板适用范围求交
+  // 兼容旧字段 templateIds：忽略，改由模板自动匹配
+  const deviceIds = Array.isArray(row.deviceIds)
+    ? row.deviceIds.map((id) => String(id || '').trim()).filter(Boolean)
+    : []
+  const freqOk = Object.values(SCHEDULE_FREQ).includes(row.freq)
+  const freq = freqOk ? row.freq : SCHEDULE_FREQ.DAILY
+  const weekdays = (Array.isArray(row.weekdays) ? row.weekdays : [])
+    .map((d) => Number(d))
+    .filter((d) => d >= 1 && d <= 7)
+  const uniqueWeekdays = [...new Set(weekdays)].sort((a, b) => a - b)
+  const monthDays = normalizeScheduleMonthDays(row)
   return {
     id: row.id || `eq-sch-${Date.now()}`,
     name: String(row.name || '').trim(),
-    kind: row.kind === SCHEDULE_KIND.MAINTAIN ? SCHEDULE_KIND.MAINTAIN : SCHEDULE_KIND.INSPECTION,
-    time: row.time || '08:00',
+    kind:
+      row.kind === SCHEDULE_KIND.MAINTAIN
+        ? SCHEDULE_KIND.MAINTAIN
+        : row.kind === SCHEDULE_KIND.PATROL
+          ? SCHEDULE_KIND.PATROL
+          : SCHEDULE_KIND.INSPECTION,
+    freq,
+    time: String(row.time || '08:00').trim() || '08:00',
+    weekdays: uniqueWeekdays.length ? uniqueWeekdays : freq === SCHEDULE_FREQ.WEEKLY ? [1] : [],
+    monthDays: monthDays.length ? monthDays : freq === SCHEDULE_FREQ.MONTHLY ? [1] : [],
+    intervalDays: Math.max(1, Number(row.intervalDays) || 1),
+    startDate: row.startDate || '',
+    endDate: row.endDate || '',
+    calendarPolicy:
+      row.calendarPolicy === SCHEDULE_CALENDAR_POLICY.SKIP
+        ? SCHEDULE_CALENDAR_POLICY.SKIP
+        : SCHEDULE_CALENDAR_POLICY.POSTPONE,
+    assignType:
+      row.assignType === SCHEDULE_ASSIGN_TYPE.GROUP
+        ? SCHEDULE_ASSIGN_TYPE.GROUP
+        : row.assignType === SCHEDULE_ASSIGN_TYPE.DEVICE_OWNER
+          ? SCHEDULE_ASSIGN_TYPE.DEVICE_OWNER
+          : SCHEDULE_ASSIGN_TYPE.PERSON,
+    assigneeName: String(row.assigneeName || '').trim(),
+    groupId: String(row.groupId || '').trim(),
+    groupName: String(row.groupName || '').trim(),
+    deviceIds,
     enabled: row.enabled !== false,
     remark: row.remark || '',
     lastRunAt: row.lastRunAt || '',
     lastResult: row.lastResult || '',
     creator: row.creator || 'admin1',
     createdAt: row.createdAt || nowText(),
+    updater: row.updater || row.creator || 'admin1',
     updatedAt: row.updatedAt || row.createdAt || nowText(),
   }
 }

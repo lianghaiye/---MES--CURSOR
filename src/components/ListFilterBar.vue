@@ -64,9 +64,9 @@ import {
 const props = defineProps({
   /**
    * 条件数 ≥ 该值时显示展开/收起。
-   * 默认 10：对齐 list-search-area（≤9 不展示展开；≥10 收起最多 9 个）。
+   * 默认 5：收起态最多展示 4 个，第 5 个起默认隐藏；≥10 时收起态最多展示 9 个。
    */
-  collapseCount: { type: Number, default: 10 },
+  collapseCount: { type: Number, default: 5 },
   searchText: { type: String, default: '查询' },
   resetText: { type: String, default: '重置' },
   /** 若已知字段数可传入，避免依赖 DOM 计数；自定义条件时传「可见条件数」 */
@@ -99,7 +99,7 @@ onUpdated(() => nextTick(measureFields))
 const effectiveCount = computed(() =>
   props.fieldCount != null ? props.fieldCount : measuredCount.value,
 )
-/** ≥ collapseCount（默认 5）才出现展开/收起 */
+/** ≥ collapseCount（默认 5）才出现展开/收起；默认收起 */
 const collapsible = computed(() => effectiveCount.value >= props.collapseCount)
 </script>
 
@@ -112,14 +112,47 @@ const collapsible = computed(() => effectiveCount.value >= props.collapseCount)
 .list-filter-fields {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 6px 8px;
+  gap: 8px 12px;
   width: 100%;
 
   > .ant-form-item,
   > .list-filter-item {
     width: 100%;
+    min-width: 0;
     margin-bottom: 0;
     margin-inline-end: 0;
+  }
+
+  /* 控件等分列宽：禁止页面内联写死短宽导致「长的长短的短」 */
+  > .ant-form-item .ant-form-item-control,
+  > .list-filter-item .ant-form-item-control {
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    max-width: none !important;
+  }
+
+  > .ant-form-item .ant-form-item-control-input,
+  > .ant-form-item .ant-form-item-control-input-content,
+  > .list-filter-item .ant-form-item-control-input,
+  > .list-filter-item .ant-form-item-control-input-content {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  > .ant-form-item .ant-input,
+  > .ant-form-item .ant-input-affix-wrapper,
+  > .ant-form-item .ant-select,
+  > .ant-form-item .ant-picker,
+  > .ant-form-item .ant-input-number,
+  > .ant-form-item .ant-input-group,
+  > .list-filter-item .ant-input,
+  > .list-filter-item .ant-input-affix-wrapper,
+  > .list-filter-item .ant-select,
+  > .list-filter-item .ant-picker,
+  > .list-filter-item .ant-input-number,
+  > .list-filter-item .ant-input-group {
+    width: 100% !important;
+    max-width: 100% !important;
   }
 
   > .list-filter-actions-cell {

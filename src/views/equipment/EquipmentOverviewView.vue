@@ -33,8 +33,8 @@
             {{ o.intactRate }}<small>%</small>
           </div>
           <div class="kpi-ft">
-            在用 <b>{{ o.inUse }}</b> · 闲置 <b>{{ o.idle }}</b> · 维修
-            <b>{{ o.repairing }}</b>
+            在用 <b>{{ o.inUse }}</b> · 闲置 <b>{{ o.idle }}</b> · 故障
+            <b>{{ o.fault || 0 }}</b> · 维修 <b>{{ o.repairing }}</b>
           </div>
         </div>
       </a-col>
@@ -152,8 +152,35 @@
                 <i style="background: #f59e0b" />闲置 <b>{{ o.idle }}</b>
               </div>
               <div>
+                <i style="background: #a855f7" />故障 <b>{{ o.fault || 0 }}</b>
+              </div>
+              <div>
                 <i style="background: #dc2626" />维修 <b>{{ o.repairing }}</b>
               </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-card impact-card" style="margin-top: 8px">
+          <div class="panel-head">
+            <span>影响生产异常</span>
+            <a-button type="link" size="small" @click="$router.push('/equipment/inspection-tasks')">
+              点检任务 ›
+            </a-button>
+          </div>
+          <div class="panel-body list-body">
+            <div v-if="!(o.impactProductionAlerts || []).length" class="empty">暂无影响生产的异常</div>
+            <div
+              v-for="row in o.impactProductionAlerts || []"
+              :key="row.id"
+              class="list-item impact-item"
+            >
+              <div class="ico danger">!</div>
+              <div class="tt">
+                <b>{{ row.deviceName || row.deviceCode }} · {{ row.orderNo }}</b>
+                <span>{{ row.planDate }} · {{ row.assignText || '—' }}</span>
+              </div>
+              <a-tag color="error" size="small">影响生产</a-tag>
             </div>
           </div>
         </div>
@@ -201,12 +228,14 @@ const o = computed(() => {
   return getEquipmentOverview()
 })
 
-/** 环形图 conic-gradient：在用绿 / 闲置黄 / 维修红 */
+/** 环形图：在用绿 / 闲置黄 / 故障紫 / 维修红 */
 const donutBg = computed(() => {
-  const total = Math.max(o.value.inUse + o.value.idle + o.value.repairing, 1)
+  const fault = o.value.fault || 0
+  const total = Math.max(o.value.inUse + o.value.idle + fault + o.value.repairing, 1)
   const p1 = (o.value.inUse / total) * 100
   const p2 = p1 + (o.value.idle / total) * 100
-  return `conic-gradient(#16a34a 0 ${p1}%, #f59e0b ${p1}% ${p2}%, #dc2626 ${p2}% 100%)`
+  const p3 = p2 + (fault / total) * 100
+  return `conic-gradient(#16a34a 0 ${p1}%, #f59e0b ${p1}% ${p2}%, #a855f7 ${p2}% ${p3}%, #dc2626 ${p3}% 100%)`
 })
 
 function pct(done, total) {
@@ -400,6 +429,10 @@ function onRepairSaved() {
     font-size: 12px;
     font-weight: 600;
     flex: 0 0 28px;
+  }
+  .ico.danger {
+    background: #fff1f0;
+    color: #cf1322;
   }
   .tt {
     flex: 1;

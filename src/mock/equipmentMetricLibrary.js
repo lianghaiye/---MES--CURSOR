@@ -32,7 +32,7 @@ export const EQUIPMENT_METRIC_SCENE = {
 }
 
 export const equipmentMetricSceneOptions = [
-  { value: EQUIPMENT_METRIC_SCENE.INSP, label: '点检指标' },
+  { value: EQUIPMENT_METRIC_SCENE.INSP, label: '点巡检指标' },
   { value: EQUIPMENT_METRIC_SCENE.MAINTAIN, label: '保养指标' },
 ]
 
@@ -443,6 +443,7 @@ export function libraryFieldToEquipmentPlanItem(lib = {}) {
   const standard = pickFieldStandardProps(lib)
   const complex = pickComplexFieldProps(lib)
   const checkType = lib.type === 'number' ? '数值' : '勾选'
+  const isMaintain = primaryEquipmentScene(lib) === EQUIPMENT_METRIC_SCENE.MAINTAIN
   return {
     id: lib.id,
     code: lib.code,
@@ -459,6 +460,16 @@ export function libraryFieldToEquipmentPlanItem(lib = {}) {
     ...standard,
     ...complex,
     libraryFieldId: lib.id || '',
+    // 保养指标快照：与指标库表单字段对齐
+    maintainType: isMaintain ? String(lib.maintainType || '').trim() : '',
+    hours:
+      isMaintain && lib.hours != null && lib.hours !== '' ? Number(lib.hours) : null,
+    sparePartIds: isMaintain
+      ? Array.isArray(lib.sparePartIds)
+        ? lib.sparePartIds.filter(Boolean)
+        : []
+      : [],
+    spare: isMaintain ? String(lib.spare || '').trim() : '',
     standardText:
       lib.standardText ||
       (isComplexField(lib)

@@ -50,7 +50,7 @@
                   </a-form-item>
                 </a-col>
                 <a-col :span="8">
-                  <a-form-item label="点检部位">
+                  <a-form-item label="检查部位">
                     <a-input
                       v-model:value="form.part"
                       allow-clear
@@ -59,7 +59,7 @@
                   </a-form-item>
                 </a-col>
                 <a-col :span="8">
-                  <a-form-item label="点检方法">
+                  <a-form-item label="检查方法">
                     <a-select
                       v-model:value="form.method"
                       allow-clear
@@ -277,15 +277,20 @@ const editingId = computed(() => {
 })
 const isEdit = computed(() => Boolean(editingId.value))
 
-const kindLocked = computed(() => {
-  const q = String(route.query.scene || '').trim()
-  return [EQUIPMENT_METRIC_SCENE.INSP, EQUIPMENT_METRIC_SCENE.MAINTAIN].includes(q)
-})
+/** 模板 bizScope=巡检 时 query.scene 为「巡检」，指标仍落点巡检（scenes=点检） */
+function resolveQueryItemKind(raw) {
+  const q = String(raw || '').trim()
+  if (q === EQUIPMENT_METRIC_SCENE.MAINTAIN) return EQUIPMENT_METRIC_SCENE.MAINTAIN
+  if (q === EQUIPMENT_METRIC_SCENE.INSP || q === '巡检') return EQUIPMENT_METRIC_SCENE.INSP
+  return ''
+}
+
+const kindLocked = computed(() => Boolean(resolveQueryItemKind(route.query.scene)))
 
 const { isActive, shellTitle, handleCancel, closeAfterSave } = useFormCreateModal(props, emit, {
   listPath: '/equipment/metric-library',
   getTitle: () => {
-    const kind = form.itemKind === EQUIPMENT_METRIC_SCENE.MAINTAIN ? '保养指标' : '点检指标'
+    const kind = form.itemKind === EQUIPMENT_METRIC_SCENE.MAINTAIN ? '保养指标' : '点巡检指标'
     return isEdit.value ? `编辑${kind}` : `新增${kind}`
   },
 })
@@ -353,10 +358,7 @@ function emptyQcFields() {
 }
 
 function emptyForm() {
-  const qScene = String(route.query.scene || '').trim()
-  const itemKind = [EQUIPMENT_METRIC_SCENE.INSP, EQUIPMENT_METRIC_SCENE.MAINTAIN].includes(qScene)
-    ? qScene
-    : EQUIPMENT_METRIC_SCENE.INSP
+  const itemKind = resolveQueryItemKind(route.query.scene) || EQUIPMENT_METRIC_SCENE.INSP
   return {
     itemKind,
     part: '',

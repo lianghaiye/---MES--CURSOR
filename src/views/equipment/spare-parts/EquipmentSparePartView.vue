@@ -17,7 +17,7 @@
                   allow-clear
                   size="small"
                   placeholder="全部"
-                  style="width: 120px"
+                  style="width: 100%"
                   :options="statusOpts"
                 />
               </a-form-item>
@@ -36,6 +36,16 @@
               <a-form-item label="备件名称">
                 <a-input
                   v-model:value="filters.name"
+                  allow-clear
+                  size="small"
+                  placeholder="模糊"
+                />
+              </a-form-item>
+            </template>
+            <template #spec>
+              <a-form-item label="规格型号">
+                <a-input
+                  v-model:value="filters.spec"
                   allow-clear
                   size="small"
                   placeholder="模糊"
@@ -127,7 +137,7 @@ import {
 } from '@/store/equipmentSparePartStore'
 import EquipmentSparePartFormModal from './components/EquipmentSparePartFormModal.vue'
 
-const filters = reactive({ status: undefined, code: '', name: '' })
+const filters = reactive({ status: undefined, code: '', name: '', spec: '' })
 const statusOpts = [
   { label: '启用', value: '启用' },
   { label: '停用', value: '停用' },
@@ -137,6 +147,7 @@ const filterFieldDefs = [
   { key: 'status', label: '状态', defaultVisible: true, clearTo: undefined },
   { key: 'code', label: '备件编码', defaultVisible: true, clearTo: '' },
   { key: 'name', label: '备件名称', defaultVisible: true, clearTo: '' },
+  { key: 'spec', label: '规格型号', defaultVisible: true, clearTo: '' },
 ]
 
 const {
@@ -147,7 +158,7 @@ const {
   visibleFilterCount,
   applyFilterSettings,
   openFilterSetting,
-} = useListFilterSettings('equipment-spare-part-list-filter-v1', filterFieldDefs, { filters })
+} = useListFilterSettings('equipment-spare-part-list-filter-v2', filterFieldDefs, { filters })
 
 const applied = ref({ ...filters })
 const tick = ref(0)
@@ -185,6 +196,7 @@ function handleReset() {
   filters.status = undefined
   filters.code = ''
   filters.name = ''
+  filters.spec = ''
   handleSearch()
 }
 

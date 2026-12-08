@@ -34,9 +34,11 @@
       /* 跟系统表体字号三档，禁止写死 13px */
       font-size: var(--fs-body, 12px);
       white-space: nowrap;
+      justify-content: flex-end;
 
       &::after {
-        margin-inline: 2px 6px;
+        /* 冒号贴近控件，避免「字段名…控件」中间空一大块 */
+        margin-inline: 2px 4px !important;
       }
     }
   }
@@ -161,25 +163,48 @@
     font-size: var(--fs-body, 12px) !important;
   }
 
-  /* 搜索区标签左对齐（定宽仍保证控件左缘齐） */
+  /**
+   * 搜索区标签：右对齐 + 定宽，冒号贴控件（对齐图2）
+   * 禁止左对齐——短字段名会在冒号与控件之间留出大空档（图1）
+   */
   .horizontal-form .ant-form-item-label,
   .filter-form .ant-form-item-label,
   .list-filter-inline-grid .ant-form-item-label {
-    text-align: left !important;
+    flex: 0 0 64px !important;
+    width: 64px !important;
+    max-width: 80px !important;
+    text-align: right !important;
+    padding-inline-end: 0 !important;
 
     > label {
-      justify-content: flex-start;
+      justify-content: flex-end !important;
+      height: 32px;
+      line-height: 32px;
+      color: var(--text-2, #4e5969);
+
+      &::after {
+        /* 冒号后仅留极小间距，贴近输入框 */
+        margin-inline: 2px 4px !important;
+      }
     }
   }
 }
 
-/* ListFilterBar 等同左对齐 */
+/* ListFilterBar：与 filter-card 同一套右对齐 */
 .list-filter-bar {
   .ant-form-item-label {
-    text-align: left !important;
+    flex: 0 0 64px !important;
+    width: 64px !important;
+    max-width: 80px !important;
+    text-align: right !important;
+    padding-inline-end: 0 !important;
 
     > label {
-      justify-content: flex-start;
+      justify-content: flex-end !important;
+
+      &::after {
+        margin-inline: 2px 4px !important;
+      }
     }
   }
 }

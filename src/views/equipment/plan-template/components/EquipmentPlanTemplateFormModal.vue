@@ -15,8 +15,8 @@
         <div class="section-title">基本信息</div>
         <div class="form-row-pair">
           <div class="form-row">
-            <label class="form-label required">模板名称</label>
-            <a-input v-model:value="form.name" allow-clear placeholder="请输入模板名称" />
+            <label class="form-label required">方案名称</label>
+            <a-input v-model:value="form.name" allow-clear placeholder="请输入方案名称" />
           </div>
           <div class="form-row">
             <label class="form-label required">业务类型</label>
@@ -59,17 +59,14 @@
           class="form-row form-row-last"
         >
           <label class="form-label required">适用对象</label>
-          <a-select
-            v-model:value="deviceIds"
-            mode="multiple"
-            allow-clear
-            show-search
-            placeholder="请选择设备（编码/名称）"
-            style="flex: 1; min-width: 0"
-            :options="deviceOptions"
-            :filter-option="filterDeviceOption"
-            :max-tag-count="4"
-          />
+          <div class="device-select-wrap">
+            <EquipmentDeviceMultiSelect
+              v-model="deviceIds"
+              size="small"
+              placeholder="搜索编码/名称，可多选；或点选择更多"
+              :max-tag-count="4"
+            />
+          </div>
         </div>
         <div class="form-row form-row-last remark-row">
           <label class="form-label">备注</label>
@@ -87,7 +84,7 @@
       <div class="fields-section">
         <div class="fields-header">
           <div>
-            <h4>模板项目</h4>
+            <h4>方案项目</h4>
             <div class="fields-hint">
               可从「设备指标库」选用，或点「新增指标」创建。「人工判定」时在下方配置结论选项；「全部达标
               / 关键项达标」由系统自动给出正常/异常。可勾选关键项、删除行。
@@ -122,7 +119,17 @@
                 {{ record.required ? '必填' : '非必填' }}
               </a-tag>
             </template>
-            <template v-else-if="column.key === 'standard'">
+            <template v-else-if="column.key === 'hours'">
+              {{
+                record.hours != null && record.hours !== '' && Number.isFinite(Number(record.hours))
+                  ? String(record.hours)
+                  : '—'
+              }}
+            </template>
+            <template v-else-if="column.key === 'spare'">
+              {{ record.spare || resolveSpareDisplayText(record.sparePartIds || [], '') || '—' }}
+            </template>
+            <template v-else-if="column.key === 'content' || column.key === 'standard'">
               {{ record.standardText || record.standard || '—' }}
             </template>
             <template v-else-if="column.key === 'keyForSheetPass'">
@@ -142,13 +149,13 @@
         <p v-else class="empty-hint">暂无项目，请从项目库添加</p>
       </div>
 
-      <!-- 整单合格规则 / 结论：对齐质检模板 -->
-      <div class="sheet-pass-section">
+      <!-- 整单判定：仅点检/巡检；保养为作业完成，不配置整单结论 -->
+      <div v-if="showSheetPassSection" class="sheet-pass-section">
         <div class="fields-header">
           <div>
             <h4>整单判定规则</h4>
             <div class="fields-hint">
-              配置本模板判定「正常」时对指标的约束（与上方各字段标准配合）。点检/保养执行时给出整单结论。
+              配置本方案判定「正常」时对指标的约束（与上方各字段标准配合）。点检/巡检执行时给出整单结论。
             </div>
           </div>
         </div>
@@ -206,7 +213,7 @@
 
     <EquipmentMetricLibraryPickModal
       v-model:open="pickOpen"
-      :scene="form.bizScope"
+      :scene="metricPickScene"
       :existing-items="form.fields"
       @confirm="onPickConfirm"
     />
@@ -233,7 +240,7 @@ export default { name: 'EquipmentPlanTemplateFormModal' }
 
 <script setup>
 /**
- * 设备维保模板表单：样式/适用范围/整单结论对齐质检模板；指标来自设备指标库
+ * 设备维保方案表单：样式/适用范围/整单结论对齐质检模板；指标来自设备指标库
  */
 import { computed, onActivated, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -256,15 +263,14 @@ import {
   EQUIPMENT_CONCLUSION_RESULT_OPTIONS,
   equipmentPlanBizScopeOptions,
   equipmentPlanScopeTypeOptions,
+  metricSceneForPlanBizScope,
 } from '@/mock/equipmentPlanTemplate'
 import {
   equipmentMetricTypeLabel,
   equipmentMetricTypeTagColor,
 } from '@/mock/equipmentMetricLibrary'
-import {
-  equipmentState,
-  listCategorySelectOptions,
-} from '@/store/equipmentStore'
+import { equipmentState, listCategorySelectOptions } from '@/store/equipmentStore'
+import { resolveSpareDisplayText } from '@/store/equipmentSparePartStore'
 import {
   addEquipmentPlanTemplate,
   getEquipmentPlanTemplateById,
@@ -275,6 +281,7 @@ import {
   QC_TEMPLATE_SHEET_PASS_RULE,
   QC_TEMPLATE_SHEET_PASS_RULE_OPTIONS,
 } from '@/utils/qcTemplateSheetPass'
+import EquipmentDeviceMultiSelect from '@/views/equipment/components/EquipmentDeviceMultiSelect.vue'
 import EquipmentMetricLibraryPickModal from '@/views/equipment/metric-library/components/EquipmentMetricLibraryPickModal.vue'
 
 /** 页面模式草稿 path（跨「新增指标」往返恢复） */
@@ -307,10 +314,16 @@ const isEdit = computed(() => Boolean(editingId.value))
 
 const { isActive, shellTitle, handleCancel, closeAfterSave } = useFormCreateModal(props, emit, {
   listPath: '/equipment/plan-templates',
-  getTitle: () => (isEdit.value ? '编辑设备维保模板' : '新建设备维保模板'),
+  getTitle: () => (isEdit.value ? '编辑设备维保方案' : '新建设备维保方案'),
 })
 
 const bizScopeOpts = equipmentPlanBizScopeOptions.map((v) => ({ label: v, value: v }))
+/** 巡检模板挑指标时按点巡检（scenes=点检）过滤 */
+const metricPickScene = computed(() => metricSceneForPlanBizScope(form.bizScope))
+/** 保养不做整单正常/异常判定 */
+const showSheetPassSection = computed(
+  () => form.bizScope !== EQUIPMENT_PLAN_BIZ_SCOPE.MAINTAIN,
+)
 const scopeTypeOpts = equipmentPlanScopeTypeOptions
 const sheetPassRuleOpts = QC_TEMPLATE_SHEET_PASS_RULE_OPTIONS.map((o) => ({
   ...o,
@@ -329,29 +342,33 @@ const sheetPassRuleOpts = QC_TEMPLATE_SHEET_PASS_RULE_OPTIONS.map((o) => ({
 const conclusionResultOpts = EQUIPMENT_CONCLUSION_RESULT_OPTIONS
 
 const categoryOptions = computed(() => listCategorySelectOptions())
-const deviceOptions = computed(() =>
-  (equipmentState.devices || []).map((d) => ({
-    label: `${d.code} ${d.name}`,
-    value: d.id,
-  })),
-)
 
-const fieldColumns = [
-  { title: '#', key: 'index', width: 48, align: 'center' },
-  { title: '编码', dataIndex: 'code', width: 120 },
-  { title: '名称', dataIndex: 'name', width: 140, ellipsis: true },
-  { title: '类型', key: 'type', width: 100 },
-  { title: '必填', key: 'required', width: 80, align: 'center' },
-  { title: '合格标准', key: 'standard', width: 140, ellipsis: true },
-  { title: '关键项', key: 'keyForSheetPass', width: 72, align: 'center' },
-  { title: '操作', key: 'action', width: 80 },
-]
-
-function filterDeviceOption(input, option) {
-  return String(option?.label || '')
-    .toLowerCase()
-    .includes(String(input || '').toLowerCase())
-}
+const fieldColumns = computed(() => {
+  if (!showSheetPassSection.value) {
+    // 保养方案：列与指标库保养字段对齐
+    return [
+      { title: '#', key: 'index', width: 48, align: 'center' },
+      { title: '编码', dataIndex: 'code', width: 110 },
+      { title: '保养项目', dataIndex: 'name', width: 140, ellipsis: true },
+      { title: '保养类型', dataIndex: 'maintainType', width: 110 },
+      { title: '标准工时(h)', key: 'hours', width: 110, align: 'right' },
+      { title: '备件需求', key: 'spare', width: 120, ellipsis: true },
+      { title: '保养内容', key: 'content', width: 180, ellipsis: true },
+      { title: '操作', key: 'action', width: 80 },
+    ]
+  }
+  const cols = [
+    { title: '#', key: 'index', width: 48, align: 'center' },
+    { title: '编码', dataIndex: 'code', width: 120 },
+    { title: '名称', dataIndex: 'name', width: 140, ellipsis: true },
+    { title: '类型', key: 'type', width: 100 },
+    { title: '必填', key: 'required', width: 80, align: 'center' },
+    { title: '合格标准', key: 'standard', width: 140, ellipsis: true },
+  ]
+  cols.push({ title: '关键项', key: 'keyForSheetPass', width: 72, align: 'center' })
+  cols.push({ title: '操作', key: 'action', width: 80 })
+  return cols
+})
 
 function emptyForm() {
   const qScope = String(route.query.bizScope || '').trim()
@@ -475,7 +492,7 @@ function injectFieldById(fieldId) {
   if (!id) return false
   const { added } = pickMetricsIntoPlanFields([id], form.fields, form.bizScope)
   if (!added.length) {
-    message.warning('新建项目未找到或已在模板中')
+    message.warning('新建项目未找到或已在方案中')
     return false
   }
   form.fields.push(...added)
@@ -620,7 +637,7 @@ onActivated(() => {
 
 function handleSave() {
   if (!String(form.name || '').trim()) {
-    message.warning('请输入模板名称')
+    message.warning('请输入方案名称')
     return
   }
   if (!form.bizScope) {
@@ -639,15 +656,19 @@ function handleSave() {
     message.warning('请至少添加一个项目')
     return
   }
-  if (form.sheetPassRule === 'keyFields' && !form.fields.some((f) => f.keyForSheetPass)) {
-    message.warning('请至少勾选一个关键项')
-    return
-  }
-  if (form.sheetPassRule === 'manual') {
-    const opts = (form.sheetConclusionOptionItems || []).filter((o) => String(o.value || '').trim())
-    if (!opts.length) {
-      message.warning('请配置结论选项')
+  if (showSheetPassSection.value) {
+    if (form.sheetPassRule === 'keyFields' && !form.fields.some((f) => f.keyForSheetPass)) {
+      message.warning('请至少勾选一个关键项')
       return
+    }
+    if (form.sheetPassRule === 'manual') {
+      const opts = (form.sheetConclusionOptionItems || []).filter((o) =>
+        String(o.value || '').trim(),
+      )
+      if (!opts.length) {
+        message.warning('请配置结论选项')
+        return
+      }
     }
   }
   saving.value = true
@@ -668,7 +689,7 @@ function handleSave() {
       return
     }
     message.success(
-      isEdit.value ? '模板已更新' : `已创建 ${res.template.code}，请在列表完成启用。`,
+      isEdit.value ? '方案已更新' : `已创建 ${res.template.code}，请在列表完成启用。`,
     )
     emit('saved', res.template)
     closeAfterSave()
@@ -721,6 +742,11 @@ function handleSave() {
 
 .form-row-last {
   margin-bottom: 12px;
+}
+
+.device-select-wrap {
+  flex: 1;
+  min-width: 0;
 }
 
 .form-label {

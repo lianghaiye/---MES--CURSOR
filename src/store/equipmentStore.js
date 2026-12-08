@@ -18,14 +18,34 @@ import {
   normalizeMaintainItem,
   normalizeMaintainPlan,
   normalizeSchedule,
+  normalizeCheckOrder,
+  normalizeMaintainOrder,
   EQUIPMENT_CATEGORY_OPTIONS,
   EQUIPMENT_STATUS,
   INSPECTION_TASK_STATUS,
+  CHECK_ITEM_CONCLUSION,
+  CHECK_SHEET_CONCLUSION,
   MAINTAIN_ORDER_STATUS,
+  EQUIPMENT_ORDER_STATUS,
+  CHECK_ORDER_SOURCE,
   REPAIR_STATUS,
+  normalizeRepairStatus,
+  isCheckLineExecuted,
+  resolveCheckSheetConclusion,
   CALENDAR_DAY_TYPE,
+  SCHEDULE_ASSIGN_TYPE,
+  SCHEDULE_CALENDAR_POLICY,
   SCHEDULE_KIND,
+  isScheduleDueOnDate,
+  rollupOrderStatusFromLines,
+  buildDefaultScheduleName,
+  CALENDAR_TASK_STATUS,
+  CALENDAR_TASK_STATUS_RANK,
+  createDefaultCalendarPolicy,
+  normalizeCalendarPolicy,
+  resolveCalendarDayTypeByPolicy,
 } from '@/mock/equipmentSeed'
+import { getEmployeeGroupById } from '@/store/employeeGroupStore'
 import { libraryFieldToEquipmentPlanItem } from '@/mock/equipmentMetricLibrary'
 import {
   getEquipmentMetricFieldById,
@@ -35,16 +55,18 @@ import {
   getEquipmentPlanTemplateById,
   listEnabledInspectionPlanAsStandards,
   listEnabledMaintainPlansFromTemplates,
+  listEnabledPatrolPlanAsStandards,
 } from '@/store/equipmentPlanTemplateStore'
 import {
+  EQUIPMENT_PLAN_BIZ_SCOPE,
   equipmentPlanMatchesDevice,
   planTemplateToLegacyStandard,
 } from '@/mock/equipmentPlanTemplate'
 
 const STORAGE_KEY = 'i_doms_equipment_v1'
 const SEED_VERSION_KEY = 'i_doms_equipment_seed_v'
-/** v5：点检/保养项合并为设备指标库（指标库另有独立 seed） */
-const CURRENT_SEED_VERSION = '5'
+/** v17：头状态已作废；保养结论筛选；维修详情 */
+const CURRENT_SEED_VERSION = '17'
 
 function nowText() {
   return dayjs().format('YYYY-MM-DD HH:mm:ss')
@@ -72,15 +94,19 @@ function buildSeed() {
     devices,
     inspectionItems: createInspectionItemSeed(),
     standards,
-    inspectionTasks: createInspectionTaskSeed(devices, standards),
+    inspectionTasks: createInspectionTaskSeed(devices, standards).map(normalizeCheckOrder),
     maintainItems: createMaintainItemSeed(),
     maintainPlans: createMaintainPlanSeed(),
-    maintainOrders: createMaintainOrderSeed(devices),
-    repairOrders: createRepairOrderSeed(devices),
+    maintainOrders: createMaintainOrderSeed(devices).map(normalizeMaintainOrder),
+      repairOrders: createRepairOrderSeed(devices).map((r) => ({
+        ...r,
+        status: normalizeRepairStatus(r.status),
+      })),
     schedules: createScheduleSeed(),
     scheduleLogs: [],
-    // date -> 生产日|休息日|停线日；未配置默认：周末休息、工作日生产
+    // date -> 生产日|休息日|停线日（手工覆盖）；常规规则见 calendarPolicy
     calendarDays: {},
+    calendarPolicy: createDefaultCalendarPolicy(),
   }
 }
 
@@ -93,14 +119,18 @@ function loadInitial() {
       devices: (stored.devices || []).map(normalizeDevice),
       inspectionItems: (stored.inspectionItems || []).map(normalizeInspectionItem),
       standards: (stored.standards || []).map(normalizeInspectionStandard),
-      inspectionTasks: stored.inspectionTasks || [],
+      inspectionTasks: (stored.inspectionTasks || []).map(normalizeCheckOrder),
       maintainItems: (stored.maintainItems || []).map(normalizeMaintainItem),
       maintainPlans: (stored.maintainPlans || []).map(normalizeMaintainPlan),
-      maintainOrders: stored.maintainOrders || [],
-      repairOrders: stored.repairOrders || [],
+      maintainOrders: (stored.maintainOrders || []).map(normalizeMaintainOrder),
+      repairOrders: (stored.repairOrders || []).map((r) => ({
+        ...r,
+        status: normalizeRepairStatus(r.status),
+      })),
       schedules: (stored.schedules || []).map(normalizeSchedule),
       scheduleLogs: stored.scheduleLogs || [],
       calendarDays: stored.calendarDays || {},
+      calendarPolicy: normalizeCalendarPolicy(stored.calendarPolicy || createDefaultCalendarPolicy()),
     }
   }
   return buildSeed()
@@ -121,6 +151,7 @@ export const equipmentState = reactive({
   schedules: initial.schedules,
   scheduleLogs: initial.scheduleLogs,
   calendarDays: initial.calendarDays,
+  calendarPolicy: initial.calendarPolicy || createDefaultCalendarPolicy(),
 })
 
 // 指标库删除前校验：是否被点检/保养方案 itemIds 引用（须在 equipmentState 就绪后注册）
@@ -146,6 +177,7 @@ function persist() {
       schedules: equipmentState.schedules,
       scheduleLogs: equipmentState.scheduleLogs,
       calendarDays: equipmentState.calendarDays,
+      calendarPolicy: equipmentState.calendarPolicy,
     }),
   )
   localStorage.setItem(SEED_VERSION_KEY, CURRENT_SEED_VERSION)
@@ -189,36 +221,32 @@ export function getEquipmentOverview() {
   const activeTotal = Math.max(devices.length - scrapped, 1)
   const intactRate = Math.round((inUse / activeTotal) * 100)
 
-  const todayInsp = equipmentState.inspectionTasks.filter((t) => t.planDate === today)
-  const inspDone = todayInsp.filter(
-    (t) =>
-      t.status === INSPECTION_TASK_STATUS.DONE || t.status === INSPECTION_TASK_STATUS.ABNORMAL,
-  ).length
-  const inspPending = todayInsp.filter((t) => t.status === INSPECTION_TASK_STATUS.PENDING).length
-  const inspTotal = todayInsp.length
+  const todayInspLines = listCheckOrderLines().filter((l) => l.planDate === today)
+  const inspDone = todayInspLines.filter((t) => isCheckLineExecuted(t.status)).length
+  const inspPending = todayInspLines.filter((t) => t.status === INSPECTION_TASK_STATUS.PENDING).length
+  const inspTotal = todayInspLines.length
 
-  const todayMaintain = equipmentState.maintainOrders.filter(
-    (o) => o.planDate === today || String(o.executedAt || '').startsWith(today),
-  )
-  // 无今日计划日的也把待执行算进今日待办口径
-  const maintainPendingAll = equipmentState.maintainOrders.filter(
-    (o) => o.status === MAINTAIN_ORDER_STATUS.PENDING,
-  )
-  const maintainDoneToday = equipmentState.maintainOrders.filter(
+  const maintainLines = listMaintainOrderLines()
+  const maintainPendingAll = maintainLines.filter((o) => o.status === MAINTAIN_ORDER_STATUS.PENDING)
+  const maintainDoneToday = maintainLines.filter(
     (o) => o.status === MAINTAIN_ORDER_STATUS.DONE && String(o.executedAt || '').startsWith(today),
   ).length
   const maintainPending = maintainPendingAll.length
   const maintainTotal = maintainDoneToday + maintainPending
 
-  const abnormalTasks = equipmentState.inspectionTasks.filter(
+  const abnormalTasks = listCheckOrderLines().filter(
     (t) => t.status === INSPECTION_TASK_STATUS.ABNORMAL,
   )
+  const impactProductionAlerts = listCheckOrderLines().filter(
+    (t) => t.status === INSPECTION_TASK_STATUS.ABNORMAL && t.affectProduction,
+  )
   const closedFromAbnormal = equipmentState.repairOrders.filter(
-    (r) => r.source === '点检异常' && r.status === REPAIR_STATUS.CLOSED,
+    (r) =>
+      (r.source === '点检异常' || r.source === '巡检异常') && r.status === REPAIR_STATUS.CLOSED,
   ).length
   const openAbnormalRepairs = equipmentState.repairOrders.filter(
     (r) =>
-      r.source === '点检异常' &&
+      (r.source === '点检异常' || r.source === '巡检异常') &&
       r.status !== REPAIR_STATUS.CLOSED,
   ).length
   const loopTotal = Math.max(abnormalTasks.length, closedFromAbnormal + openAbnormalRepairs)
@@ -232,23 +260,37 @@ export function getEquipmentOverview() {
     (r) => r.status !== REPAIR_STATUS.CLOSED,
   )
   const pendingRepair = openRepairs.filter((r) => r.status === REPAIR_STATUS.PENDING).length
+  const faultDevices = devices.filter((d) => d.status === EQUIPMENT_STATUS.FAULT).length
 
-  // 最近动态：点检完成 / 保养完成 / 报修，按时间倒序取 4 条
+  // 最近动态：点检完成 / 保养完成 / 报修，按时间倒序取 4 条（按明细行）
   const activities = []
-  equipmentState.inspectionTasks
+  listCheckOrderLines()
     .filter((t) => t.executedAt)
     .forEach((t) => {
+      const tag =
+        t.status === INSPECTION_TASK_STATUS.ABNORMAL
+          ? t.affectProduction
+            ? '影响生产'
+            : '异常'
+          : t.status === INSPECTION_TASK_STATUS.WATCH
+            ? '待观察'
+            : '已完成'
+      const tagColor =
+        t.status === INSPECTION_TASK_STATUS.ABNORMAL
+          ? 'error'
+          : t.status === INSPECTION_TASK_STATUS.WATCH
+            ? 'warning'
+            : 'success'
       activities.push({
         who: t.executor || '操作工',
         text: `扫码点检 ${t.deviceCode}`,
         time: t.executedAt,
-        tag:
-          t.status === INSPECTION_TASK_STATUS.ABNORMAL ? '异常' : '已完成',
-        tagColor: t.status === INSPECTION_TASK_STATUS.ABNORMAL ? 'warning' : 'success',
+        tag,
+        tagColor,
         sort: t.executedAt,
       })
     })
-  equipmentState.maintainOrders
+  listMaintainOrderLines()
     .filter((o) => o.executedAt)
     .forEach((o) => {
       activities.push({
@@ -265,8 +307,8 @@ export function getEquipmentOverview() {
       who: r.reporter || '报修人',
       text: `扫码报修 ${r.deviceCode}`,
       time: r.reportedAt || r.createdAt,
-      tag: r.status === REPAIR_STATUS.CLOSED ? '已关闭' : '已转工单',
-      tagColor: r.status === REPAIR_STATUS.CLOSED ? 'default' : 'processing',
+      tag: r.status === REPAIR_STATUS.CLOSED ? '已完成' : '已转工单',
+      tagColor: r.status === REPAIR_STATUS.CLOSED ? 'success' : 'processing',
       sort: r.reportedAt || r.createdAt,
     })
   })
@@ -277,6 +319,7 @@ export function getEquipmentOverview() {
     inUse,
     idle,
     repairing,
+    fault: faultDevices,
     scrapped,
     intactRate,
     qrCovered: devices.filter((d) => d.code).length,
@@ -294,6 +337,8 @@ export function getEquipmentOverview() {
     pendingRepair,
     openRepairCount: openRepairs.length,
     openRepairs: openRepairs.slice(0, 5),
+    impactProductionAlerts: impactProductionAlerts.slice(0, 8),
+    impactProductionCount: impactProductionAlerts.length,
     recentActivities: activities.slice(0, 4),
     updatedAt: dayjs().format('MM-DD HH:mm'),
   }
@@ -305,6 +350,8 @@ export function listDevices(filters = {}) {
     .trim()
     .toUpperCase()
   const name = String(filters.name || '').trim()
+  const model = String(filters.model || '').trim()
+  const responsible = String(filters.responsible || '').trim()
   const status = filters.status
   const category = filters.category
   return equipmentState.devices.filter((d) => {
@@ -316,6 +363,8 @@ export function listDevices(filters = {}) {
     )
       return false
     if (name && !String(d.name || '').includes(name)) return false
+    if (model && !String(d.model || '').includes(model)) return false
+    if (responsible && !String(d.responsible || '').includes(responsible)) return false
     if (status && d.status !== status) return false
     if (category && d.category !== category) return false
     return true
@@ -368,10 +417,10 @@ export function deleteDevice(id) {
   const idx = equipmentState.devices.findIndex((d) => d.id === id)
   if (idx < 0) return { ok: false, message: '设备不存在' }
   const linked =
-    equipmentState.inspectionTasks.some(
+    listCheckOrderLines().some(
       (t) => t.deviceId === id && t.status === INSPECTION_TASK_STATUS.PENDING,
     ) ||
-    equipmentState.maintainOrders.some(
+    listMaintainOrderLines().some(
       (t) => t.deviceId === id && t.status === MAINTAIN_ORDER_STATUS.PENDING,
     ) ||
     equipmentState.repairOrders.some((t) => t.deviceId === id && t.status !== REPAIR_STATUS.CLOSED)
@@ -440,15 +489,261 @@ export function deleteInspectionStandard(id) {
   return { ok: true }
 }
 
-/* ---------- 点检任务 ---------- */
-export function listInspectionTasks(filters = {}) {
+/* ---------- 点检 / 巡检工单（头 + 设备明细；bizScope 区分，缺省=点检） ---------- */
+function taskBizScope(t) {
+  return t?.bizScope === EQUIPMENT_PLAN_BIZ_SCOPE.PATROL
+    ? EQUIPMENT_PLAN_BIZ_SCOPE.PATROL
+    : EQUIPMENT_PLAN_BIZ_SCOPE.INSP
+}
+
+function syncCheckOrderHeader(order) {
+  if (!order) return
+  const lines = order.lines || []
+  order.lineCount = lines.length
+  order.doneCount = lines.filter((l) => isCheckLineExecuted(l.status)).length
+  order.status = rollupOrderStatusFromLines(lines)
+  order.taskNo = order.orderNo || order.taskNo
+}
+
+function sameAssignee(order, opts = {}) {
+  const at =
+    opts.assignType ||
+    (opts.groupId ? SCHEDULE_ASSIGN_TYPE.GROUP : SCHEDULE_ASSIGN_TYPE.PERSON)
+  const orderAt = order.assignType || SCHEDULE_ASSIGN_TYPE.PERSON
+  if (at !== orderAt) return false
+  if (at === SCHEDULE_ASSIGN_TYPE.GROUP) {
+    return String(order.groupId || '') === String(opts.groupId || '')
+  }
+  // 指定人员 / 设备负责人：均按头上执行人聚合
+  return String(order.executor || '') === String(opts.executor || '')
+}
+
+function findOrCreateCheckOrderHeader({
+  planDate,
+  bizScope,
+  assignType,
+  executor,
+  groupId,
+  groupName,
+  scheduleId,
+  operator,
+  remark,
+  taskSource,
+}) {
+  const at =
+    assignType ||
+    (groupId ? SCHEDULE_ASSIGN_TYPE.GROUP : SCHEDULE_ASSIGN_TYPE.PERSON)
+  const open = equipmentState.inspectionTasks.find(
+    (o) =>
+      o.planDate === planDate &&
+      taskBizScope(o) === bizScope &&
+      sameAssignee(o, { assignType: at, executor, groupId }) &&
+      (o.status === EQUIPMENT_ORDER_STATUS.PENDING ||
+        o.status === EQUIPMENT_ORDER_STATUS.PARTIAL) &&
+      (!scheduleId || !o.scheduleId || o.scheduleId === scheduleId),
+  )
+  if (open) return open
+  taskSeq += 1
+  const isPatrol = bizScope === EQUIPMENT_PLAN_BIZ_SCOPE.PATROL
+  const orderNo = nextNo(isPatrol ? 'XJ' : 'DJ', taskSeq)
+  const source =
+    taskSource ||
+    (scheduleId ? CHECK_ORDER_SOURCE.SCHEDULE : CHECK_ORDER_SOURCE.MANUAL)
+  const header = normalizeCheckOrder({
+    id: `eq-it-ord-${Date.now()}-${taskSeq}`,
+    orderNo,
+    taskNo: orderNo,
+    bizScope,
+    planDate,
+    assignType: at,
+    executor:
+      at === SCHEDULE_ASSIGN_TYPE.GROUP
+        ? ''
+        : executor || '',
+    groupId: at === SCHEDULE_ASSIGN_TYPE.GROUP ? groupId || '' : '',
+    groupName: at === SCHEDULE_ASSIGN_TYPE.GROUP ? groupName || '' : '',
+    status: EQUIPMENT_ORDER_STATUS.PENDING,
+    scheduleId: scheduleId || '',
+    taskSource: source,
+    lines: [],
+    remark: remark || '',
+    createdAt: nowText(),
+    creator: operator || 'admin1',
+  })
+  equipmentState.inspectionTasks.unshift(header)
+  return header
+}
+
+function addCheckOrderLine(header, device, std) {
+  if (!header.lines) header.lines = []
+  const existsPending = header.lines.some(
+    (l) =>
+      l.deviceId === device.id &&
+      l.standardId === std.id &&
+      l.status === INSPECTION_TASK_STATUS.PENDING,
+  )
+  if (existsPending) return false
+  // 同日同派工其它开放工单也不重复
+  const dup = listCheckOrderLines().some(
+    (l) =>
+      l.planDate === header.planDate &&
+      taskBizScope(l) === taskBizScope(header) &&
+      l.deviceId === device.id &&
+      l.standardId === std.id &&
+      l.status === INSPECTION_TASK_STATUS.PENDING,
+  )
+  if (dup) return false
+  header.lines.push({
+    id: `eq-it-line-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    orderId: header.id,
+    deviceId: device.id,
+    deviceCode: device.code,
+    deviceName: device.name,
+    standardId: std.id,
+    standardName: std.name,
+    status: INSPECTION_TASK_STATUS.PENDING,
+    executor: '',
+    executedAt: '',
+    results: [],
+    remark: '',
+  })
+  return true
+}
+
+function assignTextOfOrder(order) {
+  if (!order) return '—'
+  if (order.assignType === SCHEDULE_ASSIGN_TYPE.GROUP) {
+    return order.groupName || order.groupId || '—'
+  }
+  if (order.assignType === SCHEDULE_ASSIGN_TYPE.DEVICE_OWNER) {
+    return order.executor ? `负责人：${order.executor}` : '设备负责人'
+  }
+  return order.executor || '—'
+}
+
+/** 展平点检/巡检明细行（带上头字段 + 台账快照） */
+export function listCheckOrderLines(orderId) {
+  const deviceMap = new Map((equipmentState.devices || []).map((d) => [d.id, d]))
+  const out = []
+  for (const o of equipmentState.inspectionTasks) {
+    if (orderId && o.id !== orderId) continue
+    for (const l of o.lines || []) {
+      const device = deviceMap.get(l.deviceId) || null
+      out.push({
+        ...l,
+        orderId: o.id,
+        orderNo: o.orderNo || o.taskNo,
+        planDate: o.planDate,
+        bizScope: taskBizScope(o),
+        orderStatus: o.status,
+        assignText: assignTextOfOrder(o),
+        assignType: o.assignType,
+        executor: o.executor,
+        groupName: o.groupName,
+        taskSource: o.taskSource || CHECK_ORDER_SOURCE.OTHER,
+        orderRemark: o.remark || '',
+        scheduleId: o.scheduleId || '',
+        creator: o.creator || '—',
+        createdAt: o.createdAt || '',
+        deviceCategory: device?.category || '',
+        deviceModel: device?.model || '',
+        deviceWorkshop: device?.workshop || '',
+        deviceStatus: device?.status || '',
+        lineStatus: l.status,
+        affectProduction: !!l.affectProduction,
+        severeAbnormal: !!l.severeAbnormal,
+        markAsWatch: !!l.markAsWatch,
+        sheetConclusion: l.sheetConclusion || '',
+        disposition: l.disposition || '',
+        repairOrderId: l.repairOrderId || '',
+        repairOrderNo: l.repairOrderNo || '',
+      })
+    }
+  }
+  return out
+}
+
+/** 列表筛选用：与展示一致的点巡结论 */
+function resolveLineSheetConclusionForFilter(row = {}) {
+  if (row.sheetConclusion) return row.sheetConclusion
+  if (row.lineStatus === INSPECTION_TASK_STATUS.PENDING || !row.lineStatus) return ''
+  if (row.disposition === 'repair' || row.repairOrderNo) {
+    return resolveCheckSheetConclusion({
+      hasAbnormal: true,
+      createRepair: true,
+      affectProduction: !!row.affectProduction,
+      severeAbnormal: !!row.severeAbnormal,
+    })
+  }
+  if (row.markAsWatch || row.disposition === 'watch') return CHECK_SHEET_CONCLUSION.WATCH
+  if (row.lineStatus === INSPECTION_TASK_STATUS.ABNORMAL) return CHECK_SHEET_CONCLUSION.ABNORMAL
+  if (row.lineStatus === INSPECTION_TASK_STATUS.WATCH) return CHECK_SHEET_CONCLUSION.WATCH
+  if (row.lineStatus === INSPECTION_TASK_STATUS.DONE) return CHECK_SHEET_CONCLUSION.OK
+  return ''
+}
+
+function matchCreatedAtRange(createdAt, range) {
+  if (!Array.isArray(range) || range.length !== 2 || !range[0] || !range[1]) return true
+  const day = String(createdAt || '').slice(0, 10)
+  if (!day) return false
+  return day >= range[0] && day <= range[1]
+}
+
+/**
+ * 点检/巡检明细列表（一行一台设备）
+ * filters: keyword / status / lineStatus / sheetConclusion / planDate / taskSource / creator / createdAtRange
+ */
+function filterCheckOrderLines(filters = {}, bizScope = EQUIPMENT_PLAN_BIZ_SCOPE.INSP) {
   const keyword = String(filters.keyword || '').trim()
-  return equipmentState.inspectionTasks.filter((t) => {
-    if (filters.status && t.status !== filters.status) return false
-    if (filters.planDate && t.planDate !== filters.planDate) return false
+  const creator = String(filters.creator || '').trim()
+  return listCheckOrderLines().filter((row) => {
+    if (row.bizScope !== bizScope) return false
+    // 任务状态：历史「异常」头状态按「已完成」匹配
+    if (filters.status) {
+      if (filters.status === EQUIPMENT_ORDER_STATUS.DONE) {
+        if (
+          row.orderStatus !== EQUIPMENT_ORDER_STATUS.DONE &&
+          row.orderStatus !== EQUIPMENT_ORDER_STATUS.ABNORMAL
+        ) {
+          return false
+        }
+      } else if (row.orderStatus !== filters.status) {
+        return false
+      }
+    }
+    // 明细执行状态：仅「待执行 / 已完成」（已完成 = 非待执行）
+    if (filters.lineStatus === '待执行') {
+      if (row.lineStatus !== '待执行') return false
+    } else if (filters.lineStatus === '作废') {
+      if (row.lineStatus !== INSPECTION_TASK_STATUS.VOIDED) return false
+    } else if (filters.lineStatus === '已完成') {
+      if (
+        row.lineStatus === '待执行' ||
+        !row.lineStatus ||
+        row.lineStatus === INSPECTION_TASK_STATUS.VOIDED
+      ) {
+        return false
+      }
+    } else if (filters.lineStatus && row.lineStatus !== filters.lineStatus) {
+      return false
+    }
+    if (filters.sheetConclusion) {
+      const conclusion = resolveLineSheetConclusionForFilter(row)
+      if (filters.sheetConclusion === CHECK_SHEET_CONCLUSION.REPAIR) {
+        if (!String(conclusion).startsWith('维修')) return false
+      } else if (conclusion !== filters.sheetConclusion) {
+        return false
+      }
+    }
+    if (filters.planDate && row.planDate !== filters.planDate) return false
+    if (filters.taskSource && row.taskSource !== filters.taskSource) return false
+    if (creator && !String(row.creator || '').includes(creator)) return false
+    if (!matchCreatedAtRange(row.createdAt, filters.createdAtRange)) return false
     if (
       keyword &&
-      !`${t.taskNo}${t.deviceCode}${t.deviceName}${t.standardName}`.includes(keyword)
+      !`${row.orderNo || ''}${row.assignText || ''}${row.deviceCode || ''}${row.deviceName || ''}${row.creator || ''}`.includes(
+        keyword,
+      )
     ) {
       return false
     }
@@ -456,17 +751,246 @@ export function listInspectionTasks(filters = {}) {
   })
 }
 
-/** 解析某日生产日历类型；未配置时：周六日=休息日，其余=生产日 */
+export function listInspectionTaskLines(filters = {}) {
+  return filterCheckOrderLines(filters, EQUIPMENT_PLAN_BIZ_SCOPE.INSP)
+}
+
+export function listPatrolTaskLines(filters = {}) {
+  return filterCheckOrderLines(filters, EQUIPMENT_PLAN_BIZ_SCOPE.PATROL)
+}
+
+/** 异常明细是否已有未关闭的同源维修单 */
+export function findOpenRepairForCheckLine(lineId) {
+  const meta = getCheckOrderLineById(lineId)
+  if (!meta) return null
+  const isPatrol = meta.bizScope === EQUIPMENT_PLAN_BIZ_SCOPE.PATROL
+  const source = isPatrol ? '巡检异常' : '点检异常'
+  const orderNo = meta.orderNo || ''
+  return (
+    (equipmentState.repairOrders || []).find(
+      (r) =>
+        r.deviceId === meta.deviceId &&
+        r.source === source &&
+        r.status !== REPAIR_STATUS.CLOSED &&
+        (!orderNo || String(r.faultDesc || '').includes(orderNo)),
+    ) || null
+  )
+}
+
+/** 异常明细转报修（已有未关闭单则直接返回） */
+export function createRepairFromCheckLine(lineId, operator = 'admin1') {
+  const meta = getCheckOrderLineById(lineId)
+  if (!meta) return { ok: false, message: '明细不存在' }
+  if (meta.status !== INSPECTION_TASK_STATUS.ABNORMAL) {
+    return { ok: false, message: '仅异常明细可转报修' }
+  }
+  const existed = findOpenRepairForCheckLine(lineId)
+  if (existed) {
+    const line = meta._order?.lines?.find((l) => l.id === lineId)
+    if (line && !line.repairOrderNo) {
+      line.repairOrderId = existed.id
+      line.repairOrderNo = existed.orderNo
+      line.disposition = 'repair'
+      if (
+        !line.sheetConclusion ||
+        line.sheetConclusion === CHECK_SHEET_CONCLUSION.ABNORMAL
+      ) {
+        line.sheetConclusion = resolveCheckSheetConclusion({
+          hasAbnormal: true,
+          createRepair: true,
+          affectProduction: !!line.affectProduction,
+          severeAbnormal: !!line.severeAbnormal,
+        })
+      }
+    }
+    return { ok: true, order: existed, existed: true }
+  }
+  const isPatrol = meta.bizScope === EQUIPMENT_PLAN_BIZ_SCOPE.PATROL
+  const abnormalNames = (meta.results || [])
+    .filter((r) => !r.ok)
+    .map((r) => r.name)
+    .join('、')
+  const res = addRepairOrder(
+    {
+      deviceId: meta.deviceId,
+      source: isPatrol ? '巡检异常' : '点检异常',
+      sourceOrderNo: meta.orderNo || '',
+      faultDesc: `${isPatrol ? '巡检' : '点检'} ${meta.orderNo || ''} / ${meta.deviceCode || ''} 异常项：${abnormalNames || '见点检结果'}`,
+      reporter: meta.executor || operator,
+      checkLineId: lineId,
+      checkOrderId: meta.orderId,
+    },
+    operator,
+  )
+  if (res.ok) {
+    const line = meta._order?.lines?.find((l) => l.id === lineId)
+    if (line) {
+      line.repairOrderId = res.order.id
+      line.repairOrderNo = res.order.orderNo
+      line.disposition = 'repair'
+      line.sheetConclusion = resolveCheckSheetConclusion({
+        hasAbnormal: true,
+        createRepair: true,
+        affectProduction: !!line.affectProduction,
+        severeAbnormal: !!line.severeAbnormal,
+      })
+    }
+  }
+  return res
+}
+
+export function getCheckOrderById(id) {
+  return equipmentState.inspectionTasks.find((t) => t.id === id) || null
+}
+
+export function getCheckOrderLineById(lineId) {
+  for (const o of equipmentState.inspectionTasks) {
+    const line = (o.lines || []).find((l) => l.id === lineId)
+    if (line) {
+      return {
+        ...line,
+        orderId: o.id,
+        orderNo: o.orderNo || o.taskNo,
+        planDate: o.planDate,
+        bizScope: taskBizScope(o),
+        _order: o,
+      }
+    }
+  }
+  return null
+}
+
+function filterCheckOrders(filters = {}, bizScope = EQUIPMENT_PLAN_BIZ_SCOPE.INSP) {
+  const keyword = String(filters.keyword || '').trim()
+  return equipmentState.inspectionTasks.filter((t) => {
+    if (taskBizScope(t) !== bizScope) return false
+    if (filters.status && t.status !== filters.status) return false
+    if (filters.planDate && t.planDate !== filters.planDate) return false
+    if (
+      keyword &&
+      !`${t.orderNo || t.taskNo}${t.executor || ''}${t.groupName || ''}`.includes(keyword)
+    ) {
+      return false
+    }
+    return true
+  })
+}
+
+export function listInspectionTasks(filters = {}) {
+  return filterCheckOrders(filters, EQUIPMENT_PLAN_BIZ_SCOPE.INSP)
+}
+
+export function listPatrolTasks(filters = {}) {
+  return filterCheckOrders(filters, EQUIPMENT_PLAN_BIZ_SCOPE.PATROL)
+}
+
+/** 解析某日生产日历类型：手工覆盖 > 日历规则（停线优先于休息）> 生产日 */
 export function getCalendarDayType(dateStr) {
   const key = dateStr || dayjs().format('YYYY-MM-DD')
   if (equipmentState.calendarDays[key]) return equipmentState.calendarDays[key]
-  const d = dayjs(key).day()
-  return d === 0 || d === 6 ? CALENDAR_DAY_TYPE.REST : CALENDAR_DAY_TYPE.WORK
+  return resolveCalendarDayTypeByPolicy(key, equipmentState.calendarPolicy)
 }
 
-/** 仅生产日允许自动生成点检；休息日跳过，停线日顺延到下个生产日由人工再点 */
+export function getCalendarPolicy() {
+  return normalizeCalendarPolicy(equipmentState.calendarPolicy || createDefaultCalendarPolicy())
+}
+
+/**
+ * 保存统一日历规则
+ * @param {object} payload
+ * @param {{ clearOverrides?: boolean }} [opts] clearOverrides=true 时清空全部手工日
+ */
+export function updateCalendarPolicy(payload = {}, opts = {}) {
+  equipmentState.calendarPolicy = normalizeCalendarPolicy({
+    ...(equipmentState.calendarPolicy || {}),
+    ...payload,
+  })
+  if (opts.clearOverrides) {
+    equipmentState.calendarDays = {}
+  }
+  return { ok: true, policy: getCalendarPolicy() }
+}
+
+/** 清除指定月份的手工覆盖（保留规则） */
+export function clearCalendarOverridesInMonth(month = dayjs()) {
+  const start = dayjs(month).startOf('month')
+  const end = dayjs(month).endOf('month')
+  let removed = 0
+  Object.keys(equipmentState.calendarDays || {}).forEach((key) => {
+    const d = dayjs(key)
+    if (d.isBefore(start, 'day') || d.isAfter(end, 'day')) return
+    delete equipmentState.calendarDays[key]
+    removed += 1
+  })
+  return { ok: true, removed }
+}
+
+/** 仅生产日允许落库计划日；休息日/停线日（假日可标休息）按规则 skip 或 postpone */
 export function isScheduleGenerateDay(dateStr) {
   return getCalendarDayType(dateStr) === CALENDAR_DAY_TYPE.WORK
+}
+
+/** 下一生产日（最多向后看 60 天） */
+export function findNextWorkDay(dateStr, maxLook = 60) {
+  let d = dayjs(dateStr || undefined).add(1, 'day')
+  for (let i = 0; i < maxLook; i += 1) {
+    const key = d.format('YYYY-MM-DD')
+    if (isScheduleGenerateDay(key)) return key
+    d = d.add(1, 'day')
+  }
+  return dayjs(dateStr || undefined)
+    .add(1, 'day')
+    .format('YYYY-MM-DD')
+}
+
+/**
+ * 按规则日历策略解析本次生成的计划日
+ * - 生产日：计划日=当天
+ * - 非生产日 + skip：跳过
+ * - 非生产日 + postpone：计划日=下一生产日
+ */
+export function resolveSchedulePlanDate(schedule = {}, runDate = dayjs()) {
+  const today = dayjs(runDate).format('YYYY-MM-DD')
+  const type = getCalendarDayType(today)
+  const policy =
+    schedule.calendarPolicy === SCHEDULE_CALENDAR_POLICY.SKIP
+      ? SCHEDULE_CALENDAR_POLICY.SKIP
+      : SCHEDULE_CALENDAR_POLICY.POSTPONE
+
+  if (isScheduleGenerateDay(today)) {
+    return { skipped: false, planDate: today, postponed: false, message: '' }
+  }
+  if (policy === SCHEDULE_CALENDAR_POLICY.SKIP) {
+    return {
+      skipped: true,
+      planDate: '',
+      postponed: false,
+      message: `今日为「${type}」，按规则跳过任务生成`,
+    }
+  }
+  const next = findNextWorkDay(today)
+  return {
+    skipped: false,
+    planDate: next,
+    postponed: true,
+    fromDate: today,
+    message: `今日为「${type}」，任务顺延至 ${next}`,
+  }
+}
+
+/** 生产日执行时：前一段非生产日内命中频次、且顺延落点为本日 → 视为补跑 */
+export function isPostponedCatchUpDue(schedule = {}, runDate = dayjs()) {
+  if (schedule.calendarPolicy === SCHEDULE_CALENDAR_POLICY.SKIP) return false
+  const today = dayjs(runDate).format('YYYY-MM-DD')
+  if (!isScheduleGenerateDay(today)) return false
+  let d = dayjs(today).subtract(1, 'day')
+  for (let i = 0; i < 14; i += 1) {
+    const key = d.format('YYYY-MM-DD')
+    if (isScheduleGenerateDay(key)) break
+    if (isScheduleDueOnDate(schedule, key) && findNextWorkDay(key) === today) return true
+    d = d.subtract(1, 'day')
+  }
+  return false
 }
 
 /** 循环切换：生产日 → 休息日 → 停线日 → 清除自定义（回默认） */
@@ -497,123 +1021,862 @@ export function setCalendarDayType(dateStr, type) {
   return type
 }
 
+function calendarKindRank(k) {
+  return k === SCHEDULE_KIND.INSPECTION ? 0 : k === SCHEDULE_KIND.PATROL ? 1 : 2
+}
+
+function pickCalendarStatus(candidates = []) {
+  let best = null
+  let bestRank = -1
+  candidates.forEach((s) => {
+    const r = CALENDAR_TASK_STATUS_RANK[s] || 0
+    if (r > bestRank) {
+      bestRank = r
+      best = s
+    }
+  })
+  return best || CALENDAR_TASK_STATUS.WAIT_GENERATE
+}
+
+function repairStatusToCalendar(status) {
+  if (status === REPAIR_STATUS.CLOSED) return CALENDAR_TASK_STATUS.REPAIR_DONE
+  if (status === REPAIR_STATUS.DOING || status === REPAIR_STATUS.ACCEPT) {
+    return CALENDAR_TASK_STATUS.REPAIR_DOING
+  }
+  if (status === REPAIR_STATUS.PENDING) return CALENDAR_TASK_STATUS.REPAIR_WAIT
+  return null
+}
+
+function repairSourceForKind(kind) {
+  if (kind === SCHEDULE_KIND.PATROL) return '巡检异常'
+  if (kind === SCHEDULE_KIND.MAINTAIN) return '保养异常'
+  return '点检异常'
+}
+
 /**
- * 按点检方案生成当日待执行任务（演示）
- * 优先：设备绑定的 inspPlanId；否则按方案适用分类匹配
+ * 月历叠加：每种类型一条「类型·状态」
+ * 状态：待生成 / 待开始 / 执行中 / 已完成 / 异常待处理 / 维修待处理 / 维修中 / 维修完成
+ * @returns {Record<string, { items: Array<{ kind: string, status: string, label: string, orderCount: number, doneCount: number, lineCount: number }> }>}
  */
-export function generateInspectionTasksForToday(operator = 'admin1') {
-  const today = dayjs().format('YYYY-MM-DD')
-  if (!isScheduleGenerateDay(today)) {
+export function getMonthCalendarTaskOverlay(month = dayjs()) {
+  const start = dayjs(month).startOf('month')
+  const end = dayjs(month).endOf('month')
+  /** @type {Record<string, { planned: Set<string>, byKind: Map<string, any> }>} */
+  const bucket = {}
+
+  function ensure(date) {
+    if (!bucket[date]) {
+      bucket[date] = { planned: new Set(), byKind: new Map() }
+    }
+    return bucket[date]
+  }
+
+  function ensureKind(date, kind) {
+    const day = ensure(date)
+    if (!day.byKind.has(kind)) {
+      day.byKind.set(kind, {
+        kind,
+        orderCount: 0,
+        doneCount: 0,
+        lineCount: 0,
+        _pendingLines: 0,
+        _doneLines: 0,
+        _abnormalLines: 0,
+        deviceIds: new Set(),
+        abnormalDeviceIds: new Set(),
+      })
+    }
+    return day.byKind.get(kind)
+  }
+
+  // 向前多看 14 天：休息日顺延可能落到本月首日
+  let scan = start.subtract(14, 'day')
+  const scanEnd = end
+  while (scan.isBefore(scanEnd) || scan.isSame(scanEnd, 'day')) {
+    const dateStr = scan.format('YYYY-MM-DD')
+    for (const sch of equipmentState.schedules || []) {
+      if (sch.enabled === false) continue
+      const due =
+        isScheduleDueOnDate(sch, dateStr) || isPostponedCatchUpDue(sch, dateStr)
+      if (!due) continue
+      const planInfo = resolveSchedulePlanDate(sch, dateStr)
+      if (planInfo.skipped || !planInfo.planDate) continue
+      const land = planInfo.planDate
+      if (dayjs(land).isBefore(start, 'day') || dayjs(land).isAfter(end, 'day')) continue
+      ensure(land).planned.add(sch.kind || SCHEDULE_KIND.INSPECTION)
+    }
+    scan = scan.add(1, 'day')
+  }
+
+  function absorbOrder(kind, order) {
+    const planDate = order.planDate
+    if (!planDate) return
+    if (dayjs(planDate).isBefore(start, 'day') || dayjs(planDate).isAfter(end, 'day')) return
+    const row = ensureKind(planDate, kind)
+    row.orderCount += 1
+    const lines = Array.isArray(order.lines) ? order.lines : []
+    if (!lines.length) {
+      // 兼容极端空头
+      row.lineCount += Number(order.lineCount) || 0
+      row.doneCount += Number(order.doneCount) || 0
+      return
+    }
+    lines.forEach((l) => {
+      row.lineCount += 1
+      if (l.deviceId) row.deviceIds.add(l.deviceId)
+      if (l.status === INSPECTION_TASK_STATUS.ABNORMAL || l.status === MAINTAIN_ORDER_STATUS.ABNORMAL) {
+        row._abnormalLines += 1
+        row.doneCount += 1
+        if (l.deviceId) row.abnormalDeviceIds.add(l.deviceId)
+      } else if (
+        l.status === INSPECTION_TASK_STATUS.DONE ||
+        l.status === INSPECTION_TASK_STATUS.WATCH ||
+        l.status === MAINTAIN_ORDER_STATUS.DONE
+      ) {
+        row._doneLines += 1
+        row.doneCount += 1
+      } else {
+        row._pendingLines += 1
+      }
+    })
+  }
+
+  for (const o of equipmentState.inspectionTasks || []) {
+    const kind =
+      o.bizScope === EQUIPMENT_PLAN_BIZ_SCOPE.PATROL
+        ? SCHEDULE_KIND.PATROL
+        : SCHEDULE_KIND.INSPECTION
+    absorbOrder(kind, o)
+  }
+  for (const o of equipmentState.maintainOrders || []) {
+    absorbOrder(SCHEDULE_KIND.MAINTAIN, o)
+  }
+
+  const out = {}
+  const allDates = new Set([
+    ...Object.keys(bucket),
+    // 仅有计划、尚无 byKind 的日期也要输出
+  ])
+  allDates.forEach((date) => {
+    const { planned, byKind } = bucket[date] || { planned: new Set(), byKind: new Map() }
+    const kinds = new Set([...planned, ...byKind.keys()])
+    const items = [...kinds]
+      .sort((a, b) => calendarKindRank(a) - calendarKindRank(b))
+      .map((kind) => {
+        const row = byKind.get(kind)
+        const candidates = []
+        if (!row || row.orderCount === 0) {
+          candidates.push(CALENDAR_TASK_STATUS.WAIT_GENERATE)
+        } else {
+          if (row._pendingLines > 0 && (row._doneLines > 0 || row._abnormalLines > 0)) {
+            candidates.push(CALENDAR_TASK_STATUS.DOING)
+          } else if (row._pendingLines > 0) {
+            candidates.push(CALENDAR_TASK_STATUS.WAIT_START)
+          } else if (row._abnormalLines > 0) {
+            candidates.push(CALENDAR_TASK_STATUS.ABNORMAL)
+          } else {
+            candidates.push(CALENDAR_TASK_STATUS.DONE)
+          }
+
+          const source = repairSourceForKind(kind)
+          const deviceSet = row.abnormalDeviceIds.size
+            ? row.abnormalDeviceIds
+            : row.deviceIds
+          for (const r of equipmentState.repairOrders || []) {
+            if (r.source !== source) continue
+            // 按报修日对齐到日历日，避免跨日维修状态互相盖住
+            const repairDay = dayjs(r.reportedAt || r.createdAt || '').format('YYYY-MM-DD')
+            if (!repairDay || repairDay === 'Invalid Date' || repairDay !== date) continue
+            if (deviceSet.size && r.deviceId && !deviceSet.has(r.deviceId)) continue
+            const cal = repairStatusToCalendar(r.status)
+            if (cal) candidates.push(cal)
+          }
+        }
+        const status = pickCalendarStatus(candidates)
+        return {
+          kind,
+          status,
+          label: `${kind}·${status}`,
+          orderCount: row?.orderCount || 0,
+          doneCount: row?.doneCount || 0,
+          lineCount: row?.lineCount || 0,
+        }
+      })
+    if (items.length) out[date] = { items }
+  })
+  return out
+}
+
+/** 调度可选设备范围：空 = 不额外收窄 */
+function filterDevicesBySchedule(devices = [], deviceIds = []) {
+  const ids = Array.isArray(deviceIds) ? deviceIds.filter(Boolean) : []
+  if (!ids.length) return devices
+  const set = new Set(ids)
+  return devices.filter((d) => set.has(d.id))
+}
+
+/**
+ * 解析调度派工：人员 → 执行人姓名；班组 → 班组长作默认执行人 + 班组快照
+ * @returns {{ ok: boolean, message?: string, executor: string, groupId: string, groupName: string, assignType: string }}
+ */
+export function resolveScheduleAssignee(schedule = {}) {
+  if (schedule.assignType === SCHEDULE_ASSIGN_TYPE.DEVICE_OWNER) {
+    return {
+      ok: true,
+      message: '',
+      executor: '',
+      groupId: '',
+      groupName: '',
+      assignType: SCHEDULE_ASSIGN_TYPE.DEVICE_OWNER,
+    }
+  }
+  const assignType =
+    schedule.assignType === SCHEDULE_ASSIGN_TYPE.GROUP
+      ? SCHEDULE_ASSIGN_TYPE.GROUP
+      : SCHEDULE_ASSIGN_TYPE.PERSON
+  if (assignType === SCHEDULE_ASSIGN_TYPE.GROUP) {
+    const groupId = String(schedule.groupId || '').trim()
+    const group = groupId ? getEmployeeGroupById(groupId) : null
+    const groupName = group?.name || String(schedule.groupName || '').trim()
+    if (!groupId && !groupName) {
+      return {
+        ok: false,
+        message: '请选择派工班组',
+        executor: '',
+        groupId: '',
+        groupName: '',
+        assignType,
+      }
+    }
+    const executor = String(group?.leaderName || schedule.assigneeName || groupName || '').trim()
+    return {
+      ok: !!executor || !!groupName,
+      message: executor || groupName ? '' : '班组缺少班组长，无法派工',
+      executor: executor || groupName,
+      groupId: group?.id || groupId,
+      groupName,
+      assignType,
+    }
+  }
+  const executor = String(schedule.assigneeName || '').trim()
+  return {
+    ok: !!executor,
+    message: executor ? '' : '请选择派工人员',
+    executor,
+    groupId: '',
+    groupName: '',
+    assignType,
+  }
+}
+
+/**
+ * 按点检/巡检方案生成当日工单头 + 设备明细
+ * 模板：该类型全部启用模板自动匹配设备；deviceIds 再求交；同派工聚合成一张头
+ */
+/**
+ * @param {object} [opts]
+ * @param {string[]} [opts.deviceIds]
+ * @param {string} [opts.planDate] 指定计划日时不再做日历拦截（由调度策略已解析）
+ * @param {string} [opts.remark]
+ * @param {string} [opts.executor] 派工执行人
+ * @param {string} [opts.groupId]
+ * @param {string} [opts.groupName]
+ * @param {string} [opts.assignType]
+ * @param {string} [opts.scheduleId]
+ */
+function generateCheckTasksForToday(bizScope, operator = 'admin1', opts = {}) {
+  const isPatrol = bizScope === EQUIPMENT_PLAN_BIZ_SCOPE.PATROL
+  const label = isPatrol ? '巡检' : '点检'
+  const deviceIds = Array.isArray(opts) ? opts : opts.deviceIds || []
+  const planDate = (!Array.isArray(opts) && opts.planDate) || dayjs().format('YYYY-MM-DD')
+  const extraRemark = (!Array.isArray(opts) && opts.remark) || ''
+  const groupId = (!Array.isArray(opts) && opts.groupId) || ''
+  const groupName = (!Array.isArray(opts) && opts.groupName) || ''
+  const assignType =
+    (!Array.isArray(opts) && opts.assignType) ||
+    (groupId ? SCHEDULE_ASSIGN_TYPE.GROUP : SCHEDULE_ASSIGN_TYPE.PERSON)
+  const executor =
+    (!Array.isArray(opts) && opts.executor) ||
+    (assignType === SCHEDULE_ASSIGN_TYPE.PERSON ? operator || '当前操作人' : '')
+  const scheduleId = (!Array.isArray(opts) && opts.scheduleId) || ''
+  const taskSource =
+    (!Array.isArray(opts) && opts.taskSource) ||
+    (scheduleId ? CHECK_ORDER_SOURCE.SCHEDULE : CHECK_ORDER_SOURCE.MANUAL)
+  if (!opts.planDate && !isScheduleGenerateDay(planDate)) {
     return {
       ok: true,
       created: 0,
+      lineCreated: 0,
       skipped: true,
-      message: `今日为「${getCalendarDayType(today)}」，跳过点检任务生成`,
+      message: `今日为「${getCalendarDayType(planDate)}」，跳过${label}任务生成`,
     }
   }
-  let created = 0
-  // 优先读设备维保模板（业务类型=点检）；无则回落旧 standards
-  const standards = listEnabledInspectionPlanAsStandards()
-  const list = standards.length
-    ? standards
-    : equipmentState.standards.filter((s) => s.enabled)
+  const standards = isPatrol
+    ? listEnabledPatrolPlanAsStandards()
+    : listEnabledInspectionPlanAsStandards()
+  const list =
+    !isPatrol && !standards.length
+      ? equipmentState.standards.filter((s) => s.enabled)
+      : standards
+  const pairs = []
   list.forEach((std) => {
-    // 适用范围：全局 / 单设备 / 分类（对齐质检模板）；兼容旧 inspPlanId 绑定
-    const devices = equipmentState.devices.filter((d) => {
+    let devices = equipmentState.devices.filter((d) => {
       if (d.status === EQUIPMENT_STATUS.SCRAPPED) return false
-      if (d.inspPlanId) return d.inspPlanId === std.id
+      if (!isPatrol && d.inspPlanId) return d.inspPlanId === std.id
       if (std.scopeType || (std.objects && std.objects.length)) {
         return equipmentPlanMatchesDevice(std, d)
       }
       return d.category === std.category
     })
-    devices.forEach((device) => {
-      const exists = equipmentState.inspectionTasks.some(
-        (t) => t.planDate === today && t.standardId === std.id && t.deviceId === device.id,
-      )
-      if (exists) return
-      taskSeq += 1
-      equipmentState.inspectionTasks.unshift({
-        id: `eq-it-${Date.now()}-${taskSeq}`,
-        taskNo: nextNo('DJ', taskSeq),
-        standardId: std.id,
-        standardName: std.name,
-        deviceId: device.id,
-        deviceCode: device.code,
-        deviceName: device.name,
-        planDate: today,
-        status: INSPECTION_TASK_STATUS.PENDING,
-        executor: '',
-        executedAt: '',
-        results: [],
-        remark: '',
-        createdAt: nowText(),
-        creator: operator,
-      })
-      created += 1
-    })
+    devices = filterDevicesBySchedule(devices, deviceIds)
+    devices.forEach((device) => pairs.push({ device, std }))
   })
-  return { ok: true, created }
+  if (!pairs.length) return { ok: true, created: 0, lineCreated: 0 }
+
+  let lineCreated = 0
+  const touchedHeaders = new Set()
+
+  if (assignType === SCHEDULE_ASSIGN_TYPE.DEVICE_OWNER) {
+    // 按设备台账责任人各自聚单
+    pairs.forEach(({ device, std }) => {
+      const owner = String(device.responsible || '').trim() || operator || '当前操作人'
+      const header = findOrCreateCheckOrderHeader({
+        planDate,
+        bizScope,
+        assignType: SCHEDULE_ASSIGN_TYPE.DEVICE_OWNER,
+        executor: owner,
+        groupId: '',
+        groupName: '',
+        scheduleId,
+        operator,
+        remark: extraRemark,
+        taskSource,
+      })
+      if (extraRemark && !header.remark) header.remark = extraRemark
+      if (addCheckOrderLine(header, device, std)) lineCreated += 1
+      touchedHeaders.add(header)
+    })
+  } else {
+    const header = findOrCreateCheckOrderHeader({
+      planDate,
+      bizScope,
+      assignType,
+      executor,
+      groupId,
+      groupName,
+      scheduleId,
+      operator,
+      remark: extraRemark,
+      taskSource,
+    })
+    if (extraRemark && !header.remark) header.remark = extraRemark
+    pairs.forEach(({ device, std }) => {
+      if (addCheckOrderLine(header, device, std)) lineCreated += 1
+    })
+    touchedHeaders.add(header)
+  }
+
+  touchedHeaders.forEach((h) => syncCheckOrderHeader(h))
+  return {
+    ok: true,
+    created: lineCreated ? touchedHeaders.size : 0,
+    lineCreated,
+    orderId: [...touchedHeaders][0]?.id,
+  }
 }
 
-export function executeInspectionTask(id, payload = {}, operator = 'admin1') {
-  const task = equipmentState.inspectionTasks.find((t) => t.id === id)
-  if (!task) return { ok: false, message: '点检任务不存在' }
-  if (task.status !== INSPECTION_TASK_STATUS.PENDING) {
-    return { ok: false, message: '任务已执行，不可重复提交' }
+export function generateInspectionTasksForToday(operator = 'admin1', deviceIdsOrOpts = []) {
+  const opts = Array.isArray(deviceIdsOrOpts) ? { deviceIds: deviceIdsOrOpts } : deviceIdsOrOpts || {}
+  return generateCheckTasksForToday(EQUIPMENT_PLAN_BIZ_SCOPE.INSP, operator, opts)
+}
+
+export function generatePatrolTasksForToday(operator = 'admin1', deviceIdsOrOpts = []) {
+  const opts = Array.isArray(deviceIdsOrOpts) ? { deviceIds: deviceIdsOrOpts } : deviceIdsOrOpts || {}
+  return generateCheckTasksForToday(EQUIPMENT_PLAN_BIZ_SCOPE.PATROL, operator, opts)
+}
+
+/**
+ * 手工新增点检/巡检任务（按所选设备匹配启用方案生成明细）
+ * @param {'点检'|'巡检'} bizScope
+ */
+export function createManualCheckTasks(bizScope, payload = {}, operator = 'admin1') {
+  const scope =
+    bizScope === EQUIPMENT_PLAN_BIZ_SCOPE.PATROL
+      ? EQUIPMENT_PLAN_BIZ_SCOPE.PATROL
+      : EQUIPMENT_PLAN_BIZ_SCOPE.INSP
+  const deviceIds = Array.isArray(payload.deviceIds) ? payload.deviceIds.filter(Boolean) : []
+  if (!deviceIds.length) return { ok: false, message: '请选择设备' }
+  const planDate = String(payload.planDate || '').trim() || dayjs().format('YYYY-MM-DD')
+  const assignType = payload.assignType || SCHEDULE_ASSIGN_TYPE.PERSON
+  let executor = ''
+  let groupId = ''
+  let groupName = ''
+  if (assignType === SCHEDULE_ASSIGN_TYPE.PERSON) {
+    const names = Array.isArray(payload.assigneeNames)
+      ? payload.assigneeNames.map((s) => String(s || '').trim()).filter(Boolean)
+      : String(payload.executor || '')
+          .split(/[,，、;；]+/)
+          .map((s) => s.trim())
+          .filter(Boolean)
+    if (!names.length) return { ok: false, message: '请选择执行人' }
+    executor = names.join('、')
+  } else if (assignType === SCHEDULE_ASSIGN_TYPE.GROUP) {
+    groupId = String(payload.groupId || '').trim()
+    if (!groupId) return { ok: false, message: '请选择班组' }
+    const group = getEmployeeGroupById(groupId)
+    groupName = group?.name || String(payload.groupName || '').trim()
   }
+  const res = generateCheckTasksForToday(scope, operator, {
+    deviceIds,
+    planDate,
+    remark: String(payload.remark || '').trim(),
+    executor,
+    groupId,
+    groupName,
+    assignType,
+    taskSource: CHECK_ORDER_SOURCE.MANUAL,
+  })
+  if (res.skipped) {
+    return { ok: false, message: res.message || '今日不可生成任务', ...res }
+  }
+  if (!res.lineCreated) {
+    return {
+      ok: false,
+      message: '未生成明细：请确认设备已匹配启用方案，且当日无重复待执行行',
+      ...res,
+    }
+  }
+  return { ok: true, ...res }
+}
+
+export function createManualInspectionTasks(payload = {}, operator = 'admin1') {
+  return createManualCheckTasks(EQUIPMENT_PLAN_BIZ_SCOPE.INSP, payload, operator)
+}
+
+export function createManualPatrolTasks(payload = {}, operator = 'admin1') {
+  return createManualCheckTasks(EQUIPMENT_PLAN_BIZ_SCOPE.PATROL, payload, operator)
+}
+
+function normalizeItemConclusion(raw) {
+  if (raw === CHECK_ITEM_CONCLUSION.ABNORMAL || raw === false || raw === '异常') {
+    return CHECK_ITEM_CONCLUSION.ABNORMAL
+  }
+  if (raw === CHECK_ITEM_CONCLUSION.WATCH || raw === '待观察') {
+    return CHECK_ITEM_CONCLUSION.WATCH
+  }
+  if (raw === true || raw === CHECK_ITEM_CONCLUSION.OK || raw === '正常') {
+    return CHECK_ITEM_CONCLUSION.OK
+  }
+  // 兼容旧 { ok: boolean }
+  if (raw && typeof raw === 'object') {
+    if (raw.conclusion) return normalizeItemConclusion(raw.conclusion)
+    if (raw.ok === false) return CHECK_ITEM_CONCLUSION.ABNORMAL
+  }
+  return CHECK_ITEM_CONCLUSION.OK
+}
+
+/**
+ * 执行点检/巡检明细行（入参为行 id；兼容误传工单头 id 且仅 1 行时）
+ * payload.results[itemId] = { conclusion|ok, value, note }
+ * payload.affectProduction / severeAbnormal / createRepair / markAsWatch
+ * markAsWatch 与 createRepair 互斥：有异常项时可选「待观察」闭环（不转维修）
+ */
+export function executeInspectionTask(id, payload = {}, operator = 'admin1') {
+  let lineMeta = getCheckOrderLineById(id)
+  let order = lineMeta?._order
+  let line = order ? (order.lines || []).find((l) => l.id === id) : null
+  if (!line) {
+    order = getCheckOrderById(id)
+    if (order && (order.lines || []).length === 1) {
+      line = order.lines[0]
+      lineMeta = { ...line, orderNo: order.orderNo || order.taskNo, bizScope: taskBizScope(order) }
+    }
+  }
+  if (!line || !order) return { ok: false, message: '明细不存在' }
+  if (line.status !== INSPECTION_TASK_STATUS.PENDING) {
+    return { ok: false, message: '明细已执行，不可重复提交' }
+  }
+  const scope = taskBizScope(order)
+  const isPatrol = scope === EQUIPMENT_PLAN_BIZ_SCOPE.PATROL
   const standard =
-    equipmentState.standards.find((s) => s.id === task.standardId) ||
-    planTemplateToLegacyStandard(getEquipmentPlanTemplateById(task.standardId))
-  const items = resolveStandardItems(standard || { id: task.standardId })
+    equipmentState.standards.find((s) => s.id === line.standardId) ||
+    planTemplateToLegacyStandard(getEquipmentPlanTemplateById(line.standardId))
+  const items =
+    Array.isArray(payload.items) && payload.items.length
+      ? payload.items
+      : resolveStandardItems(standard || { id: line.standardId })
   const resultMap = payload.results || {}
   const results = items.map((item) => {
     const r = resultMap[item.id] || {}
-    const ok = r.ok !== false
+    const conclusion = normalizeItemConclusion(r.conclusion != null ? r.conclusion : r)
     return {
       itemId: item.id,
       name: item.name,
       checkType: item.checkType,
       standard: item.standard,
-      ok,
+      conclusion,
+      optionValue: r.optionValue || '',
+      ok: conclusion === CHECK_ITEM_CONCLUSION.OK,
       value: r.value ?? '',
-      note: r.note || '',
+      note: String(r.note || '').trim(),
     }
   })
-  const hasAbnormal = results.some((r) => !r.ok)
-  task.results = results
-  task.executor = payload.executor || operator
-  task.executedAt = nowText()
-  task.remark = payload.remark || ''
-  task.status = hasAbnormal ? INSPECTION_TASK_STATUS.ABNORMAL : INSPECTION_TASK_STATUS.DONE
+  const hasAbnormal = results.some((r) => r.conclusion === CHECK_ITEM_CONCLUSION.ABNORMAL)
+  const hasWatch = results.some((r) => r.conclusion === CHECK_ITEM_CONCLUSION.WATCH)
+  const missingNote = results.find(
+    (r) =>
+      (r.conclusion === CHECK_ITEM_CONCLUSION.ABNORMAL ||
+        r.conclusion === CHECK_ITEM_CONCLUSION.WATCH) &&
+      !r.note,
+  )
+  if (missingNote) {
+    return {
+      ok: false,
+      message: `「${missingNote.name}」为${missingNote.conclusion}，请填写现象说明`,
+    }
+  }
+
+  const markAsWatch = hasAbnormal && !!payload.markAsWatch
+  const createRepair = hasAbnormal && !markAsWatch && payload.createRepair !== false
+  const affectProduction = createRepair && !!payload.affectProduction
+  const severeAbnormal = createRepair && !!payload.severeAbnormal
+
+  line.results = results
+  line.executor = payload.executor || operator
+  line.executedAt = nowText()
+  line.remark = payload.remark || ''
+  line.affectProduction = affectProduction
+  line.severeAbnormal = severeAbnormal
+  line.markAsWatch = markAsWatch
+  // 点巡结论：正常 / 异常 / 待观察 / 维修（影响生产|严重故障）
+  line.sheetConclusion = resolveCheckSheetConclusion({
+    hasAbnormal,
+    hasWatch,
+    markAsWatch,
+    createRepair,
+    affectProduction,
+    severeAbnormal,
+  })
+  line.disposition = markAsWatch
+    ? 'watch'
+    : createRepair
+      ? 'repair'
+      : hasAbnormal
+        ? 'none'
+        : ''
+  if (hasAbnormal && markAsWatch) {
+    // 有异常项但处置选「待观察」：整单按待观察闭环
+    line.status = INSPECTION_TASK_STATUS.WATCH
+  } else if (hasAbnormal) {
+    line.status = INSPECTION_TASK_STATUS.ABNORMAL
+  } else if (hasWatch) {
+    line.status = INSPECTION_TASK_STATUS.WATCH
+  } else {
+    line.status = INSPECTION_TASK_STATUS.DONE
+  }
+  syncCheckOrderHeader(order)
 
   let repair = null
-  if (hasAbnormal && payload.createRepair !== false) {
+  const device = getDeviceById(line.deviceId)
+  if (createRepair) {
     const abnormalNames = results
-      .filter((r) => !r.ok)
+      .filter((r) => r.conclusion === CHECK_ITEM_CONCLUSION.ABNORMAL)
       .map((r) => r.name)
       .join('、')
     const res = addRepairOrder(
       {
-        deviceId: task.deviceId,
-        source: '点检异常',
-        faultDesc: `点检任务 ${task.taskNo} 异常项：${abnormalNames}`,
-        reporter: task.executor,
+        deviceId: line.deviceId,
+        source: isPatrol ? '巡检异常' : '点检异常',
+        sourceOrderNo: order.orderNo || order.taskNo || '',
+        faultDesc: `${isPatrol ? '巡检' : '点检'} ${order.orderNo || order.taskNo} / ${line.deviceCode} 异常项：${abnormalNames}${affectProduction ? '（影响生产）' : ''}`,
+        reporter: line.executor,
+        remark: severeAbnormal ? '严重异常' : '',
+        checkLineId: line.id,
+        checkOrderId: order.id,
       },
       operator,
     )
-    if (res.ok) repair = res.order
+    if (res.ok) {
+      repair = res.order
+      line.repairOrderId = repair.id
+      line.repairOrderNo = repair.orderNo
+    }
+  } else if (severeAbnormal && device) {
+    // 严重异常且不转单：台账改「故障」；待观察不改状态
+    if (device.status === EQUIPMENT_STATUS.IN_USE || device.status === EQUIPMENT_STATUS.IDLE) {
+      device.status = EQUIPMENT_STATUS.FAULT
+      device.updatedAt = nowText()
+    }
   }
-  return { ok: true, task, repair }
+
+  return {
+    ok: true,
+    task: {
+      ...line,
+      orderId: order.id,
+      orderNo: order.orderNo || order.taskNo,
+      planDate: order.planDate,
+    },
+    markAsWatch,
+    order,
+    repair,
+    affectProduction,
+    severeAbnormal,
+  }
 }
 
-/* ---------- 保养工单 ---------- */
+/**
+ * 作废点检/巡检待执行明细（未执行作废，不计完成）
+ */
+export function voidCheckOrderLine(lineId, operator = 'admin1', remark = '作废') {
+  const meta = getCheckOrderLineById(lineId)
+  if (!meta?._order) return { ok: false, message: '明细不存在' }
+  const order = meta._order
+  const line = (order.lines || []).find((l) => l.id === lineId)
+  if (!line) return { ok: false, message: '明细不存在' }
+  if (line.status !== INSPECTION_TASK_STATUS.PENDING) {
+    return { ok: false, message: '仅待执行明细可作废' }
+  }
+  line.status = INSPECTION_TASK_STATUS.VOIDED
+  line.executor = operator
+  line.executedAt = nowText()
+  line.remark = remark || '作废'
+  line.disposition = 'voided'
+  line.sheetConclusion = ''
+  syncCheckOrderHeader(order)
+  return { ok: true, line, order }
+}
+
+/** @deprecated 使用 voidCheckOrderLine */
+export function closeCheckOrderLine(...args) {
+  return voidCheckOrderLine(...args)
+}
+
+/**
+ * 作废保养待执行明细
+ */
+export function voidMaintainOrderLine(lineId, operator = 'admin1', remark = '作废') {
+  const meta = getMaintainOrderLineById(lineId)
+  if (!meta?._order) return { ok: false, message: '明细不存在' }
+  const order = meta._order
+  const line = (order.lines || []).find((l) => l.id === lineId)
+  if (!line) return { ok: false, message: '明细不存在' }
+  if (line.status !== MAINTAIN_ORDER_STATUS.PENDING) {
+    return { ok: false, message: '仅待执行明细可作废' }
+  }
+  line.status = MAINTAIN_ORDER_STATUS.VOIDED
+  line.executor = operator
+  line.executedAt = nowText()
+  line.remark = remark || '作废'
+  line.disposition = 'voided'
+  syncMaintainOrderHeader(order)
+  return { ok: true, line, order }
+}
+
+/** @deprecated 使用 voidMaintainOrderLine */
+export function closeMaintainOrderLine(...args) {
+  return voidMaintainOrderLine(...args)
+}
+
+/* ---------- 保养工单（头 + 设备明细） ---------- */
+function syncMaintainOrderHeader(order) {
+  if (!order) return
+  const lines = order.lines || []
+  order.lineCount = lines.length
+  order.doneCount = lines.filter(
+    (l) =>
+      l.status === MAINTAIN_ORDER_STATUS.DONE ||
+      l.status === MAINTAIN_ORDER_STATUS.ABNORMAL ||
+      l.status === MAINTAIN_ORDER_STATUS.VOIDED,
+  ).length
+  order.status = rollupOrderStatusFromLines(lines)
+}
+
+/** 按最新 rollup 回写头状态（全明细作废 → 已作废） */
+function resyncAllEquipmentOrderHeaders() {
+  ;(equipmentState.inspectionTasks || []).forEach((o) => syncCheckOrderHeader(o))
+  ;(equipmentState.maintainOrders || []).forEach((o) => syncMaintainOrderHeader(o))
+}
+resyncAllEquipmentOrderHeaders()
+
+function findOrCreateMaintainOrderHeader({
+  planDate,
+  assignType,
+  executor,
+  groupId,
+  groupName,
+  scheduleId,
+  operator,
+  remark,
+}) {
+  const at =
+    assignType ||
+    (groupId ? SCHEDULE_ASSIGN_TYPE.GROUP : SCHEDULE_ASSIGN_TYPE.PERSON)
+  const open = equipmentState.maintainOrders.find(
+    (o) =>
+      o.planDate === planDate &&
+      sameAssignee(o, { assignType: at, executor, groupId }) &&
+      (o.status === EQUIPMENT_ORDER_STATUS.PENDING ||
+        o.status === EQUIPMENT_ORDER_STATUS.PARTIAL) &&
+      (!scheduleId || !o.scheduleId || o.scheduleId === scheduleId),
+  )
+  if (open) return open
+  maintainSeq += 1
+  const orderNo = nextNo('BY', maintainSeq)
+  const header = normalizeMaintainOrder({
+    id: `eq-mo-ord-${Date.now()}-${maintainSeq}`,
+    orderNo,
+    planDate,
+    assignType: at,
+    executor: at === SCHEDULE_ASSIGN_TYPE.GROUP ? '' : executor || '',
+    groupId: at === SCHEDULE_ASSIGN_TYPE.GROUP ? groupId || '' : '',
+    groupName: at === SCHEDULE_ASSIGN_TYPE.GROUP ? groupName || '' : '',
+    status: EQUIPMENT_ORDER_STATUS.PENDING,
+    scheduleId: scheduleId || '',
+    lines: [],
+    remark: remark || '',
+    createdAt: nowText(),
+    creator: operator || 'admin1',
+  })
+  equipmentState.maintainOrders.unshift(header)
+  return header
+}
+
+function addMaintainOrderLine(header, device, plan, items, maintainType) {
+  if (!header.lines) header.lines = []
+  const existsPending = header.lines.some(
+    (l) =>
+      l.deviceId === device.id &&
+      l.planId === plan.id &&
+      l.status === MAINTAIN_ORDER_STATUS.PENDING,
+  )
+  if (existsPending) return false
+  const dup = listMaintainOrderLines().some(
+    (l) =>
+      l.planDate === header.planDate &&
+      l.deviceId === device.id &&
+      l.planId === plan.id &&
+      l.status === MAINTAIN_ORDER_STATUS.PENDING,
+  )
+  if (dup) return false
+  header.lines.push({
+    id: `eq-mo-line-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    orderId: header.id,
+    deviceId: device.id,
+    deviceCode: device.code,
+    deviceName: device.name,
+    planId: plan.id,
+    planName: plan.name,
+    maintainType: maintainType || '一级保养',
+    status: MAINTAIN_ORDER_STATUS.PENDING,
+    items: items.map((it) => ({ ...it, done: false })),
+    executor: '',
+    executedAt: '',
+    remark: '',
+  })
+  return true
+}
+
+export function listMaintainOrderLines(orderId) {
+  const deviceMap = new Map((equipmentState.devices || []).map((d) => [d.id, d]))
+  const out = []
+  for (const o of equipmentState.maintainOrders) {
+    if (orderId && o.id !== orderId) continue
+    for (const l of o.lines || []) {
+      const device = deviceMap.get(l.deviceId) || null
+      out.push({
+        ...l,
+        orderId: o.id,
+        orderNo: o.orderNo,
+        planDate: o.planDate,
+        bizScope: '保养',
+        orderStatus: o.status,
+        assignText: assignTextOfOrder(o),
+        assignType: o.assignType,
+        executor: o.executor,
+        groupId: o.groupId || '',
+        groupName: o.groupName,
+        creator: o.creator || '—',
+        createdAt: o.createdAt || '',
+        deviceCategory: device?.category || '',
+        deviceModel: device?.model || '',
+        deviceWorkshop: device?.workshop || '',
+        lineStatus: l.status,
+        disposition: l.disposition || '',
+        repairOrderId: l.repairOrderId || '',
+        repairOrderNo: l.repairOrderNo || '',
+      })
+    }
+  }
+  return out
+}
+
+/** 保养明细结论（与列表「保养结论」列一致） */
+export function resolveMaintainLineConclusion(row = {}) {
+  const st = row.lineStatus || row.status
+  if (!st || st === MAINTAIN_ORDER_STATUS.PENDING) return ''
+  if (st === MAINTAIN_ORDER_STATUS.VOIDED) return '作废'
+  if (st === MAINTAIN_ORDER_STATUS.ABNORMAL) return '异常'
+  if (st === MAINTAIN_ORDER_STATUS.DONE) return '已完成'
+  return ''
+}
+
+/** 保养明细列表过滤 */
+export function filterMaintainOrderLines(filters = {}) {
+  const keyword = String(filters.keyword || '').trim()
+  const conclusion = String(filters.sheetConclusion || filters.conclusion || '').trim()
+  return listMaintainOrderLines().filter((row) => {
+    if (filters.status && row.orderStatus !== filters.status) return false
+    if (filters.lineStatus && row.lineStatus !== filters.lineStatus) return false
+    if (filters.maintainType && row.maintainType !== filters.maintainType) return false
+    if (filters.planDate && row.planDate !== filters.planDate) return false
+    if (conclusion && resolveMaintainLineConclusion(row) !== conclusion) return false
+    if (
+      keyword &&
+      !`${row.orderNo || ''}${row.assignText || ''}${row.deviceCode || ''}${row.deviceName || ''}${row.creator || ''}`.includes(
+        keyword,
+      )
+    ) {
+      return false
+    }
+    return true
+  })
+}
+
+export function getMaintainOrderById(id) {
+  return equipmentState.maintainOrders.find((o) => o.id === id) || null
+}
+
+export function getMaintainOrderLineById(lineId) {
+  for (const o of equipmentState.maintainOrders) {
+    const line = (o.lines || []).find((l) => l.id === lineId)
+    if (line) {
+      return {
+        ...line,
+        orderId: o.id,
+        orderNo: o.orderNo,
+        planDate: o.planDate,
+        _order: o,
+      }
+    }
+  }
+  return null
+}
+
 export function listMaintainOrders(filters = {}) {
   const keyword = String(filters.keyword || '').trim()
   return equipmentState.maintainOrders.filter((t) => {
     if (filters.status && t.status !== filters.status) return false
-    if (filters.maintainType && t.maintainType !== filters.maintainType) return false
-    if (keyword && !`${t.orderNo}${t.deviceCode}${t.deviceName}`.includes(keyword)) return false
+    if (filters.maintainType) {
+      const hit = (t.lines || []).some((l) => l.maintainType === filters.maintainType)
+      if (!hit) return false
+    }
+    if (
+      keyword &&
+      !`${t.orderNo}${t.executor || ''}${t.groupName || ''}`.includes(keyword)
+    ) {
+      return false
+    }
     return true
   })
 }
@@ -621,7 +1884,6 @@ export function listMaintainOrders(filters = {}) {
 export function addMaintainOrder(payload = {}, operator = 'admin1') {
   const device = getDeviceById(payload.deviceId)
   if (!device) return { ok: false, message: '请选择设备' }
-  maintainSeq += 1
   const items = (payload.items || [])
     .map((it, i) => ({
       id: it.id || `m-${i + 1}`,
@@ -630,55 +1892,203 @@ export function addMaintainOrder(payload = {}, operator = 'admin1') {
     }))
     .filter((it) => it.name)
   if (!items.length) return { ok: false, message: '请至少添加一个保养项' }
-  const row = {
-    id: `eq-mo-${Date.now()}`,
-    orderNo: nextNo('BY', maintainSeq),
-    deviceId: device.id,
-    deviceCode: device.code,
-    deviceName: device.name,
-    maintainType: payload.maintainType || '日常保养',
-    planDate: payload.planDate || dayjs().format('YYYY-MM-DD'),
-    status: MAINTAIN_ORDER_STATUS.PENDING,
-    items,
-    executor: '',
-    executedAt: '',
+  const planDate = payload.planDate || dayjs().format('YYYY-MM-DD')
+  const executor = payload.executor || operator || '当前操作人'
+  const header = findOrCreateMaintainOrderHeader({
+    planDate,
+    assignType: SCHEDULE_ASSIGN_TYPE.PERSON,
+    executor,
+    operator,
     remark: payload.remark || '',
-    createdAt: nowText(),
-    creator: operator,
-  }
-  equipmentState.maintainOrders.unshift(row)
-  return { ok: true, order: row }
+  })
+  const plan = { id: payload.planId || '', name: payload.planName || payload.maintainType || '手工保养' }
+  addMaintainOrderLine(header, device, plan, items, payload.maintainType || '日常保养')
+  syncMaintainOrderHeader(header)
+  return { ok: true, order: header }
 }
 
+/**
+ * 执行保养明细行（入参为行 id；兼容误传工单头且仅 1 行）
+ * payload.createRepair 默认 false：发现故障时可选转维修
+ */
 export function executeMaintainOrder(id, payload = {}, operator = 'admin1') {
-  const order = equipmentState.maintainOrders.find((o) => o.id === id)
-  if (!order) return { ok: false, message: '保养工单不存在' }
-  if (order.status === MAINTAIN_ORDER_STATUS.DONE) {
-    return { ok: false, message: '工单已完成' }
+  let lineMeta = getMaintainOrderLineById(id)
+  let order = lineMeta?._order
+  let line = order ? (order.lines || []).find((l) => l.id === id) : null
+  if (!line) {
+    order = getMaintainOrderById(id)
+    if (order && (order.lines || []).length === 1) {
+      line = order.lines[0]
+    }
+  }
+  if (!line || !order) return { ok: false, message: '保养明细不存在' }
+  if (
+    line.status === MAINTAIN_ORDER_STATUS.DONE ||
+    line.status === MAINTAIN_ORDER_STATUS.ABNORMAL
+  ) {
+    return { ok: false, message: '明细已执行' }
   }
   const doneMap = payload.doneMap || {}
-  order.items = (order.items || []).map((it) => ({
+  line.items = (line.items || []).map((it) => ({
     ...it,
     done: doneMap[it.id] != null ? Boolean(doneMap[it.id]) : true,
   }))
-  order.executor = payload.executor || operator
-  order.executedAt = nowText()
-  order.remark = payload.remark || order.remark
-  order.status = MAINTAIN_ORDER_STATUS.DONE
-  return { ok: true, order }
+  line.executor = payload.executor || operator
+  line.executedAt = nowText()
+  line.remark = payload.remark || line.remark
+
+  const createRepair = !!payload.createRepair
+  const faultDesc = String(payload.faultDesc || '').trim()
+  let repair = null
+  if (createRepair) {
+    if (!faultDesc) {
+      return { ok: false, message: '转维修时请填写故障描述' }
+    }
+    const res = addRepairOrder(
+      {
+        deviceId: line.deviceId,
+        source: '保养异常',
+        sourceOrderNo: order.orderNo || '',
+        faultDesc: `保养 ${order.orderNo || ''} / ${line.deviceCode || ''}：${faultDesc}`,
+        reporter: line.executor,
+        checkLineId: line.id,
+        checkOrderId: order.id,
+      },
+      operator,
+    )
+    if (!res.ok) return res
+    repair = res.order
+    line.status = MAINTAIN_ORDER_STATUS.ABNORMAL
+    line.disposition = 'repair'
+    line.repairOrderId = repair.id
+    line.repairOrderNo = repair.orderNo
+  } else {
+    line.status = MAINTAIN_ORDER_STATUS.DONE
+    line.disposition = ''
+  }
+  syncMaintainOrderHeader(order)
+  return {
+    ok: true,
+    order,
+    repair,
+    line: { ...line, orderId: order.id, orderNo: order.orderNo, planDate: order.planDate },
+  }
+}
+
+/** 保养异常明细转报修（已有未关闭单则直接返回） */
+export function createRepairFromMaintainLine(lineId, operator = 'admin1') {
+  const meta = getMaintainOrderLineById(lineId)
+  if (!meta) return { ok: false, message: '明细不存在' }
+  if (meta.status !== MAINTAIN_ORDER_STATUS.ABNORMAL) {
+    return { ok: false, message: '仅异常明细可转报修' }
+  }
+  const existed = findOpenRepairForCheckLine(lineId)
+  if (existed) {
+    const line = meta._order?.lines?.find((l) => l.id === lineId)
+    if (line && !line.repairOrderNo) {
+      line.repairOrderId = existed.id
+      line.repairOrderNo = existed.orderNo
+      line.disposition = 'repair'
+    }
+    return { ok: true, order: existed, existed: true }
+  }
+  const res = addRepairOrder(
+    {
+      deviceId: meta.deviceId,
+      source: '保养异常',
+      sourceOrderNo: meta.orderNo || '',
+      faultDesc:
+        meta.remark ||
+        `保养 ${meta.orderNo || ''} / ${meta.deviceCode || ''} 异常，见保养结果`,
+      reporter: meta.executor || operator,
+      checkLineId: lineId,
+      checkOrderId: meta.orderId,
+    },
+    operator,
+  )
+  if (res.ok) {
+    const line = meta._order?.lines?.find((l) => l.id === lineId)
+    if (line) {
+      line.repairOrderId = res.order.id
+      line.repairOrderNo = res.order.orderNo
+      line.disposition = 'repair'
+    }
+  }
+  return res
 }
 
 /* ---------- 维修工单 ---------- */
+export function enrichRepairOrder(t = {}) {
+  const deviceMap = new Map((equipmentState.devices || []).map((d) => [d.id, d]))
+  const sourceOrderNo =
+    String(t.sourceOrderNo || '').trim() ||
+    resolveRepairSourceOrderNo({
+      sourceOrderNo: t.sourceOrderNo,
+      checkOrderId: t.checkOrderId,
+    })
+  const device = deviceMap.get(t.deviceId)
+  return {
+    ...t,
+    status: normalizeRepairStatus(t.status),
+    sourceOrderNo: sourceOrderNo || '',
+    deviceModel: t.deviceModel || device?.model || '',
+    finishedAt: t.finishedAt || '',
+  }
+}
+
 export function listRepairOrders(filters = {}) {
   const keyword = String(filters.keyword || '').trim()
-  return equipmentState.repairOrders.filter((t) => {
-    if (filters.status && t.status !== filters.status) return false
-    if (filters.source && t.source !== filters.source) return false
-    if (keyword && !`${t.orderNo}${t.deviceCode}${t.deviceName}${t.faultDesc}`.includes(keyword)) {
-      return false
-    }
-    return true
-  })
+  const handler = String(filters.handler || '').trim()
+  const reporter = String(filters.reporter || '').trim()
+  return equipmentState.repairOrders
+    .map((t) => enrichRepairOrder(t))
+    .filter((t) => {
+      if (filters.status && t.status !== filters.status) return false
+      if (filters.source && t.source !== filters.source) return false
+      if (handler && !String(t.handler || '').includes(handler)) return false
+      if (reporter && !String(t.reporter || '').includes(reporter)) return false
+      if (!matchCreatedAtRange(t.finishedAt, filters.finishedAtRange)) return false
+      if (!matchCreatedAtRange(t.reportedAt, filters.reportedAtRange)) return false
+      if (
+        keyword &&
+        !`${t.orderNo}${t.sourceOrderNo || ''}${t.deviceCode}${t.deviceName}${t.deviceModel || ''}${t.faultDesc}${t.handler || ''}${t.reporter || ''}`.includes(
+          keyword,
+        )
+      ) {
+        return false
+      }
+      return true
+    })
+    .sort((a, b) => {
+      const ca = String(a.createdAt || a.reportedAt || '')
+      const cb = String(b.createdAt || b.reportedAt || '')
+      if (ca !== cb) return cb.localeCompare(ca)
+      return String(b.orderNo || '').localeCompare(String(a.orderNo || ''))
+    })
+}
+
+export function getRepairOrderById(id) {
+  const row = equipmentState.repairOrders.find((o) => o.id === id)
+  return row ? enrichRepairOrder(row) : null
+}
+
+export function getRepairOrderByNo(orderNo) {
+  const no = String(orderNo || '').trim()
+  if (!no) return null
+  const row = equipmentState.repairOrders.find((o) => o.orderNo === no)
+  return row ? enrichRepairOrder(row) : null
+}
+
+function resolveRepairSourceOrderNo(payload = {}) {
+  const direct = String(payload.sourceOrderNo || '').trim()
+  if (direct) return direct
+  const orderId = String(payload.checkOrderId || '').trim()
+  if (!orderId) return ''
+  const check = getCheckOrderById(orderId)
+  if (check) return check.orderNo || check.taskNo || ''
+  const maintain = getMaintainOrderById(orderId)
+  if (maintain) return maintain.orderNo || ''
+  return ''
 }
 
 export function addRepairOrder(payload = {}, operator = 'admin1') {
@@ -694,22 +2104,32 @@ export function addRepairOrder(payload = {}, operator = 'admin1') {
     deviceCode: device.code,
     deviceName: device.name,
     source: payload.source || '人工报修',
+    sourceOrderNo: resolveRepairSourceOrderNo(payload),
     faultDesc: String(payload.faultDesc).trim(),
     status: REPAIR_STATUS.PENDING,
     reporter: payload.reporter || operator,
     handler: '',
     result: '',
     sparePartIds: [],
+    spareUsages: [],
     sparePartsExtra: '',
     spareParts: '',
     reportedAt: t,
+    finishedAt: '',
     closedAt: '',
     remark: payload.remark || '',
+    checkLineId: payload.checkLineId || '',
+    checkOrderId: payload.checkOrderId || '',
     createdAt: t,
     updatedAt: t,
   }
   equipmentState.repairOrders.unshift(row)
-  if (device.status === EQUIPMENT_STATUS.IN_USE) {
+  // 报修后：在用/闲置/故障 → 维修中
+  if (
+    device.status === EQUIPMENT_STATUS.IN_USE ||
+    device.status === EQUIPMENT_STATUS.IDLE ||
+    device.status === EQUIPMENT_STATUS.FAULT
+  ) {
     device.status = EQUIPMENT_STATUS.REPAIRING
     device.updatedAt = t
   }
@@ -727,9 +2147,21 @@ export function updateRepairOrder(id, payload = {}, operator = 'admin1') {
       ? payload.sparePartIds.filter(Boolean)
       : []
   }
+  if (payload.spareUsages != null) {
+    order.spareUsages = Array.isArray(payload.spareUsages)
+      ? payload.spareUsages
+          .map((u) => ({
+            sparePartId: u.sparePartId || '',
+            qty: u.qty != null && u.qty !== '' ? Number(u.qty) : null,
+            name: u.name || '',
+          }))
+          .filter((u) => u.sparePartId)
+      : []
+  }
   if (payload.sparePartsExtra != null) order.sparePartsExtra = payload.sparePartsExtra
   if (payload.spareParts != null) order.spareParts = payload.spareParts
   if (payload.remark != null) order.remark = payload.remark
+  if (payload.finishedAt != null) order.finishedAt = payload.finishedAt
   order.status = nextStatus
   order.updatedAt = nowText()
   order.updater = operator
@@ -763,25 +2195,148 @@ export function dispatchRepairOrder(id, handler, operator = 'admin1') {
 
 export function finishRepairOrder(id, payload = {}, operator = 'admin1') {
   if (!String(payload.result || '').trim()) return { ok: false, message: '请填写处理结果' }
+  const spareUsages = Array.isArray(payload.spareUsages)
+    ? payload.spareUsages
+        .map((u) => ({
+          sparePartId: u.sparePartId || '',
+          qty: u.qty != null && u.qty !== '' ? Number(u.qty) : null,
+          name: u.name || '',
+        }))
+        .filter((u) => u.sparePartId)
+    : []
   return updateRepairOrder(
     id,
     {
       result: payload.result,
-      // 备件主数据 id + 文本快照（不扣库存）
-      sparePartIds: Array.isArray(payload.sparePartIds)
-        ? payload.sparePartIds.filter(Boolean)
-        : [],
+      // 备件：逐行 id + 用量（不扣库存）
+      spareUsages,
+      sparePartIds: spareUsages.map((u) => u.sparePartId),
       sparePartsExtra: String(payload.sparePartsExtra || '').trim(),
       spareParts: payload.spareParts || '',
       remark: payload.remark,
+      finishedAt: nowText(),
       status: REPAIR_STATUS.ACCEPT,
     },
     operator,
   )
 }
 
-export function acceptRepairOrder(id, operator = 'admin1') {
-  return updateRepairOrder(id, { status: REPAIR_STATUS.CLOSED }, operator)
+export function acceptRepairOrder(id, operator = 'admin1', opts = {}) {
+  const res = updateRepairOrder(id, { status: REPAIR_STATUS.CLOSED }, operator)
+  if (!res.ok) return res
+  let recheck = null
+  if (opts.generateRecheck) {
+    recheck = createRecheckFromRepair(id, operator)
+  }
+  return { ...res, recheck }
+}
+
+/**
+ * 维修验收后可选生成复检：独立「复检」来源工单 + 今日同设备点检/巡检明细
+ * 落点：点检任务列表 / 巡检任务列表（任务来源=复检）
+ */
+export function createRecheckFromRepair(repairId, operator = 'admin1') {
+  const repair = equipmentState.repairOrders.find((o) => o.id === repairId)
+  if (!repair) return { ok: false, message: '维修单不存在' }
+  const device = getDeviceById(repair.deviceId)
+  if (!device) return { ok: false, message: '设备不存在' }
+  const isPatrol = repair.source === '巡检异常'
+  const bizScope = isPatrol ? EQUIPMENT_PLAN_BIZ_SCOPE.PATROL : EQUIPMENT_PLAN_BIZ_SCOPE.INSP
+  const listPath = isPatrol ? '/equipment/patrol-tasks' : '/equipment/inspection-tasks'
+  const listLabel = isPatrol ? '巡检任务' : '点检任务'
+  const standards = isPatrol
+    ? listEnabledPatrolPlanAsStandards()
+    : listEnabledInspectionPlanAsStandards()
+  const list =
+    !isPatrol && !standards.length
+      ? equipmentState.standards.filter((s) => s.enabled)
+      : standards
+  const std =
+    list.find((s) => {
+      if (!isPatrol && device.inspPlanId) return device.inspPlanId === s.id
+      if (s.scopeType || (s.objects && s.objects.length)) {
+        return equipmentPlanMatchesDevice(s, device)
+      }
+      return device.category === s.category
+    }) || list[0]
+  if (!std) return { ok: false, message: '无可用复检方案' }
+  const planDate = dayjs().format('YYYY-MM-DD')
+
+  // 同日同设备已有待执行复检则跳过
+  const existed = listCheckOrderLines().find(
+    (l) =>
+      l.planDate === planDate &&
+      taskBizScope(l) === bizScope &&
+      l.deviceId === device.id &&
+      l.status === INSPECTION_TASK_STATUS.PENDING &&
+      (l.taskSource === CHECK_ORDER_SOURCE.RECHECK ||
+        String(l.remark || '').includes('维修复检') ||
+        String(l.orderRemark || '').includes('维修复检')),
+  )
+  if (existed) {
+    return {
+      ok: true,
+      skipped: true,
+      message: `已有同日待执行复检，见【${listLabel}】${existed.orderNo || ''}`,
+      orderId: existed.orderId,
+      orderNo: existed.orderNo,
+      listPath,
+      listLabel,
+    }
+  }
+
+  // 独立复检工单（不并入调度生成单，便于在列表按「任务来源=复检」筛选）
+  taskSeq += 1
+  const orderNo = nextNo(isPatrol ? 'XJ' : 'DJ', taskSeq)
+  const header = normalizeCheckOrder({
+    id: `eq-it-ord-${Date.now()}-${taskSeq}`,
+    orderNo,
+    taskNo: orderNo,
+    bizScope,
+    planDate,
+    assignType: SCHEDULE_ASSIGN_TYPE.PERSON,
+    executor: operator || '',
+    groupId: '',
+    groupName: '',
+    status: EQUIPMENT_ORDER_STATUS.PENDING,
+    scheduleId: '',
+    taskSource: CHECK_ORDER_SOURCE.RECHECK,
+    lines: [],
+    remark: `维修复检（来源 ${repair.orderNo}）`,
+    createdAt: nowText(),
+    creator: operator || 'admin1',
+  })
+  equipmentState.inspectionTasks.unshift(header)
+  const added = addCheckOrderLine(header, device, std)
+  if (added) {
+    const line = header.lines[header.lines.length - 1]
+    if (line) {
+      line.remark = `维修复检（来源 ${repair.orderNo}）`
+      line.fromRepairId = repair.id
+      line.fromRepairNo = repair.orderNo
+    }
+  }
+  syncCheckOrderHeader(header)
+  if (!added) {
+    return {
+      ok: true,
+      skipped: true,
+      message: `已有同日待执行复检，见【${listLabel}】`,
+      orderId: header.id,
+      orderNo: header.orderNo,
+      listPath,
+      listLabel,
+    }
+  }
+  return {
+    ok: true,
+    orderId: header.id,
+    orderNo: header.orderNo,
+    lineCreated: 1,
+    listPath,
+    listLabel,
+    message: `已生成至【${listLabel}】，单号 ${header.orderNo}（任务来源：复检）`,
+  }
 }
 
 /* ---------- 设备分类 ---------- */
@@ -923,7 +2478,7 @@ export function deleteInspectionItem(id) {
 
 /**
  * 按方案拼执行用点检项：
- * 1) 设备维保模板 fields
+ * 1) 设备维保方案 fields
  * 2) 指标库 itemIds
  * 3) 内嵌 items / 旧 inspectionItems
  */
@@ -1058,104 +2613,224 @@ export function deleteMaintainPlan(id) {
   return { ok: true }
 }
 
-/** 按启用保养方案为匹配分类设备生成待执行工单（简化：每方案每设备最多一条待执行） */
-export function generateMaintainOrdersFromPlans(operator = 'admin1') {
-  const today = dayjs().format('YYYY-MM-DD')
-  if (!isScheduleGenerateDay(today)) {
+/**
+ * 按启用保养方案生成工单头 + 设备明细；deviceIds 非空则与模板适用范围求交
+ * @param {string} [operator]
+ * @param {string[]|{ deviceIds?: string[], planDate?: string, remark?: string, executor?: string, groupId?: string, groupName?: string, assignType?: string, scheduleId?: string }} [deviceIdsOrOpts]
+ */
+export function generateMaintainOrdersFromPlans(operator = 'admin1', deviceIdsOrOpts = []) {
+  const opts = Array.isArray(deviceIdsOrOpts) ? { deviceIds: deviceIdsOrOpts } : deviceIdsOrOpts || {}
+  const deviceIds = opts.deviceIds || []
+  const baseDate = opts.planDate || dayjs().format('YYYY-MM-DD')
+  const extraRemark = opts.remark || ''
+  const groupId = opts.groupId || ''
+  const groupName = opts.groupName || ''
+  const assignType =
+    opts.assignType || (groupId ? SCHEDULE_ASSIGN_TYPE.GROUP : SCHEDULE_ASSIGN_TYPE.PERSON)
+  const executor =
+    opts.executor || (assignType === SCHEDULE_ASSIGN_TYPE.PERSON ? operator || '当前操作人' : '')
+  const scheduleId = opts.scheduleId || ''
+  if (!opts.planDate && !isScheduleGenerateDay(baseDate)) {
     return {
       ok: true,
       created: 0,
+      lineCreated: 0,
       skipped: true,
-      message: `今日为「${getCalendarDayType(today)}」，跳过保养工单生成`,
+      message: `今日为「${getCalendarDayType(baseDate)}」，跳过保养工单生成`,
     }
   }
-  let created = 0
   const plansFromTpl = listEnabledMaintainPlansFromTemplates()
   const plans = plansFromTpl.length
     ? plansFromTpl
     : equipmentState.maintainPlans.filter((p) => p.enabled)
+
+  /** planDate -> pairs */
+  const byDate = new Map()
   plans.forEach((plan) => {
-      const items = (plan.itemIds || [])
-        .map((id) => {
-          const metric = getEquipmentMetricFieldById(id)
-          if (metric) return { id: metric.id, name: metric.name, done: false }
-          const legacy = equipmentState.maintainItems.find((i) => i.id === id)
-          return legacy ? { id: legacy.id, name: legacy.name, done: false } : null
-        })
-        .filter(Boolean)
-      if (!items.length && (plan.items || []).length) {
-        plan.items.forEach((it, idx) => {
-          items.push({ id: it.libraryFieldId || it.id || `m-${idx}`, name: it.name, done: false })
-        })
-      }
-      if (!items.length) return
-      // 适用范围：全局 / 单设备 / 分类；兼容旧 mainPlanId 绑定
-      const devices = equipmentState.devices.filter((d) => {
-        if (d.status === EQUIPMENT_STATUS.SCRAPPED) return false
-        if (d.mainPlanId) return d.mainPlanId === plan.id
-        if (plan.scopeType || (plan.objects && plan.objects.length)) {
-          return equipmentPlanMatchesDevice(plan, d)
+    /** 带上指标库配置：类型/工时/备件/内容，供执行页展示 */
+    const items = (plan.itemIds || [])
+      .map((id) => {
+        const metric = getEquipmentMetricFieldById(id)
+        if (metric) {
+          return {
+            id: metric.id,
+            code: metric.code || '',
+            name: metric.name,
+            maintainType: metric.maintainType || '',
+            hours: metric.hours != null && metric.hours !== '' ? Number(metric.hours) : null,
+            sparePartIds: Array.isArray(metric.sparePartIds)
+              ? metric.sparePartIds.filter(Boolean)
+              : [],
+            spare: String(metric.spare || '').trim(),
+            standardText: String(metric.standardText || '').trim(),
+            done: false,
+          }
         }
-        return d.category === plan.category
+        const legacy = equipmentState.maintainItems.find((i) => i.id === id)
+        return legacy
+          ? {
+              id: legacy.id,
+              name: legacy.name,
+              maintainType: legacy.maintainType || '',
+              hours: legacy.hours ?? null,
+              spare: legacy.spare || '',
+              standardText: legacy.content || legacy.standardText || '',
+              done: false,
+            }
+          : null
       })
-      devices.forEach((device) => {
-        const exists = equipmentState.maintainOrders.some(
-          (o) =>
-            o.deviceId === device.id &&
-            o.planId === plan.id &&
-            o.status === MAINTAIN_ORDER_STATUS.PENDING,
-        )
-        if (exists) return
-        maintainSeq += 1
-        equipmentState.maintainOrders.unshift({
-          id: `eq-mo-${Date.now()}-${maintainSeq}`,
-          orderNo: nextNo('BY', maintainSeq),
-          deviceId: device.id,
-          deviceCode: device.code,
-          deviceName: device.name,
-          planId: plan.id,
-          planName: plan.name,
-          maintainType: items[0]?.maintainType || '一级保养',
-          planDate: dayjs().add(plan.leadDays || 0, 'day').format('YYYY-MM-DD'),
-          status: MAINTAIN_ORDER_STATUS.PENDING,
-          items,
-          executor: '',
-          executedAt: '',
-          remark: plan.needStop ? '需停机保养' : '',
-          createdAt: nowText(),
-          creator: operator,
+      .filter(Boolean)
+    if (!items.length && (plan.items || []).length) {
+      plan.items.forEach((it, idx) => {
+        items.push({
+          id: it.libraryFieldId || it.id || `m-${idx}`,
+          code: it.code || '',
+          name: it.name,
+          maintainType: it.maintainType || '',
+          hours: it.hours != null && it.hours !== '' ? Number(it.hours) : null,
+          sparePartIds: Array.isArray(it.sparePartIds) ? it.sparePartIds.filter(Boolean) : [],
+          spare: String(it.spare || '').trim(),
+          standardText: String(it.standardText || it.standard || '').trim(),
+          done: false,
         })
-        created += 1
+      })
+    }
+    if (!items.length) return
+    let devices = equipmentState.devices.filter((d) => {
+      if (d.status === EQUIPMENT_STATUS.SCRAPPED) return false
+      if (d.mainPlanId) return d.mainPlanId === plan.id
+      if (plan.scopeType || (plan.objects && plan.objects.length)) {
+        return equipmentPlanMatchesDevice(plan, d)
+      }
+      return d.category === plan.category
+    })
+    devices = filterDevicesBySchedule(devices, deviceIds)
+    const planDate = dayjs(baseDate)
+      .add(plan.leadDays || 0, 'day')
+      .format('YYYY-MM-DD')
+    if (!byDate.has(planDate)) byDate.set(planDate, [])
+    devices.forEach((device) => {
+      byDate.get(planDate).push({
+        device,
+        plan,
+        items,
+        maintainType: items[0]?.maintainType || '一级保养',
+        needStop: plan.needStop,
       })
     })
-  return { ok: true, created }
+  })
+
+  let lineCreated = 0
+  const touchedHeaders = new Set()
+  byDate.forEach((pairs, planDate) => {
+    if (!pairs.length) return
+    const remarkParts = [
+      pairs.some((p) => p.needStop) ? '含需停机保养' : '',
+      extraRemark,
+    ].filter(Boolean)
+    const remarkText = remarkParts.join('；')
+    if (assignType === SCHEDULE_ASSIGN_TYPE.DEVICE_OWNER) {
+      pairs.forEach(({ device, plan, items, maintainType }) => {
+        const owner = String(device.responsible || '').trim() || operator || '当前操作人'
+        const header = findOrCreateMaintainOrderHeader({
+          planDate,
+          assignType: SCHEDULE_ASSIGN_TYPE.DEVICE_OWNER,
+          executor: owner,
+          groupId: '',
+          groupName: '',
+          scheduleId,
+          operator,
+          remark: remarkText,
+        })
+        if (remarkText && !header.remark) header.remark = remarkText
+        if (addMaintainOrderLine(header, device, plan, items, maintainType)) {
+          lineCreated += 1
+          syncMaintainOrderHeader(header)
+          touchedHeaders.add(header.id)
+        }
+      })
+      return
+    }
+    const header = findOrCreateMaintainOrderHeader({
+      planDate,
+      assignType,
+      executor,
+      groupId,
+      groupName,
+      scheduleId,
+      operator,
+      remark: remarkText,
+    })
+    let added = 0
+    pairs.forEach(({ device, plan, items, maintainType }) => {
+      if (addMaintainOrderLine(header, device, plan, items, maintainType)) added += 1
+    })
+    syncMaintainOrderHeader(header)
+    if (added) {
+      lineCreated += added
+      touchedHeaders.add(header.id)
+    }
+  })
+  return {
+    ok: true,
+    created: touchedHeaders.size,
+    lineCreated,
+  }
 }
 
-/* ---------- 定时任务（简化） ---------- */
+/* ---------- 定时任务（完整频次配置；执行靠手动触发） ---------- */
 export function listSchedules() {
   return equipmentState.schedules.slice()
 }
 
 export function addSchedule(payload = {}, operator = 'admin1') {
-  const name = String(payload.name || '').trim()
-  if (!name) return { ok: false, message: '请输入规则名称' }
+  const draft = normalizeSchedule({ ...payload })
+  const assignee = resolveScheduleAssignee(draft)
+  if (!assignee.ok) return { ok: false, message: assignee.message || '请配置派工对象' }
+  const name = String(payload.name || '').trim() || buildDefaultScheduleName(draft)
   const t = nowText()
   const row = normalizeSchedule({
-    ...payload,
-    id: `eq-sch-${Date.now()}`,
+    ...draft,
     name,
+    id: `eq-sch-${Date.now()}`,
+    assigneeName:
+      draft.assignType === SCHEDULE_ASSIGN_TYPE.PERSON ? assignee.executor : draft.assigneeName,
+    groupId: assignee.groupId,
+    groupName: assignee.groupName,
     creator: operator,
     createdAt: t,
+    updater: operator,
     updatedAt: t,
   })
   equipmentState.schedules.unshift(row)
   return { ok: true, schedule: row }
 }
 
-export function updateSchedule(id, payload = {}) {
+export function updateSchedule(id, payload = {}, operator = 'admin1') {
   const row = equipmentState.schedules.find((s) => s.id === id)
   if (!row) return { ok: false, message: '规则不存在' }
-  Object.assign(row, normalizeSchedule({ ...row, ...payload, id: row.id, createdAt: row.createdAt }), {
+  const draft = normalizeSchedule({
+    ...row,
+    ...payload,
+    id: row.id,
+    creator: row.creator,
+    createdAt: row.createdAt,
+  })
+  const assignee = resolveScheduleAssignee(draft)
+  if (!assignee.ok) return { ok: false, message: assignee.message || '请配置派工对象' }
+  const name =
+    payload.name != null
+      ? String(payload.name || '').trim() || buildDefaultScheduleName(draft)
+      : draft.name || buildDefaultScheduleName(draft)
+  Object.assign(row, draft, {
+    name,
+    assigneeName:
+      draft.assignType === SCHEDULE_ASSIGN_TYPE.PERSON ? assignee.executor : draft.assigneeName,
+    groupId: assignee.groupId,
+    groupName: assignee.groupName,
+    creator: row.creator,
+    createdAt: row.createdAt,
+    updater: operator,
     updatedAt: nowText(),
   })
   return { ok: true, schedule: row }
@@ -1168,25 +2843,73 @@ export function deleteSchedule(id) {
   return { ok: true }
 }
 
-/** 立即执行一条调度规则（演示） */
+/** 立即执行一条调度规则（演示；含非生产日跳过/顺延） */
 export function runScheduleNow(id, operator = 'admin1') {
   const row = equipmentState.schedules.find((s) => s.id === id)
   if (!row) return { ok: false, message: '规则不存在' }
   if (!row.enabled) return { ok: false, message: '规则已停用' }
+  const assignee = resolveScheduleAssignee(row)
+  if (!assignee.ok) {
+    return { ok: false, message: assignee.message || '请配置派工对象' }
+  }
+
+  const planInfo = resolveSchedulePlanDate(row)
+  if (planInfo.skipped) {
+    row.lastRunAt = nowText()
+    row.lastResult = planInfo.message
+    row.updatedAt = nowText()
+    equipmentState.scheduleLogs.unshift({
+      id: `eq-slog-${Date.now()}`,
+      scheduleId: row.id,
+      time: row.lastRunAt,
+      kind: row.kind,
+      count: 0,
+      by: '手动触发',
+      status: '跳过',
+    })
+    if (equipmentState.scheduleLogs.length > 50) equipmentState.scheduleLogs.length = 50
+    return { ok: true, created: 0, message: planInfo.message, skipped: true }
+  }
+
   let created = 0
   let kind = row.kind
   let skippedMsg = ''
+  const deviceIds = Array.isArray(row.deviceIds) ? row.deviceIds : []
+  const genOpts = {
+    deviceIds,
+    planDate: planInfo.planDate,
+    remark: planInfo.postponed
+      ? `由 ${planInfo.fromDate}（${getCalendarDayType(planInfo.fromDate)}）顺延`
+      : '',
+    executor: assignee.executor,
+    groupId: assignee.groupId,
+    groupName: assignee.groupName,
+    assignType: assignee.assignType || row.assignType,
+    scheduleId: row.id,
+  }
+  let lineCreated = 0
   if (row.kind === SCHEDULE_KIND.MAINTAIN) {
-    const res = generateMaintainOrdersFromPlans(operator)
+    const res = generateMaintainOrdersFromPlans(operator, genOpts)
     created = res.created || 0
+    lineCreated = res.lineCreated || 0
+    if (res.skipped) skippedMsg = res.message
+  } else if (row.kind === SCHEDULE_KIND.PATROL) {
+    const res = generatePatrolTasksForToday(operator, genOpts)
+    created = res.created || 0
+    lineCreated = res.lineCreated || 0
+    kind = SCHEDULE_KIND.PATROL
     if (res.skipped) skippedMsg = res.message
   } else {
-    const res = generateInspectionTasksForToday(operator)
+    const res = generateInspectionTasksForToday(operator, genOpts)
     created = res.created || 0
+    lineCreated = res.lineCreated || 0
     kind = SCHEDULE_KIND.INSPECTION
     if (res.skipped) skippedMsg = res.message
   }
-  const result = skippedMsg || `生成 ${created} 条${kind}任务`
+  const base =
+    skippedMsg ||
+    `生成 ${created} 张${kind}工单（${lineCreated} 台设备）`
+  const result = planInfo.postponed && !skippedMsg ? `${planInfo.message}；${base}` : base
   row.lastRunAt = nowText()
   row.lastResult = result
   row.updatedAt = nowText()
@@ -1195,12 +2918,19 @@ export function runScheduleNow(id, operator = 'admin1') {
     scheduleId: row.id,
     time: row.lastRunAt,
     kind,
-    count: created,
+    count: lineCreated || created,
     by: '手动触发',
-    status: skippedMsg ? '跳过' : '成功',
+    status: skippedMsg ? '跳过' : planInfo.postponed ? '顺延' : '成功',
   })
   if (equipmentState.scheduleLogs.length > 50) equipmentState.scheduleLogs.length = 50
-  return { ok: true, created, message: result, skipped: !!skippedMsg }
+  return {
+    ok: true,
+    created,
+    lineCreated,
+    message: result,
+    skipped: !!skippedMsg,
+    postponed: !!planInfo.postponed,
+  }
 }
 
 export function listScheduleLogs() {

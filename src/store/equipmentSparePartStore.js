@@ -57,12 +57,14 @@ export function listEquipmentSpareParts(filters = {}) {
   const status = filters.status
   const code = String(filters.code || '').trim()
   const name = String(filters.name || '').trim()
+  const spec = String(filters.spec || '').trim()
   const keyword = String(filters.keyword || '').trim().toLowerCase()
   return equipmentSparePartState.parts
     .filter((row) => {
       if (status && row.status !== status) return false
       if (code && !(row.code || '').includes(code)) return false
       if (name && !(row.name || '').includes(name)) return false
+      if (spec && !(row.spec || '').includes(spec)) return false
       if (keyword) {
         const hay = `${row.code || ''} ${row.name || ''} ${row.spec || ''}`.toLowerCase()
         if (!hay.includes(keyword)) return false

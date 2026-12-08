@@ -44,6 +44,26 @@
                 />
               </a-form-item>
             </template>
+            <template #model>
+              <a-form-item label="规格型号">
+                <a-input
+                  v-model:value="filters.model"
+                  allow-clear
+                  size="small"
+                  placeholder="模糊"
+                />
+              </a-form-item>
+            </template>
+            <template #responsible>
+              <a-form-item label="责任人">
+                <a-input
+                  v-model:value="filters.responsible"
+                  allow-clear
+                  size="small"
+                  placeholder="模糊"
+                />
+              </a-form-item>
+            </template>
           </ListFilterFields>
         </ListFilterBar>
       </a-form>
@@ -144,7 +164,14 @@ import DeviceQrModal from './components/DeviceQrModal.vue'
 import DeviceQrPrintModal from './components/DeviceQrPrintModal.vue'
 import EquipmentImportModal from './components/EquipmentImportModal.vue'
 
-const filters = reactive({ code: '', name: '', category: undefined, status: undefined })
+const filters = reactive({
+  code: '',
+  name: '',
+  category: undefined,
+  status: undefined,
+  model: '',
+  responsible: '',
+})
 
 /** 设备台账列表搜索条件元数据 */
 const filterFieldDefs = [
@@ -152,6 +179,8 @@ const filterFieldDefs = [
   { key: 'name', label: '设备名称', defaultVisible: true, clearTo: '' },
   { key: 'category', label: '设备类别', defaultVisible: true, clearTo: undefined },
   { key: 'status', label: '状态', defaultVisible: true, clearTo: undefined },
+  { key: 'model', label: '规格型号', defaultVisible: true, clearTo: '' },
+  { key: 'responsible', label: '责任人', defaultVisible: true, clearTo: '' },
 ]
 
 const {
@@ -162,7 +191,7 @@ const {
   visibleFilterCount,
   applyFilterSettings,
   openFilterSetting,
-} = useListFilterSettings('equipment-device-list-filter-v1', filterFieldDefs, { filters })
+} = useListFilterSettings('equipment-device-list-filter-v2', filterFieldDefs, { filters })
 
 const applied = ref({ ...filters })
 const pagination = reactive({ current: 1, pageSize: 10 })
@@ -242,6 +271,7 @@ function cell(record, column) {
 function statusColor(status) {
   if (status === EQUIPMENT_STATUS.IN_USE) return 'success'
   if (status === EQUIPMENT_STATUS.REPAIRING) return 'error'
+  if (status === EQUIPMENT_STATUS.FAULT) return 'magenta'
   if (status === EQUIPMENT_STATUS.IDLE) return 'warning'
   return 'default'
 }
@@ -256,6 +286,8 @@ function handleReset() {
   filters.name = ''
   filters.category = undefined
   filters.status = undefined
+  filters.model = ''
+  filters.responsible = ''
   handleSearch()
 }
 

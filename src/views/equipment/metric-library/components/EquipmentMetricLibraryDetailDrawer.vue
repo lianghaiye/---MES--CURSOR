@@ -28,8 +28,8 @@
             <a-col :span="12">
               <span class="info-label">指标类型：</span>
               <span class="info-value">
-                <a-tag :color="record.type === 'composite' ? 'blue' : 'default'">
-                  {{ indicatorKindLabel }}
+                <a-tag :color="isMaintain ? 'purple' : 'blue'">
+                  {{ isMaintain ? '保养指标' : '点巡检指标' }}
                 </a-tag>
               </span>
             </a-col>
@@ -37,136 +37,166 @@
         </div>
       </DetailSectionCard>
 
-      <!-- 2. 指标信息 -->
-      <DetailSectionCard title="指标信息">
+      <!-- 保养指标：与表单字段对齐 -->
+      <DetailSectionCard v-if="isMaintain" title="保养信息">
         <div class="drawer-section-card">
           <a-row :gutter="[24, 10]" class="drawer-info">
             <a-col :span="12">
-              <span class="info-label">指标名称：</span>
+              <span class="info-label">保养项目：</span>
               <span class="info-value">{{ record.name || '—' }}</span>
             </a-col>
             <a-col :span="12">
-              <span class="info-label">字段类型：</span>
-              <span class="info-value">
-                <a-tag :color="equipmentMetricTypeTagColor(record.type)">
-                  {{ equipmentMetricTypeLabel(record.type) }}
-                </a-tag>
-              </span>
+              <span class="info-label">保养类型：</span>
+              <span class="info-value">{{ record.maintainType || '—' }}</span>
             </a-col>
             <a-col :span="12">
-              <span class="info-label">是否必填：</span>
-              <span class="info-value">
-                <a-tag :color="record.required ? 'blue' : 'default'">
-                  {{ record.required ? '必填' : '非必填' }}
-                </a-tag>
-              </span>
+              <span class="info-label">标准工时(h)：</span>
+              <span class="info-value">{{ hoursText }}</span>
             </a-col>
             <a-col :span="12">
-              <span class="info-label">单位：</span>
-              <span class="info-value">{{ displayUnit(record) }}</span>
+              <span class="info-label">备件需求：</span>
+              <span class="info-value">{{ spareText }}</span>
             </a-col>
             <a-col :span="24">
-              <span class="info-label">输入提示：</span>
-              <span class="info-value">{{ record.placeholder || '—' }}</span>
-            </a-col>
-            <a-col :span="24">
-              <span class="info-label">字段描述：</span>
-              <span class="info-value">{{ record.description || '—' }}</span>
+              <span class="info-label">保养内容：</span>
+              <span class="info-value">{{ record.standardText || '—' }}</span>
             </a-col>
           </a-row>
-
-          <template v-if="showOptionTable">
-            <div class="sub-block-title">待选项</div>
-            <a-table
-              :columns="optionColumns"
-              :data-source="optionRows"
-              row-key="key"
-              size="small"
-              bordered
-              :pagination="false"
-            >
-              <template #bodyCell="{ column, record: row }">
-                <template v-if="column.key === 'isDefault'">
-                  {{ row.isDefault ? '是' : '—' }}
-                </template>
-                <template v-else>
-                  {{ row[column.dataIndex] ?? row[column.key] ?? '—' }}
-                </template>
-              </template>
-            </a-table>
-          </template>
-
-          <template v-if="isComposite">
-            <div class="sub-block-title">子项（{{ childRows.length }}）</div>
-            <a-table
-              v-if="childRows.length"
-              :columns="childColumns"
-              :data-source="childRows"
-              row-key="code"
-              size="small"
-              bordered
-              :pagination="false"
-              :scroll="{ y: 280 }"
-            >
-              <template #bodyCell="{ column, record: row, index }">
-                <template v-if="column.key === 'index'">{{ index + 1 }}</template>
-                <template v-else-if="column.key === 'type'">
-                  <a-tag :color="equipmentMetricTypeTagColor(row.type)">
-                    {{ equipmentMetricTypeLabel(row.type) }}
-                  </a-tag>
-                </template>
-                <template v-else-if="column.key === 'required'">
-                  <a-tag :color="row.required === false ? 'default' : 'blue'">
-                    {{ row.required === false ? '非必填' : '必填' }}
-                  </a-tag>
-                </template>
-                <template v-else-if="column.key === 'unit'">
-                  {{ displayUnit(row) }}
-                </template>
-                <template v-else-if="column.key === 'standard'">
-                  {{ buildStandardText(row) || '—' }}
-                </template>
-                <template v-else>
-                  {{ row[column.dataIndex] || '—' }}
-                </template>
-              </template>
-            </a-table>
-            <a-empty v-else description="暂无子项" />
-          </template>
         </div>
       </DetailSectionCard>
 
-      <!-- 3. 合格标准 -->
-      <DetailSectionCard title="合格标准">
-        <div class="drawer-section-card">
-          <a-row :gutter="[24, 10]" class="drawer-info">
-            <a-col :span="24">
-              <span class="info-label">判定方式：</span>
-              <span class="info-value">{{ judgeRuleLabel }}</span>
-            </a-col>
-            <a-col :span="24">
-              <span class="info-label">判定关联：</span>
-              <span class="info-value">{{ judgeRelatedText }}</span>
-            </a-col>
-            <a-col :span="24">
-              <span class="info-label">标准说明：</span>
-              <span class="info-value">{{ standardDescText }}</span>
-            </a-col>
-          </a-row>
+      <template v-else>
+        <!-- 2. 点巡检指标信息 -->
+        <DetailSectionCard title="指标信息">
+          <div class="drawer-section-card">
+            <a-row :gutter="[24, 10]" class="drawer-info">
+              <a-col :span="12">
+                <span class="info-label">指标名称：</span>
+                <span class="info-value">{{ record.name || '—' }}</span>
+              </a-col>
+              <a-col :span="12">
+                <span class="info-label">字段类型：</span>
+                <span class="info-value">
+                  <a-tag :color="equipmentMetricTypeTagColor(record.type)">
+                    {{ equipmentMetricTypeLabel(record.type) }}
+                  </a-tag>
+                </span>
+              </a-col>
+              <a-col :span="12">
+                <span class="info-label">是否必填：</span>
+                <span class="info-value">
+                  <a-tag :color="record.required ? 'blue' : 'default'">
+                    {{ record.required ? '必填' : '非必填' }}
+                  </a-tag>
+                </span>
+              </a-col>
+              <a-col :span="12">
+                <span class="info-label">单位：</span>
+                <span class="info-value">{{ displayUnit(record) }}</span>
+              </a-col>
+              <a-col :span="24">
+                <span class="info-label">输入提示：</span>
+                <span class="info-value">{{ record.placeholder || '—' }}</span>
+              </a-col>
+              <a-col :span="24">
+                <span class="info-label">字段描述：</span>
+                <span class="info-value">{{ record.description || '—' }}</span>
+              </a-col>
+            </a-row>
 
-          <template v-if="showManualOptionTable">
-            <div class="sub-block-title">结论选项（含结果映射）</div>
-            <a-table
-              :columns="manualOptionColumns"
-              :data-source="manualOptionRows"
-              row-key="key"
-              size="small"
-              bordered
-              :pagination="false"
-            />
-          </template>
-        </div>
-      </DetailSectionCard>
+            <template v-if="showOptionTable">
+              <div class="sub-block-title">待选项</div>
+              <a-table
+                :columns="optionColumns"
+                :data-source="optionRows"
+                row-key="key"
+                size="small"
+                bordered
+                :pagination="false"
+              >
+                <template #bodyCell="{ column, record: row }">
+                  <template v-if="column.key === 'isDefault'">
+                    {{ row.isDefault ? '是' : '—' }}
+                  </template>
+                  <template v-else>
+                    {{ row[column.dataIndex] ?? row[column.key] ?? '—' }}
+                  </template>
+                </template>
+              </a-table>
+            </template>
+
+            <template v-if="isComposite">
+              <div class="sub-block-title">子项（{{ childRows.length }}）</div>
+              <a-table
+                v-if="childRows.length"
+                :columns="childColumns"
+                :data-source="childRows"
+                row-key="code"
+                size="small"
+                bordered
+                :pagination="false"
+                :scroll="{ y: 280 }"
+              >
+                <template #bodyCell="{ column, record: row, index }">
+                  <template v-if="column.key === 'index'">{{ index + 1 }}</template>
+                  <template v-else-if="column.key === 'type'">
+                    <a-tag :color="equipmentMetricTypeTagColor(row.type)">
+                      {{ equipmentMetricTypeLabel(row.type) }}
+                    </a-tag>
+                  </template>
+                  <template v-else-if="column.key === 'required'">
+                    <a-tag :color="row.required === false ? 'default' : 'blue'">
+                      {{ row.required === false ? '非必填' : '必填' }}
+                    </a-tag>
+                  </template>
+                  <template v-else-if="column.key === 'unit'">
+                    {{ displayUnit(row) }}
+                  </template>
+                  <template v-else-if="column.key === 'standard'">
+                    {{ buildStandardText(row) || '—' }}
+                  </template>
+                  <template v-else>
+                    {{ row[column.dataIndex] || '—' }}
+                  </template>
+                </template>
+              </a-table>
+              <a-empty v-else description="暂无子项" />
+            </template>
+          </div>
+        </DetailSectionCard>
+
+        <!-- 3. 合格标准 -->
+        <DetailSectionCard title="合格标准">
+          <div class="drawer-section-card">
+            <a-row :gutter="[24, 10]" class="drawer-info">
+              <a-col :span="24">
+                <span class="info-label">判定方式：</span>
+                <span class="info-value">{{ judgeRuleLabel }}</span>
+              </a-col>
+              <a-col :span="24">
+                <span class="info-label">判定关联：</span>
+                <span class="info-value">{{ judgeRelatedText }}</span>
+              </a-col>
+              <a-col :span="24">
+                <span class="info-label">标准说明：</span>
+                <span class="info-value">{{ standardDescText }}</span>
+              </a-col>
+            </a-row>
+
+            <template v-if="showManualOptionTable">
+              <div class="sub-block-title">结论选项（含结果映射）</div>
+              <a-table
+                :columns="manualOptionColumns"
+                :data-source="manualOptionRows"
+                row-key="key"
+                size="small"
+                bordered
+                :pagination="false"
+              />
+            </template>
+          </div>
+        </DetailSectionCard>
+      </template>
     </template>
   </a-drawer>
 </template>
@@ -179,7 +209,13 @@ export default { name: 'EquipmentMetricLibraryDetailDrawer' }
 import DetailSectionCard from '@/components/DetailSectionCard.vue'
 import { computed } from 'vue'
 import { useDrawerWidth } from '@/composables/useDrawerWidth'
-import { equipmentMetricTypeTagColor, equipmentMetricTypeLabel } from '@/mock/equipmentMetricLibrary'
+import {
+  EQUIPMENT_METRIC_SCENE,
+  equipmentMetricTypeTagColor,
+  equipmentMetricTypeLabel,
+  primaryEquipmentScene,
+} from '@/mock/equipmentMetricLibrary'
+import { resolveSpareDisplayText } from '@/store/equipmentSparePartStore'
 import {
   QC_FIELD_JUDGE_RULE,
   QC_FIELD_JUDGE_RULE_OPTIONS,
@@ -204,13 +240,29 @@ const drawerBindWide = computed(() => ({
 const drawerTitle = computed(() => {
   const code = props.record?.code || ''
   const name = props.record?.name || ''
-  if (code || name) return `指标详情 ${code || name}`.trim()
-  return '指标详情'
+  const prefix = isMaintain.value ? '保养指标详情' : '指标详情'
+  if (code || name) return `${prefix} ${code || name}`.trim()
+  return prefix
+})
+
+const isMaintain = computed(
+  () => primaryEquipmentScene(props.record || {}) === EQUIPMENT_METRIC_SCENE.MAINTAIN,
+)
+
+const hoursText = computed(() => {
+  const v = props.record?.hours
+  if (v == null || v === '') return '—'
+  const n = Number(v)
+  return Number.isFinite(n) ? String(n) : '—'
+})
+
+const spareText = computed(() => {
+  const snap = String(props.record?.spare || '').trim()
+  if (snap) return snap
+  return resolveSpareDisplayText(props.record?.sparePartIds || [], '') || '—'
 })
 
 const isComposite = computed(() => props.record?.type === 'composite')
-
-const indicatorKindLabel = computed(() => (isComposite.value ? '复合' : '基础'))
 
 const showOptionTable = computed(() => {
   const t = props.record?.type

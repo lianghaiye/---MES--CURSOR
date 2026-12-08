@@ -51,7 +51,7 @@
                   <div v-for="t in pendingTasks" :key="t.id" class="p-task">
                     <div>
                       <b>{{ t.standardName }}</b>
-                      <div class="sub">{{ t.taskNo }}</div>
+                      <div class="sub">{{ t.orderNo || t.taskNo }}</div>
                     </div>
                     <a-button type="link" size="small" @click="goTask(t)">去执行</a-button>
                   </div>
@@ -101,7 +101,12 @@ import {
   INSPECTION_TASK_STATUS,
   MAINTAIN_ORDER_STATUS,
 } from '@/mock/equipmentSeed'
-import { equipmentState, listDevices, listInspectionTasks, listMaintainOrders } from '@/store/equipmentStore'
+import {
+  equipmentState,
+  listDevices,
+  listCheckOrderLines,
+  listMaintainOrderLines,
+} from '@/store/equipmentStore'
 
 const router = useRouter()
 const screen = ref('home')
@@ -114,21 +119,24 @@ const deviceOptions = computed(() =>
 
 const pendingTasks = computed(() => {
   if (!current.value) return []
-  return listInspectionTasks({ status: INSPECTION_TASK_STATUS.PENDING }).filter(
-    (t) => t.deviceId === current.value.id,
+  return listCheckOrderLines().filter(
+    (t) =>
+      t.deviceId === current.value.id && t.status === INSPECTION_TASK_STATUS.PENDING,
   )
 })
 
 const pendingMaintain = computed(() => {
   if (!current.value) return []
-  return listMaintainOrders({ status: MAINTAIN_ORDER_STATUS.PENDING }).filter(
-    (o) => o.deviceId === current.value.id,
+  return listMaintainOrderLines().filter(
+    (o) =>
+      o.deviceId === current.value.id && o.status === MAINTAIN_ORDER_STATUS.PENDING,
   )
 })
 
 function statusColor(status) {
   if (status === EQUIPMENT_STATUS.IN_USE) return 'success'
   if (status === EQUIPMENT_STATUS.REPAIRING) return 'error'
+  if (status === EQUIPMENT_STATUS.FAULT) return 'magenta'
   if (status === EQUIPMENT_STATUS.IDLE) return 'warning'
   return 'default'
 }
