@@ -209,11 +209,6 @@
     </div>
 
     <MaintainOrderFormModal v-model:open="createOpen" @saved="onSaved" />
-    <MaintainOrderDetailDrawer
-      v-model:open="detailOpen"
-      :order-id="currentOrderId"
-      @saved="onSaved"
-    />
     <ScheduleFormModal
       v-model:open="scheduleOpen"
       :default-kind="SCHEDULE_KIND.MAINTAIN"
@@ -257,7 +252,6 @@ import {
   voidMaintainOrderLine,
 } from '@/store/equipmentStore'
 import MaintainOrderFormModal from './components/MaintainOrderFormModal.vue'
-import MaintainOrderDetailDrawer from './components/MaintainOrderDetailDrawer.vue'
 import ScheduleFormModal from './components/ScheduleFormModal.vue'
 
 const router = useRouter()
@@ -294,9 +288,7 @@ const {
 const applied = ref({ ...filters })
 const tick = ref(0)
 const createOpen = ref(false)
-const detailOpen = ref(false)
 const scheduleOpen = ref(false)
-const currentOrderId = ref('')
 const pagination = reactive({ current: 1, pageSize: 10 })
 
 const orderStatusOpts = EQUIPMENT_ORDER_STATUS_FILTER_OPTIONS
@@ -471,8 +463,10 @@ function displayOrderStatus(status) {
 }
 
 function openOrderDetail(record) {
-  currentOrderId.value = record.orderId
-  detailOpen.value = true
+  if (!record?.orderId) return
+  const path = `/equipment/maintain-orders/${record.orderId}`
+  openTab(path, `保养详情 ${record.orderNo || ''}`.trim())
+  router.push(path)
 }
 
 function openExecute(record) {

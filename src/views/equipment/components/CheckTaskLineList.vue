@@ -161,6 +161,17 @@
             </a-tag>
             <template v-else>—</template>
           </template>
+          <template v-else-if="column.key === 'routeStop'">
+            <template v-if="record.routeStopSeq">
+              {{ record.routeStopSeq }}/{{ record.routeStopCount || '—' }}
+            </template>
+            <template v-else>—</template>
+          </template>
+          <template v-else-if="column.key === 'stopMode'">
+            <template v-if="!record.routeId">—</template>
+            <a-tag v-else-if="record.requireCheckItems" color="blue">填表</a-tag>
+            <a-tag v-else color="default">打卡</a-tag>
+          </template>
           <template v-else-if="column.key === 'disposition'">
             {{ dispositionText(record) }}
           </template>
@@ -237,12 +248,6 @@
       </div>
     </div>
 
-    <CheckOrderDetailDrawer
-      v-model:open="detailOpen"
-      :order-id="currentOrderId"
-      :biz-label="bizLabel"
-      @saved="onSaved"
-    />
     <ScheduleFormModal
       v-model:open="scheduleOpen"
       :default-kind="scheduleDefaultKind"
@@ -293,7 +298,6 @@ import {
   listPatrolTaskLines,
   voidCheckOrderLine,
 } from '@/store/equipmentStore'
-import CheckOrderDetailDrawer from './CheckOrderDetailDrawer.vue'
 import ScheduleFormModal from './ScheduleFormModal.vue'
 
 const props = defineProps({
@@ -343,9 +347,7 @@ const {
 
 const applied = ref({ ...filters })
 const tick = ref(0)
-const detailOpen = ref(false)
 const scheduleOpen = ref(false)
-const currentOrderId = ref('')
 const pagination = reactive({ current: 1, pageSize: 10 })
 
 const scheduleDefaultKind = computed(() =>
@@ -374,6 +376,13 @@ const baseColumns = [
   { title: '工单号', key: 'orderNo', width: 150 },
   { title: '计划日期', key: 'planDate', dataIndex: 'planDate', width: 110 },
   { title: '派工', key: 'assignText', dataIndex: 'assignText', width: 110, ellipsis: true },
+  ...(props.bizLabel === '巡检'
+    ? [
+        { title: '巡检路线', key: 'routeName', dataIndex: 'routeName', width: 140, ellipsis: true },
+        { title: '站点', key: 'routeStop', width: 88 },
+        { title: '站点方式', key: 'stopMode', width: 100 },
+      ]
+    : []),
   { title: '执行状态', key: 'lineStatus', width: 96 },
   { title: '点巡结论', key: 'sheetConclusion', width: 120 },
   { title: '设备名称', dataIndex: 'deviceName', width: 130, ellipsis: true },
@@ -391,7 +400,7 @@ const baseColumns = [
 ]
 
 const columnStorageKey =
-  props.bizLabel === '巡检' ? 'equipment-patrol-task-cols-v1' : 'equipment-inspection-task-cols-v1'
+  props.bizLabel === '巡检' ? 'equipment-patrol-task-cols-v2' : 'equipment-inspection-task-cols-v1'
 const { columnSettings, columnDrawerOpen, displayColumns, tableScrollX, defaultColumnSettings } =
   useTableColumnSettings(columnStorageKey, baseColumns, { minScrollX: 2220 })
 
@@ -565,8 +574,12 @@ function handleCreate() {
 }
 
 function openOrderDetail(record) {
-  currentOrderId.value = record.orderId
-  detailOpen.value = true
+  if (!record?.orderId) return
+  const path = isPatrol.value
+    ? `/equipment/patrol-tasks/${record.orderId}`
+    : `/equipment/inspection-tasks/${record.orderId}`
+  openTab(path, `${props.bizLabel}详情 ${record.orderNo || ''}`.trim())
+  router.push(path)
 }
 
 function openRepair(record) {

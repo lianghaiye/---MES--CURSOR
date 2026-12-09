@@ -853,7 +853,7 @@ export function createScheduleSeed() {
     {
       id: 'eq-sch-patrol',
       code: 'SCH-XJ-001',
-      name: '每日巡检任务',
+      name: '每日巡检任务（机加路线）',
       kind: SCHEDULE_KIND.PATROL,
       freq: SCHEDULE_FREQ.DAILY,
       time: '08:00',
@@ -867,8 +867,10 @@ export function createScheduleSeed() {
       assigneeName: '',
       groupId: 'eg-1',
       groupName: '加工小组',
+      routeId: 'eq-pr-1',
+      routeName: '机加车间日巡路线',
       enabled: true,
-      remark: '按已启用巡检方案匹配设备生成当日巡检任务',
+      remark: '按巡检路线站点顺序生成当日巡检任务',
       lastRunAt: '',
       lastResult: '',
       creator: '系统管理员',
@@ -1077,6 +1079,60 @@ function demoDevice(devices, index = 0) {
   return devices[index] || devices[0] || null
 }
 
+function demoCheckPlanItems(standard) {
+  const fromStd = Array.isArray(standard?.items) ? standard.items : []
+  if (fromStd.length) {
+    return fromStd.map((it) => ({
+      id: it.id,
+      name: it.name,
+      checkType: it.checkType || '',
+      standard: it.standard || it.standardText || '',
+      required: it.required !== false,
+    }))
+  }
+  return [
+    { id: 'eq-ii-1', name: '急停按钮有效', checkType: '人工判定', standard: '按下立即停机', required: true },
+    { id: 'eq-ii-2', name: '润滑油位', checkType: '人工判定', standard: '介于上下限', required: true },
+    { id: 'eq-ii-3', name: '主轴温升', checkType: '数值', standard: '≤ 60℃', required: true },
+  ]
+}
+
+/** 按行状态生成演示用检查项结果，便于详情页展示 */
+function buildDemoCheckResults(standard, lineStatus) {
+  const items = demoCheckPlanItems(standard)
+  if (
+    lineStatus !== INSPECTION_TASK_STATUS.DONE &&
+    lineStatus !== INSPECTION_TASK_STATUS.ABNORMAL &&
+    lineStatus !== INSPECTION_TASK_STATUS.WATCH
+  ) {
+    return []
+  }
+  return items.map((it, idx) => {
+    let conclusion = CHECK_ITEM_CONCLUSION.OK
+    let note = ''
+    let value = it.checkType === '数值' || /温升|温度/.test(it.name) ? '45' : ''
+    if (lineStatus === INSPECTION_TASK_STATUS.ABNORMAL && idx === 0) {
+      conclusion = CHECK_ITEM_CONCLUSION.ABNORMAL
+      note = '演示：异常现象，需跟进处置'
+      value = it.checkType === '数值' || /温升|温度/.test(it.name) ? '72' : value
+    } else if (lineStatus === INSPECTION_TASK_STATUS.WATCH && idx === 0) {
+      conclusion = CHECK_ITEM_CONCLUSION.WATCH
+      note = '演示：待观察，暂不转维修'
+    }
+    return {
+      itemId: it.id,
+      name: it.name,
+      checkType: it.checkType,
+      standard: it.standard,
+      conclusion,
+      optionValue: conclusion,
+      ok: conclusion === CHECK_ITEM_CONCLUSION.OK,
+      value,
+      note,
+    }
+  })
+}
+
 function buildCheckOrder({
   id,
   bizScope,
@@ -1085,6 +1141,12 @@ function buildCheckOrder({
   standard,
   lineStatus,
   executor = '张三',
+  /** 异常处置：watch | repair | none | '' */
+  disposition = '',
+  affectProduction = false,
+  severeAbnormal = false,
+  repairOrderId = '',
+  repairOrderNo = '',
 }) {
   if (!device) return null
   const lineId = `${id}-line-1`
@@ -1101,64 +1163,74 @@ function buildCheckOrder({
       : lineStatus === 'partial'
         ? EQUIPMENT_ORDER_STATUS.PARTIAL
         : EQUIPMENT_ORDER_STATUS.PENDING
-  const seedSheetConclusion =
-    lineStatus === INSPECTION_TASK_STATUS.ABNORMAL
-      ? CHECK_SHEET_CONCLUSION.ABNORMAL
-      : lineStatus === INSPECTION_TASK_STATUS.WATCH
-        ? CHECK_SHEET_CONCLUSION.WATCH
-        : lineStatus === INSPECTION_TASK_STATUS.DONE
-          ? CHECK_SHEET_CONCLUSION.OK
-          : ''
+  const resolvedDisposition =
+    disposition ||
+    (lineStatus === INSPECTION_TASK_STATUS.WATCH
+      ? 'watch'
+      : lineStatus === INSPECTION_TASK_STATUS.ABNORMAL
+        ? repairOrderId || repairOrderNo
+          ? 'repair'
+          : 'none'
+        : '')
+  const seedSheetConclusion = resolveCheckSheetConclusion({
+    hasAbnormal: lineStatus === INSPECTION_TASK_STATUS.ABNORMAL,
+    hasWatch: lineStatus === INSPECTION_TASK_STATUS.WATCH,
+    markAsWatch: resolvedDisposition === 'watch',
+    createRepair: resolvedDisposition === 'repair',
+    affectProduction,
+    severeAbnormal,
+  })
+  const mkLine = (lid, status, extra = {}) => {
+    const executed = isCheckLineExecuted(status)
+    return {
+      id: lid,
+      orderId: id,
+      deviceId: device.id,
+      deviceCode: device.code,
+      deviceName: device.name,
+      standardId: standard?.id || '',
+      standardName: standard?.name || (bizScope === '巡检' ? '巡检方案' : '点检标准'),
+      status,
+      executor: executed ? executor : '',
+      executedAt: executed ? `${planDate} 10:00:00` : '',
+      results: buildDemoCheckResults(standard, status),
+      sheetConclusion:
+        status === INSPECTION_TASK_STATUS.PENDING
+          ? ''
+          : resolveCheckSheetConclusion({
+              hasAbnormal: status === INSPECTION_TASK_STATUS.ABNORMAL,
+              hasWatch: status === INSPECTION_TASK_STATUS.WATCH,
+              markAsWatch: status === INSPECTION_TASK_STATUS.WATCH,
+              createRepair: false,
+            }),
+      disposition: '',
+      markAsWatch: status === INSPECTION_TASK_STATUS.WATCH,
+      affectProduction: false,
+      severeAbnormal: false,
+      repairOrderId: '',
+      repairOrderNo: '',
+      remark: '',
+      ...extra,
+    }
+  }
   const lines =
     lineStatus === 'partial'
       ? [
-          {
-            id: `${id}-line-1`,
-            orderId: id,
-            deviceId: device.id,
-            deviceCode: device.code,
-            deviceName: device.name,
-            standardId: standard?.id || '',
-            standardName: standard?.name || (bizScope === '巡检' ? '巡检方案' : '点检标准'),
-            status: INSPECTION_TASK_STATUS.DONE,
-            executor,
-            executedAt: `${planDate} 10:00:00`,
-            results: [],
+          mkLine(`${id}-line-1`, INSPECTION_TASK_STATUS.DONE, {
             sheetConclusion: CHECK_SHEET_CONCLUSION.OK,
-            remark: '',
-          },
-          {
-            id: `${id}-line-2`,
-            orderId: id,
-            deviceId: device.id,
-            deviceCode: device.code,
-            deviceName: device.name,
-            standardId: standard?.id || '',
-            standardName: standard?.name || (bizScope === '巡检' ? '巡检方案' : '点检标准'),
-            status: INSPECTION_TASK_STATUS.PENDING,
-            executor: '',
-            executedAt: '',
-            results: [],
-            sheetConclusion: '',
-            remark: '',
-          },
+          }),
+          mkLine(`${id}-line-2`, INSPECTION_TASK_STATUS.PENDING),
         ]
       : [
-          {
-            id: lineId,
-            orderId: id,
-            deviceId: device.id,
-            deviceCode: device.code,
-            deviceName: device.name,
-            standardId: standard?.id || '',
-            standardName: standard?.name || (bizScope === '巡检' ? '巡检方案' : '点检标准'),
-            status: lineStatus,
-            executor: doneish ? executor : '',
-            executedAt: doneish ? `${planDate} 10:00:00` : '',
-            results: [],
+          mkLine(lineId, lineStatus, {
             sheetConclusion: seedSheetConclusion,
-            remark: '',
-          },
+            disposition: resolvedDisposition,
+            markAsWatch: resolvedDisposition === 'watch',
+            affectProduction: !!affectProduction,
+            severeAbnormal: !!severeAbnormal,
+            repairOrderId: repairOrderId || '',
+            repairOrderNo: repairOrderNo || '',
+          }),
         ]
   const prefix = bizScope === '巡检' ? 'XJ' : 'DJ'
   return {
@@ -1316,6 +1388,32 @@ export function createInspectionTaskSeed(devices = [], standards = []) {
   ]
   scenarios.forEach((sc, i) => {
     if (!sc.date) return
+    // dates[5..7] 与维修种子 eq-ro-demo-insp/pat-0..2 对齐
+    const repairIdx = i >= 4 ? i - 4 : -1
+    const inspRepair =
+      repairIdx >= 0
+        ? {
+            disposition: 'repair',
+            repairOrderId: `eq-ro-demo-insp-${repairIdx}`,
+            repairOrderNo: `WX${dayjs(sc.date).format('YYYYMMDD')}${String(
+              `eq-ro-demo-insp-${repairIdx}`,
+            ).slice(-2)}`,
+          }
+        : sc.status === INSPECTION_TASK_STATUS.ABNORMAL
+          ? { disposition: 'none' }
+          : {}
+    const patRepair =
+      repairIdx >= 0
+        ? {
+            disposition: 'repair',
+            repairOrderId: `eq-ro-demo-pat-${repairIdx}`,
+            repairOrderNo: `WX${dayjs(sc.date).format('YYYYMMDD')}${String(
+              `eq-ro-demo-pat-${repairIdx}`,
+            ).slice(-2)}`,
+          }
+        : sc.status === INSPECTION_TASK_STATUS.ABNORMAL
+          ? { disposition: 'none' }
+          : {}
     const insp = buildCheckOrder({
       id: `eq-it-demo-insp-${i + 1}`,
       bizScope: '点检',
@@ -1323,6 +1421,7 @@ export function createInspectionTaskSeed(devices = [], standards = []) {
       device: d0,
       standard: std,
       lineStatus: sc.status,
+      ...inspRepair,
     })
     const patrol = buildCheckOrder({
       id: `eq-it-demo-pat-${i + 1}`,
@@ -1332,6 +1431,7 @@ export function createInspectionTaskSeed(devices = [], standards = []) {
       standard: std,
       lineStatus: sc.status,
       executor: '王五',
+      ...patRepair,
     })
     if (insp) orders.push(insp)
     if (patrol) orders.push(patrol)
@@ -1348,8 +1448,170 @@ export function createInspectionTaskSeed(devices = [], standards = []) {
     })
     if (o) orders.push(o)
   }
-  void d2
+
+  // 多站巡检工单：挂「全厂四站日巡路线」，覆盖已完成/待执行/异常
+  const multi = buildPatrolRouteOrder({
+    id: 'eq-it-demo-pat-multi',
+    planDate: dayjs().format('YYYY-MM-DD'),
+    standard: std,
+    executor: '王五',
+    route: {
+      id: 'eq-pr-3',
+      code: 'XL-ALL-02',
+      name: '全厂四站日巡路线',
+      stops: [
+        {
+          device: d0,
+          requireCheckItems: true,
+          requireScan: true,
+          status: INSPECTION_TASK_STATUS.DONE,
+        },
+        {
+          device: d1,
+          requireCheckItems: false,
+          requireScan: true,
+          status: INSPECTION_TASK_STATUS.DONE,
+        },
+        {
+          device: d2,
+          requireCheckItems: false,
+          requireScan: true,
+          status: INSPECTION_TASK_STATUS.PENDING,
+        },
+        {
+          device: devices[3] || d0,
+          requireCheckItems: true,
+          requireScan: true,
+          status: INSPECTION_TASK_STATUS.ABNORMAL,
+          disposition: 'repair',
+          repairOrderId: 'eq-ro-demo-pat-multi',
+          repairOrderNo: `WX${dayjs().format('YYYYMMDD')}PM`,
+        },
+      ],
+    },
+  })
+  if (multi) orders.unshift(multi)
+
   return orders
+}
+
+/**
+ * 按路线多站点生成巡检工单（演示用）
+ * route.stops[].device / status / requireCheckItems / disposition...
+ */
+function buildPatrolRouteOrder({ id, planDate, standard, executor = '王五', route }) {
+  const stops = (route?.stops || []).filter((s) => s?.device?.id)
+  if (!stops.length) return null
+  const stopCount = stops.length
+  const lines = stops.map((stop, index) => {
+    const device = stop.device
+    const status = stop.status || INSPECTION_TASK_STATUS.PENDING
+    const executed = isCheckLineExecuted(status)
+    const requireCheckItems = stop.requireCheckItems === true
+    const disposition =
+      stop.disposition ||
+      (status === INSPECTION_TASK_STATUS.WATCH
+        ? 'watch'
+        : status === INSPECTION_TASK_STATUS.ABNORMAL
+          ? stop.repairOrderId || stop.repairOrderNo
+            ? 'repair'
+            : 'none'
+          : '')
+    const sheetConclusion = executed
+      ? resolveCheckSheetConclusion({
+          hasAbnormal: status === INSPECTION_TASK_STATUS.ABNORMAL,
+          hasWatch: status === INSPECTION_TASK_STATUS.WATCH,
+          markAsWatch: disposition === 'watch',
+          createRepair: disposition === 'repair',
+          affectProduction: !!stop.affectProduction,
+          severeAbnormal: !!stop.severeAbnormal,
+        })
+      : ''
+    // 打卡站已执行：写入到站结果；填表站用方案明细结果
+    let results = []
+    if (executed && !requireCheckItems) {
+      const conclusion =
+        status === INSPECTION_TASK_STATUS.ABNORMAL
+          ? CHECK_ITEM_CONCLUSION.ABNORMAL
+          : status === INSPECTION_TASK_STATUS.WATCH
+            ? CHECK_ITEM_CONCLUSION.WATCH
+            : CHECK_ITEM_CONCLUSION.OK
+      results = [
+        {
+          itemId: 'route-checkin',
+          name: '到站确认',
+          checkType: '勾选',
+          standard: '目视正常即可通过',
+          conclusion,
+          optionValue: conclusion,
+          ok: conclusion === CHECK_ITEM_CONCLUSION.OK,
+          value: '',
+          note:
+            conclusion === CHECK_ITEM_CONCLUSION.OK
+              ? ''
+              : '演示：打卡站异常说明',
+        },
+      ]
+    } else if (executed) {
+      results = buildDemoCheckResults(standard, status)
+    }
+    return {
+      id: `${id}-line-${index + 1}`,
+      orderId: id,
+      deviceId: device.id,
+      deviceCode: device.code,
+      deviceName: device.name,
+      standardId: standard?.id || '',
+      standardName: standard?.name || '巡检日方案',
+      status,
+      executor: executed ? executor : '',
+      executedAt: executed ? `${planDate} 0${9 + index}:30:00` : '',
+      results,
+      sheetConclusion,
+      disposition,
+      markAsWatch: disposition === 'watch',
+      affectProduction: !!stop.affectProduction,
+      severeAbnormal: !!stop.severeAbnormal,
+      repairOrderId: stop.repairOrderId || '',
+      repairOrderNo: stop.repairOrderNo || '',
+      remark: '',
+      routeId: route.id,
+      routeName: route.name,
+      routeStopSeq: index + 1,
+      routeStopCount: stopCount,
+      requireScan: stop.requireScan !== false,
+      requireCheckItems,
+    }
+  })
+  const doneCount = lines.filter((l) => isCheckLineExecuted(l.status)).length
+  const headerStatus =
+    doneCount === 0
+      ? EQUIPMENT_ORDER_STATUS.PENDING
+      : doneCount >= lines.length
+        ? EQUIPMENT_ORDER_STATUS.DONE
+        : EQUIPMENT_ORDER_STATUS.PARTIAL
+  return {
+    id,
+    orderNo: `XJ${dayjs(planDate).format('YYYYMMDD')}MLT`,
+    taskNo: `XJ${dayjs(planDate).format('YYYYMMDD')}MLT`,
+    bizScope: '巡检',
+    planDate,
+    assignType: SCHEDULE_ASSIGN_TYPE.PERSON,
+    executor,
+    groupId: '',
+    groupName: '',
+    status: headerStatus,
+    lineCount: lines.length,
+    doneCount,
+    scheduleId: '',
+    routeId: route.id,
+    routeName: route.name,
+    taskSource: CHECK_ORDER_SOURCE.OTHER,
+    lines,
+    remark: `演示：挂路线「${route.name}」的多站巡检`,
+    createdAt: nowText(),
+    creator: '系统管理员',
+  }
 }
 
 /** 保养工单种子：与点检/巡检同一套日历演示日 */
@@ -1450,6 +1712,21 @@ export function createRepairOrderSeed(devices = []) {
     if (b) repairs.push(b)
     if (c) repairs.push(c)
   })
+  // 多站巡检异常站对应维修单
+  const multiDevice = devices[3] || d0
+  const multiRepair = mk(
+    'eq-ro-demo-pat-multi',
+    multiDevice,
+    '巡检异常',
+    REPAIR_STATUS.PENDING,
+    dayjs().format('YYYY-MM-DD'),
+  )
+  if (multiRepair) {
+    multiRepair.orderNo = `WX${dayjs().format('YYYYMMDD')}PM`
+    multiRepair.checkLineId = 'eq-it-demo-pat-multi-line-4'
+    multiRepair.faultDesc = `巡检 XJ${dayjs().format('YYYYMMDD')}MLT / ${multiDevice?.code || ''} 异常项：演示多站`
+    repairs.push(multiRepair)
+  }
   return repairs.filter(Boolean)
 }
 
@@ -1590,6 +1867,15 @@ export function normalizeCheckOrder(row = {}) {
     disposition: l.disposition || '',
     repairOrderId: l.repairOrderId || '',
     repairOrderNo: l.repairOrderNo || '',
+    routeId: l.routeId || row.routeId || '',
+    routeName: l.routeName || row.routeName || '',
+    routeStopSeq: Number(l.routeStopSeq) > 0 ? Number(l.routeStopSeq) : 0,
+    routeStopCount: Number(l.routeStopCount) > 0 ? Number(l.routeStopCount) : 0,
+    requireScan: l.requireScan !== false && !!(l.routeId || row.routeId),
+    requireCheckItems:
+      l.requireCheckItems === true ||
+      l.requireCheckItems === 'true' ||
+      (!(l.routeId || row.routeId) && l.requireCheckItems !== false),
   }))
   const doneCount = lines.filter((l) => isCheckLineExecuted(l.status)).length
   const orderNo = row.orderNo || row.taskNo || ''
@@ -1617,6 +1903,8 @@ export function normalizeCheckOrder(row = {}) {
     lineCount: lines.length,
     doneCount,
     scheduleId: row.scheduleId || '',
+    routeId: row.routeId || '',
+    routeName: row.routeName || '',
     taskSource,
     lines,
     remark: row.remark || '',
@@ -1739,6 +2027,9 @@ export function normalizeSchedule(row = {}) {
     groupId: String(row.groupId || '').trim(),
     groupName: String(row.groupName || '').trim(),
     deviceIds,
+    /** 巡检专用：绑定路线后按站点顺序生成明细 */
+    routeId: String(row.routeId || '').trim(),
+    routeName: String(row.routeName || '').trim(),
     enabled: row.enabled !== false,
     remark: row.remark || '',
     lastRunAt: row.lastRunAt || '',
@@ -1748,6 +2039,121 @@ export function normalizeSchedule(row = {}) {
     updater: row.updater || row.creator || 'admin1',
     updatedAt: row.updatedAt || row.createdAt || nowText(),
   }
+}
+
+/** 巡检路线站点 */
+export function normalizePatrolRouteStop(row = {}, index = 0) {
+  return {
+    id: row.id || `eq-pr-stop-${index + 1}`,
+    seq: Number(row.seq) > 0 ? Number(row.seq) : index + 1,
+    deviceId: String(row.deviceId || '').trim(),
+    deviceCode: String(row.deviceCode || '').trim(),
+    deviceName: String(row.deviceName || '').trim(),
+    /** 可选：指定方案；空则生成时按设备自动匹配启用巡检方案 */
+    standardId: String(row.standardId || '').trim(),
+    standardName: String(row.standardName || '').trim(),
+    requireScan: row.requireScan !== false,
+    /**
+     * 必填检查项：true=到站须填完整点巡检表；false=打卡型，可直接标正常或登记异常
+     * 未传时默认 false（轻量到站），显式 true 才强制填表
+     */
+    requireCheckItems: row.requireCheckItems === true || row.requireCheckItems === 'true',
+    remark: String(row.remark || '').trim(),
+  }
+}
+
+export function normalizePatrolRoute(row = {}) {
+  const stops = (Array.isArray(row.stops) ? row.stops : [])
+    .map((s, i) => normalizePatrolRouteStop(s, i))
+    .filter((s) => s.deviceId)
+    .map((s, i) => ({ ...s, seq: i + 1 }))
+  return {
+    id: row.id || `eq-pr-${Date.now()}`,
+    code: String(row.code || '').trim(),
+    name: String(row.name || '').trim(),
+    workshop: String(row.workshop || '').trim(),
+    enabled: row.enabled !== false,
+    stops,
+    stopCount: stops.length,
+    remark: String(row.remark || '').trim(),
+    creator: row.creator || 'admin1',
+    createdAt: row.createdAt || nowText(),
+    updater: row.updater || row.creator || 'admin1',
+    updatedAt: row.updatedAt || row.createdAt || nowText(),
+  }
+}
+
+/** 巡检路线种子：机加车间日巡 / 跨车间周巡 / 全厂四站日巡 */
+export function createPatrolRouteSeed(devices = []) {
+  const t = nowText()
+  const byCode = new Map((devices || []).map((d) => [d.code, d]))
+  const d1 = byCode.get('EQ-CNC-001') || devices[0]
+  const d2 = byCode.get('EQ-WELD-002') || devices[1]
+  const d3 = byCode.get('EQ-CRANE-003') || devices[2]
+  const d4 = byCode.get('EQ-TEST-004') || devices[3]
+  const mkStop = (device, seq, extra = {}) =>
+    normalizePatrolRouteStop(
+      {
+        deviceId: device?.id,
+        deviceCode: device?.code,
+        deviceName: device?.name,
+        requireScan: true,
+        ...extra,
+      },
+      seq - 1,
+    )
+  return [
+    normalizePatrolRoute({
+      id: 'eq-pr-1',
+      code: 'XL-JJ-01',
+      name: '机加车间日巡路线',
+      workshop: '机加车间',
+      enabled: true,
+      // 站1 必填检查项；站2 打卡即可
+      stops: [
+        mkStop(d1, 1, { requireCheckItems: true }),
+        mkStop(d2, 2, { requireCheckItems: false }),
+      ].filter((s) => s.deviceId),
+      remark: '每日班前巡检：关键站填表，其余到站确认',
+      creator: '系统管理员',
+      createdAt: t,
+      updatedAt: t,
+    }),
+    normalizePatrolRoute({
+      id: 'eq-pr-2',
+      code: 'XL-ALL-01',
+      name: '跨车间周巡路线',
+      workshop: '',
+      enabled: true,
+      stops: [
+        mkStop(d1, 1, { requireCheckItems: false }),
+        mkStop(d2, 2, { requireCheckItems: false }),
+        mkStop(d3, 3, { requireCheckItems: true }),
+      ].filter((s) => s.deviceId),
+      remark: '每周例行：多数站打卡，行车站须填检查项',
+      creator: '系统管理员',
+      createdAt: t,
+      updatedAt: t,
+    }),
+    // 多设备路线（4 站）：用于详情「路线执行」Tab 演示
+    normalizePatrolRoute({
+      id: 'eq-pr-3',
+      code: 'XL-ALL-02',
+      name: '全厂四站日巡路线',
+      workshop: '',
+      enabled: true,
+      stops: [
+        mkStop(d1, 1, { requireCheckItems: true }),
+        mkStop(d2, 2, { requireCheckItems: false }),
+        mkStop(d3, 3, { requireCheckItems: false }),
+        mkStop(d4, 4, { requireCheckItems: true }),
+      ].filter((s) => s.deviceId),
+      remark: '演示多站巡检：站1/站4填表，站2/站3打卡',
+      creator: '系统管理员',
+      createdAt: t,
+      updatedAt: t,
+    }),
+  ]
 }
 
 export function normalizeInspectionStandard(row = {}) {

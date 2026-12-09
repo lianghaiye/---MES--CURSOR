@@ -11,6 +11,7 @@ import {
   createMaintainPlanSeed,
   createRepairOrderSeed,
   createScheduleSeed,
+  createPatrolRouteSeed,
   normalizeCategory,
   normalizeDevice,
   normalizeInspectionItem,
@@ -20,6 +21,7 @@ import {
   normalizeSchedule,
   normalizeCheckOrder,
   normalizeMaintainOrder,
+  normalizePatrolRoute,
   EQUIPMENT_CATEGORY_OPTIONS,
   EQUIPMENT_STATUS,
   INSPECTION_TASK_STATUS,
@@ -66,8 +68,8 @@ import {
 
 const STORAGE_KEY = 'i_doms_equipment_v1'
 const SEED_VERSION_KEY = 'i_doms_equipment_seed_v'
-/** v17：头状态已作废；保养结论筛选；维修详情 */
-const CURRENT_SEED_VERSION = '17'
+/** v19：巡检站点「必填检查项」+ 打卡型执行 */
+const CURRENT_SEED_VERSION = '21'
 
 function nowText() {
   return dayjs().format('YYYY-MM-DD HH:mm:ss')
@@ -99,11 +101,12 @@ function buildSeed() {
     maintainItems: createMaintainItemSeed(),
     maintainPlans: createMaintainPlanSeed(),
     maintainOrders: createMaintainOrderSeed(devices).map(normalizeMaintainOrder),
-      repairOrders: createRepairOrderSeed(devices).map((r) => ({
-        ...r,
-        status: normalizeRepairStatus(r.status),
-      })),
-    schedules: createScheduleSeed(),
+    repairOrders: createRepairOrderSeed(devices).map((r) => ({
+      ...r,
+      status: normalizeRepairStatus(r.status),
+    })),
+    schedules: createScheduleSeed().map(normalizeSchedule),
+    patrolRoutes: createPatrolRouteSeed(devices),
     scheduleLogs: [],
     // date -> 生产日|休息日|停线日（手工覆盖）；常规规则见 calendarPolicy
     calendarDays: {},
@@ -129,6 +132,7 @@ function loadInitial() {
         status: normalizeRepairStatus(r.status),
       })),
       schedules: (stored.schedules || []).map(normalizeSchedule),
+      patrolRoutes: (stored.patrolRoutes || []).map(normalizePatrolRoute),
       scheduleLogs: stored.scheduleLogs || [],
       calendarDays: stored.calendarDays || {},
       calendarPolicy: normalizeCalendarPolicy(stored.calendarPolicy || createDefaultCalendarPolicy()),
@@ -150,6 +154,7 @@ export const equipmentState = reactive({
   maintainOrders: initial.maintainOrders,
   repairOrders: initial.repairOrders,
   schedules: initial.schedules,
+  patrolRoutes: initial.patrolRoutes || [],
   scheduleLogs: initial.scheduleLogs,
   calendarDays: initial.calendarDays,
   calendarPolicy: initial.calendarPolicy || createDefaultCalendarPolicy(),
@@ -176,6 +181,7 @@ function persist() {
       maintainOrders: equipmentState.maintainOrders,
       repairOrders: equipmentState.repairOrders,
       schedules: equipmentState.schedules,
+      patrolRoutes: equipmentState.patrolRoutes,
       scheduleLogs: equipmentState.scheduleLogs,
       calendarDays: equipmentState.calendarDays,
       calendarPolicy: equipmentState.calendarPolicy,
@@ -376,6 +382,111 @@ export function getDeviceById(id) {
   return equipmentState.devices.find((d) => d.id === id) || null
 }
 
+/* ========== 巡检路线 ========== */
+
+let patrolRouteSeq = (equipmentState.patrolRoutes || []).length + 1
+
+export function listPatrolRoutes(filters = {}) {
+  const keyword = String(filters.keyword || '').trim().toLowerCase()
+  const enabled =
+    filters.enabled === true || filters.enabled === false ? filters.enabled : undefined
+  return (equipmentState.patrolRoutes || [])
+    .filter((r) => {
+      if (enabled === true && !r.enabled) return false
+      if (enabled === false && r.enabled) return false
+      if (!keyword) return true
+      const hay = `${r.code || ''} ${r.name || ''} ${r.workshop || ''} ${r.remark || ''}`.toLowerCase()
+      return hay.includes(keyword)
+    })
+    .slice()
+    .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))
+}
+
+export function getPatrolRouteById(id) {
+  return (equipmentState.patrolRoutes || []).find((r) => r.id === id) || null
+}
+
+export function listEnabledPatrolRoutes() {
+  return listPatrolRoutes({ enabled: true })
+}
+
+export function addPatrolRoute(payload = {}, operator = 'admin1') {
+  const name = String(payload.name || '').trim()
+  if (!name) return { ok: false, message: '请输入路线名称' }
+  const stops = Array.isArray(payload.stops) ? payload.stops : []
+  if (!stops.length) return { ok: false, message: '请至少添加一个巡检站点' }
+  patrolRouteSeq += 1
+  const code =
+    String(payload.code || '').trim() || `XL-${String(patrolRouteSeq).padStart(3, '0')}`
+  if ((equipmentState.patrolRoutes || []).some((r) => r.code === code)) {
+    return { ok: false, message: `路线编码「${code}」已存在` }
+  }
+  const t = nowText()
+  const row = normalizePatrolRoute({
+    ...payload,
+    id: `eq-pr-${Date.now()}`,
+    code,
+    name,
+    creator: operator,
+    createdAt: t,
+    updater: operator,
+    updatedAt: t,
+  })
+  if (!equipmentState.patrolRoutes) equipmentState.patrolRoutes = []
+  equipmentState.patrolRoutes.unshift(row)
+  return { ok: true, route: row }
+}
+
+export function updatePatrolRoute(id, payload = {}, operator = 'admin1') {
+  const row = getPatrolRouteById(id)
+  if (!row) return { ok: false, message: '路线不存在' }
+  const nextCode = payload.code != null ? String(payload.code).trim() : row.code
+  if (
+    nextCode &&
+    (equipmentState.patrolRoutes || []).some((r) => r.id !== id && r.code === nextCode)
+  ) {
+    return { ok: false, message: `路线编码「${nextCode}」已存在` }
+  }
+  const name = payload.name != null ? String(payload.name).trim() : row.name
+  if (!name) return { ok: false, message: '请输入路线名称' }
+  const stops = payload.stops != null ? payload.stops : row.stops
+  if (!Array.isArray(stops) || !stops.length) return { ok: false, message: '请至少添加一个巡检站点' }
+  Object.assign(
+    row,
+    normalizePatrolRoute({
+      ...row,
+      ...payload,
+      id: row.id,
+      code: nextCode,
+      name,
+      stops,
+      creator: row.creator,
+      createdAt: row.createdAt,
+      updater: operator,
+      updatedAt: nowText(),
+    }),
+  )
+  return { ok: true, route: row }
+}
+
+export function setPatrolRouteEnabled(id, enabled, operator = 'admin1') {
+  const row = getPatrolRouteById(id)
+  if (!row) return { ok: false, message: '路线不存在' }
+  row.enabled = !!enabled
+  row.updater = operator
+  row.updatedAt = nowText()
+  return { ok: true, route: row }
+}
+
+export function deletePatrolRoute(id) {
+  const idx = (equipmentState.patrolRoutes || []).findIndex((r) => r.id === id)
+  if (idx < 0) return { ok: false, message: '路线不存在' }
+  const usedBySchedule = (equipmentState.schedules || []).some((s) => s.routeId === id)
+  if (usedBySchedule) return { ok: false, message: '路线已被定时任务引用，请先解除或停用' }
+  equipmentState.patrolRoutes.splice(idx, 1)
+  return { ok: true }
+}
+
 export function addDevice(payload = {}, operator = 'admin1') {
   const code = String(payload.code || '').trim() || `EQ-${String(deviceSeq).padStart(3, '0')}`
   deviceSeq += 1
@@ -530,10 +641,13 @@ function findOrCreateCheckOrderHeader({
   operator,
   remark,
   taskSource,
+  routeId,
+  routeName,
 }) {
   const at =
     assignType ||
     (groupId ? SCHEDULE_ASSIGN_TYPE.GROUP : SCHEDULE_ASSIGN_TYPE.PERSON)
+  const rid = String(routeId || '').trim()
   const open = equipmentState.inspectionTasks.find(
     (o) =>
       o.planDate === planDate &&
@@ -541,7 +655,8 @@ function findOrCreateCheckOrderHeader({
       sameAssignee(o, { assignType: at, executor, groupId }) &&
       (o.status === EQUIPMENT_ORDER_STATUS.PENDING ||
         o.status === EQUIPMENT_ORDER_STATUS.PARTIAL) &&
-      (!scheduleId || !o.scheduleId || o.scheduleId === scheduleId),
+      (!scheduleId || !o.scheduleId || o.scheduleId === scheduleId) &&
+      String(o.routeId || '') === rid,
   )
   if (open) return open
   taskSeq += 1
@@ -565,6 +680,8 @@ function findOrCreateCheckOrderHeader({
     groupName: at === SCHEDULE_ASSIGN_TYPE.GROUP ? groupName || '' : '',
     status: EQUIPMENT_ORDER_STATUS.PENDING,
     scheduleId: scheduleId || '',
+    routeId: rid,
+    routeName: String(routeName || '').trim(),
     taskSource: source,
     lines: [],
     remark: remark || '',
@@ -575,7 +692,7 @@ function findOrCreateCheckOrderHeader({
   return header
 }
 
-function addCheckOrderLine(header, device, std) {
+function addCheckOrderLine(header, device, std, lineMeta = {}) {
   if (!header.lines) header.lines = []
   const existsPending = header.lines.some(
     (l) =>
@@ -597,16 +714,25 @@ function addCheckOrderLine(header, device, std) {
   header.lines.push({
     id: `eq-it-line-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     orderId: header.id,
-          deviceId: device.id,
-          deviceCode: device.code,
-          deviceName: device.name,
+    deviceId: device.id,
+    deviceCode: device.code,
+    deviceName: device.name,
     standardId: std.id,
     standardName: std.name,
-          status: INSPECTION_TASK_STATUS.PENDING,
-          executor: '',
-          executedAt: '',
-          results: [],
-          remark: '',
+    status: INSPECTION_TASK_STATUS.PENDING,
+    executor: '',
+    executedAt: '',
+    results: [],
+    remark: '',
+    routeId: lineMeta.routeId || header.routeId || '',
+    routeName: lineMeta.routeName || header.routeName || '',
+    routeStopSeq: Number(lineMeta.routeStopSeq) || 0,
+    routeStopCount: Number(lineMeta.routeStopCount) || 0,
+    requireScan: lineMeta.requireScan !== false && !!(lineMeta.routeId || header.routeId),
+    // 有路线：看站点配置；无路线（点检等）：默认必须填检查项
+    requireCheckItems: !!(lineMeta.routeId || header.routeId)
+      ? lineMeta.requireCheckItems === true
+      : true,
   })
   return true
 }
@@ -644,6 +770,12 @@ export function listCheckOrderLines(orderId) {
         taskSource: o.taskSource || CHECK_ORDER_SOURCE.OTHER,
         orderRemark: o.remark || '',
         scheduleId: o.scheduleId || '',
+        routeId: l.routeId || o.routeId || '',
+        routeName: l.routeName || o.routeName || '',
+        routeStopSeq: Number(l.routeStopSeq) || 0,
+        routeStopCount: Number(l.routeStopCount) || 0,
+        requireCheckItems: l.requireCheckItems === true,
+        requireScan: l.requireScan !== false && !!(l.routeId || o.routeId),
         creator: o.creator || '—',
         createdAt: o.createdAt || '',
         deviceCategory: device?.category || '',
@@ -854,6 +986,11 @@ export function getCheckOrderLineById(lineId) {
         orderNo: o.orderNo || o.taskNo,
         planDate: o.planDate,
         bizScope: taskBizScope(o),
+        routeId: line.routeId || o.routeId || '',
+        routeName: line.routeName || o.routeName || '',
+        requireCheckItems:
+          line.requireCheckItems === true ||
+          (!(line.routeId || o.routeId) && line.requireCheckItems !== false),
         _order: o,
       }
     }
@@ -1405,7 +1542,109 @@ export function generateInspectionTasksForToday(operator = 'admin1', deviceIdsOr
 
 export function generatePatrolTasksForToday(operator = 'admin1', deviceIdsOrOpts = []) {
   const opts = Array.isArray(deviceIdsOrOpts) ? { deviceIds: deviceIdsOrOpts } : deviceIdsOrOpts || {}
+  if (opts.routeId) return generatePatrolTasksFromRoute(opts.routeId, operator, opts)
   return generateCheckTasksForToday(EQUIPMENT_PLAN_BIZ_SCOPE.PATROL, operator, opts)
+}
+
+function resolvePatrolStandardForDevice(device, preferredStandardId = '') {
+  if (preferredStandardId) {
+    const fromTpl = planTemplateToLegacyStandard(getEquipmentPlanTemplateById(preferredStandardId))
+    if (fromTpl) return fromTpl
+    const fromStd = equipmentState.standards.find((s) => s.id === preferredStandardId)
+    if (fromStd) return fromStd
+  }
+  const list = listEnabledPatrolPlanAsStandards()
+  const hit = list.find((std) => {
+    if (std.scopeType || (std.objects && std.objects.length)) {
+      return equipmentPlanMatchesDevice(std, device)
+    }
+    return device.category === std.category
+  })
+  return hit || list[0] || null
+}
+
+/**
+ * 按巡检路线站点顺序生成当日巡检工单（一单一路线多站点）
+ */
+export function generatePatrolTasksFromRoute(routeId, operator = 'admin1', opts = {}) {
+  const route = getPatrolRouteById(routeId)
+  if (!route) return { ok: false, created: 0, lineCreated: 0, message: '巡检路线不存在' }
+  if (!route.enabled) return { ok: false, created: 0, lineCreated: 0, message: '巡检路线未启用' }
+  const stops = Array.isArray(route.stops) ? route.stops : []
+  if (!stops.length) return { ok: false, created: 0, lineCreated: 0, message: '路线未配置站点' }
+
+  const planDate = opts.planDate || dayjs().format('YYYY-MM-DD')
+  const extraRemark = opts.remark || ''
+  const groupId = opts.groupId || ''
+  const groupName = opts.groupName || ''
+  const assignType =
+    opts.assignType ||
+    (groupId ? SCHEDULE_ASSIGN_TYPE.GROUP : SCHEDULE_ASSIGN_TYPE.PERSON)
+  const executor =
+    opts.executor ||
+    (assignType === SCHEDULE_ASSIGN_TYPE.PERSON ? operator || '当前操作人' : '')
+  const scheduleId = opts.scheduleId || ''
+  const taskSource =
+    opts.taskSource ||
+    (scheduleId ? CHECK_ORDER_SOURCE.SCHEDULE : CHECK_ORDER_SOURCE.MANUAL)
+
+  if (!opts.planDate && !isScheduleGenerateDay(planDate)) {
+    return {
+      ok: true,
+      created: 0,
+      lineCreated: 0,
+      skipped: true,
+      message: `今日为「${getCalendarDayType(planDate)}」，跳过巡检任务生成`,
+    }
+  }
+
+  const header = findOrCreateCheckOrderHeader({
+    planDate,
+    bizScope: EQUIPMENT_PLAN_BIZ_SCOPE.PATROL,
+    assignType,
+    executor,
+    groupId,
+    groupName,
+    scheduleId,
+    operator,
+    remark: extraRemark || `路线：${route.name}`,
+    taskSource,
+    routeId: route.id,
+    routeName: route.name,
+  })
+  if (extraRemark && !header.remark) header.remark = extraRemark
+  header.routeId = route.id
+  header.routeName = route.name
+
+  let lineCreated = 0
+  const stopCount = stops.length
+  stops.forEach((stop, index) => {
+    const device = getDeviceById(stop.deviceId)
+    if (!device || device.status === EQUIPMENT_STATUS.SCRAPPED) return
+    const std = resolvePatrolStandardForDevice(device, stop.standardId)
+    if (!std) return
+    if (
+      addCheckOrderLine(header, device, std, {
+        routeId: route.id,
+        routeName: route.name,
+        routeStopSeq: stop.seq || index + 1,
+        routeStopCount: stopCount,
+        requireScan: stop.requireScan !== false,
+        requireCheckItems: stop.requireCheckItems === true,
+      })
+    ) {
+      lineCreated += 1
+    }
+  })
+  syncCheckOrderHeader(header)
+  return {
+    ok: true,
+    created: lineCreated ? 1 : 0,
+    lineCreated,
+    orderId: header.id,
+    routeId: route.id,
+    routeName: route.name,
+  }
 }
 
 /**
@@ -1417,8 +1656,13 @@ export function createManualCheckTasks(bizScope, payload = {}, operator = 'admin
     bizScope === EQUIPMENT_PLAN_BIZ_SCOPE.PATROL
       ? EQUIPMENT_PLAN_BIZ_SCOPE.PATROL
       : EQUIPMENT_PLAN_BIZ_SCOPE.INSP
+  const routeId = String(payload.routeId || '').trim()
   const deviceIds = Array.isArray(payload.deviceIds) ? payload.deviceIds.filter(Boolean) : []
-  if (!deviceIds.length) return { ok: false, message: '请选择设备' }
+  if (scope === EQUIPMENT_PLAN_BIZ_SCOPE.PATROL && routeId) {
+    // 按路线生成，不要求手工勾选设备
+  } else if (!deviceIds.length) {
+    return { ok: false, message: '请选择设备' }
+  }
   const planDate = String(payload.planDate || '').trim() || dayjs().format('YYYY-MM-DD')
   const assignType = payload.assignType || SCHEDULE_ASSIGN_TYPE.PERSON
   let executor = ''
@@ -1439,7 +1683,7 @@ export function createManualCheckTasks(bizScope, payload = {}, operator = 'admin
     const group = getEmployeeGroupById(groupId)
     groupName = group?.name || String(payload.groupName || '').trim()
   }
-  const res = generateCheckTasksForToday(scope, operator, {
+  const genOpts = {
     deviceIds,
     planDate,
     remark: String(payload.remark || '').trim(),
@@ -1448,14 +1692,22 @@ export function createManualCheckTasks(bizScope, payload = {}, operator = 'admin
     groupName,
     assignType,
     taskSource: CHECK_ORDER_SOURCE.MANUAL,
-  })
+    routeId,
+  }
+  const res =
+    scope === EQUIPMENT_PLAN_BIZ_SCOPE.PATROL && routeId
+      ? generatePatrolTasksFromRoute(routeId, operator, genOpts)
+      : generateCheckTasksForToday(scope, operator, genOpts)
   if (res.skipped) {
     return { ok: false, message: res.message || '今日不可生成任务', ...res }
   }
+  if (!res.ok && res.message) return res
   if (!res.lineCreated) {
     return {
       ok: false,
-      message: '未生成明细：请确认设备已匹配启用方案，且当日无重复待执行行',
+      message: routeId
+        ? '未生成明细：请确认路线站点设备有效且已匹配启用巡检方案'
+        : '未生成明细：请确认设备已匹配启用方案，且当日无重复待执行行',
       ...res,
     }
   }
@@ -1518,36 +1770,65 @@ export function executeInspectionTask(id, payload = {}, operator = 'admin1') {
     Array.isArray(payload.items) && payload.items.length
       ? payload.items
       : resolveStandardItems(standard || { id: line.standardId })
-  const resultMap = payload.results || {}
-  const results = items.map((item) => {
-    const r = resultMap[item.id] || {}
-    const conclusion = normalizeItemConclusion(r.conclusion != null ? r.conclusion : r)
-    return {
-      itemId: item.id,
-      name: item.name,
-      checkType: item.checkType,
-      standard: item.standard,
-      conclusion,
-      optionValue: r.optionValue || '',
-      ok: conclusion === CHECK_ITEM_CONCLUSION.OK,
-      value: r.value ?? '',
-      note: String(r.note || '').trim(),
+
+  /** 打卡型站点：不填检查项，直接正常 / 登记异常 */
+  const quickMode = !!payload.quickMode || (isPatrol && line.requireCheckItems === false)
+  let results = []
+  if (quickMode && payload.quickMode !== false) {
+    const conclusion = normalizeItemConclusion(payload.quickConclusion || CHECK_ITEM_CONCLUSION.OK)
+    const note = String(payload.remark || payload.quickNote || '').trim()
+    if (
+      (conclusion === CHECK_ITEM_CONCLUSION.ABNORMAL ||
+        conclusion === CHECK_ITEM_CONCLUSION.WATCH) &&
+      !note
+    ) {
+      return { ok: false, message: '请填写异常说明' }
     }
-  })
-  const hasAbnormal = results.some((r) => r.conclusion === CHECK_ITEM_CONCLUSION.ABNORMAL)
-  const hasWatch = results.some((r) => r.conclusion === CHECK_ITEM_CONCLUSION.WATCH)
-  const missingNote = results.find(
-    (r) =>
-      (r.conclusion === CHECK_ITEM_CONCLUSION.ABNORMAL ||
-        r.conclusion === CHECK_ITEM_CONCLUSION.WATCH) &&
-      !r.note,
-  )
-  if (missingNote) {
-    return {
-      ok: false,
-      message: `「${missingNote.name}」为${missingNote.conclusion}，请填写现象说明`,
+    results = [
+      {
+        itemId: 'route-checkin',
+        name: '到站确认',
+        checkType: '勾选',
+        standard: '目视正常即可通过',
+        conclusion,
+        optionValue: conclusion,
+        ok: conclusion === CHECK_ITEM_CONCLUSION.OK,
+        value: '',
+        note,
+      },
+    ]
+  } else {
+    const resultMap = payload.results || {}
+    results = items.map((item) => {
+      const r = resultMap[item.id] || {}
+      const conclusion = normalizeItemConclusion(r.conclusion != null ? r.conclusion : r)
+      return {
+        itemId: item.id,
+        name: item.name,
+        checkType: item.checkType,
+        standard: item.standard,
+        conclusion,
+        optionValue: r.optionValue || '',
+        ok: conclusion === CHECK_ITEM_CONCLUSION.OK,
+        value: r.value ?? '',
+        note: String(r.note || '').trim(),
+      }
+    })
+    const missingNote = results.find(
+      (r) =>
+        (r.conclusion === CHECK_ITEM_CONCLUSION.ABNORMAL ||
+          r.conclusion === CHECK_ITEM_CONCLUSION.WATCH) &&
+        !r.note,
+    )
+    if (missingNote) {
+      return {
+        ok: false,
+        message: `「${missingNote.name}」为${missingNote.conclusion}，请填写现象说明`,
+      }
     }
   }
+  const hasAbnormal = results.some((r) => r.conclusion === CHECK_ITEM_CONCLUSION.ABNORMAL)
+  const hasWatch = results.some((r) => r.conclusion === CHECK_ITEM_CONCLUSION.WATCH)
 
   const markAsWatch = hasAbnormal && !!payload.markAsWatch
   const createRepair = hasAbnormal && !markAsWatch && payload.createRepair !== false
@@ -2796,8 +3077,26 @@ export function listSchedules() {
   return equipmentState.schedules.slice()
 }
 
+function assertPatrolScheduleRoute(draft) {
+  if (draft.kind !== SCHEDULE_KIND.PATROL) return { ok: true }
+  const routeId = String(draft.routeId || '').trim()
+  if (!routeId) return { ok: false, message: '巡检定时任务必须选择巡检路线' }
+  const route = getPatrolRouteById(routeId)
+  if (!route) return { ok: false, message: '所选巡检路线不存在' }
+  if (!route.enabled) return { ok: false, message: '所选巡检路线未启用' }
+  if (!(route.stops || []).length) return { ok: false, message: '所选巡检路线未配置站点' }
+  return { ok: true, route }
+}
+
 export function addSchedule(payload = {}, operator = 'admin1') {
   const draft = normalizeSchedule({ ...payload })
+  const routeGuard = assertPatrolScheduleRoute(draft)
+  if (!routeGuard.ok) return routeGuard
+  if (routeGuard.route) {
+    draft.routeId = routeGuard.route.id
+    draft.routeName = routeGuard.route.name
+    draft.deviceIds = []
+  }
   const assignee = resolveScheduleAssignee(draft)
   if (!assignee.ok) return { ok: false, message: assignee.message || '请配置派工对象' }
   const name = String(payload.name || '').trim() || buildDefaultScheduleName(draft)
@@ -2831,6 +3130,16 @@ export function updateSchedule(id, payload = {}, operator = 'admin1') {
     creator: row.creator,
     createdAt: row.createdAt,
   })
+  const routeGuard = assertPatrolScheduleRoute(draft)
+  if (!routeGuard.ok) return routeGuard
+  if (routeGuard.route) {
+    draft.routeId = routeGuard.route.id
+    draft.routeName = routeGuard.route.name
+    draft.deviceIds = []
+  } else {
+    draft.routeId = ''
+    draft.routeName = ''
+  }
   const assignee = resolveScheduleAssignee(draft)
   if (!assignee.ok) return { ok: false, message: assignee.message || '请配置派工对象' }
   const name =
@@ -2911,11 +3220,36 @@ export function runScheduleNow(id, operator = 'admin1') {
     lineCreated = res.lineCreated || 0
     if (res.skipped) skippedMsg = res.message
   } else if (row.kind === SCHEDULE_KIND.PATROL) {
-    const res = generatePatrolTasksForToday(operator, genOpts)
+    if (!String(row.routeId || '').trim()) {
+      const msg = '巡检定时任务未绑定路线，请编辑规则后重试'
+      row.lastRunAt = nowText()
+      row.lastResult = msg
+      row.updatedAt = nowText()
+      equipmentState.scheduleLogs.unshift({
+        id: `eq-slog-${Date.now()}`,
+        scheduleId: row.id,
+        scheduleName: row.name || '',
+        scheduleCode: row.code || row.id || '',
+        time: row.lastRunAt,
+        kind: SCHEDULE_KIND.PATROL,
+        count: 0,
+        by: '手动触发',
+        status: '失败',
+      })
+      if (equipmentState.scheduleLogs.length > 50) equipmentState.scheduleLogs.length = 50
+      return { ok: false, created: 0, lineCreated: 0, message: msg }
+    }
+    const patrolOpts = {
+      ...genOpts,
+      routeId: row.routeId || '',
+      routeName: row.routeName || '',
+    }
+    const res = generatePatrolTasksForToday(operator, patrolOpts)
     created = res.created || 0
     lineCreated = res.lineCreated || 0
     kind = SCHEDULE_KIND.PATROL
     if (res.skipped) skippedMsg = res.message
+    if (!res.ok && res.message && !skippedMsg) skippedMsg = res.message
   } else {
     const res = generateInspectionTasksForToday(operator, genOpts)
     created = res.created || 0

@@ -113,6 +113,9 @@
           <template v-else-if="column.key === 'period'">
             {{ periodText(record) }}
           </template>
+          <template v-else-if="column.key === 'routeName'">
+            {{ record.kind === SCHEDULE_KIND.PATROL ? record.routeName || '—' : '—' }}
+          </template>
           <template v-else-if="column.key === 'devices'">
             <span :title="deviceBindText(record)">{{ deviceBindText(record) }}</span>
           </template>
@@ -335,6 +338,7 @@ const baseColumns = [
   { title: '派工', key: 'assignee', width: 130, ellipsis: true },
   { title: '非生产日', key: 'calendarPolicy', width: 88 },
   { title: '生效期', key: 'period', width: 130, ellipsis: true },
+  { title: '巡检路线', key: 'routeName', width: 140, ellipsis: true },
   { title: '适用设备', key: 'devices', width: 130, ellipsis: true },
   { title: '启用', key: 'enabled', width: 72 },
   { title: '上次执行', dataIndex: 'lastRunAt', width: 140 },
@@ -347,10 +351,13 @@ const baseColumns = [
 ]
 
 const { columnSettings, columnDrawerOpen, displayColumns, tableScrollX, defaultColumnSettings } =
-  useTableColumnSettings('equipment-schedule-list-cols-v1', baseColumns, { minScrollX: 1880 })
+  useTableColumnSettings('equipment-schedule-list-cols-v2', baseColumns, { minScrollX: 2000 })
 
-/** 空=全部设备各自匹配方案；否则拼设备编码/名称 */
+/** 空=全部设备各自匹配方案；否则拼设备编码/名称；巡检绑路线时显示路线站点摘要 */
 function deviceBindText(record) {
+  if (record.kind === SCHEDULE_KIND.PATROL && record.routeId) {
+    return record.routeName ? `路线：${record.routeName}` : '已绑路线'
+  }
   const ids = Array.isArray(record.deviceIds) ? record.deviceIds.filter(Boolean) : []
   if (!ids.length) return '全部设备匹配方案'
   const map = new Map((equipmentState.devices || []).map((d) => [d.id, d]))

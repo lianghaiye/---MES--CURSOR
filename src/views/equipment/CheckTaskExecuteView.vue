@@ -42,6 +42,16 @@
               <span class="info-label">执行状态：</span>
               <a-tag :color="lineStatusColor(line.status)">{{ line.status }}</a-tag>
             </a-col>
+            <a-col v-if="line.routeName" :span="8">
+              <span class="info-label">巡检路线：</span>
+              <span class="info-value">{{ line.routeName }}</span>
+            </a-col>
+            <a-col v-if="line.routeStopSeq" :span="8">
+              <span class="info-label">站点：</span>
+              <span class="info-value">
+                {{ line.routeStopSeq }}/{{ line.routeStopCount || '—' }}
+              </span>
+            </a-col>
           </a-row>
         </div>
       </div>
@@ -125,7 +135,43 @@
           </div>
         </div>
 
-        <div class="line-sheet-section">
+        <!-- 打卡型站点：不强制填检查项 -->
+        <div v-if="isQuickCheckin" class="quick-checkin">
+          <a-alert
+            type="info"
+            show-icon
+            message="本站为打卡型：目视正常可直接标记；发现异常请登记说明（可选转维修）。"
+            style="margin-bottom: 12px"
+          />
+          <div class="quick-actions">
+            <a-radio-group v-model:value="quickConclusion" size="middle" button-style="solid">
+              <a-radio-button :value="CHECK_ITEM_CONCLUSION.OK">标记正常</a-radio-button>
+              <a-radio-button :value="CHECK_ITEM_CONCLUSION.ABNORMAL">登记异常</a-radio-button>
+            </a-radio-group>
+          </div>
+          <div v-if="quickConclusion === CHECK_ITEM_CONCLUSION.ABNORMAL" class="quick-abnormal">
+            <a-textarea
+              v-model:value="quickNote"
+              :rows="3"
+              size="small"
+              placeholder="异常现象说明（必填）"
+              style="width: 100%; margin-top: 12px"
+            />
+            <div class="abnormal-actions" style="margin-top: 12px">
+              <div class="abnormal-actions-label">异常处置</div>
+              <a-radio-group v-model:value="disposition" size="small" class="disposition-radios">
+                <a-radio value="repair">生成维修工单</a-radio>
+                <a-radio value="watch">待观察（不转维修）</a-radio>
+              </a-radio-group>
+              <template v-if="disposition === 'repair'">
+                <a-checkbox v-model:checked="affectProduction">影响生产</a-checkbox>
+                <a-checkbox v-model:checked="severeAbnormal">严重异常（设备改「故障」）</a-checkbox>
+              </template>
+            </div>
+          </div>
+        </div>
+
+        <div v-else class="line-sheet-section">
           <div class="line-sheet-title">检验项目</div>
           <div v-if="items.length" class="inspect-fields-grid">
             <div
@@ -210,7 +256,6 @@
             </div>
           </div>
           <div v-else class="muted">该方案未配置检验项目</div>
-        </div>
 
         <div class="line-sheet-section line-conclusion-section">
           <div class="line-conclusion-head">
@@ -251,6 +296,7 @@
               「生成维修工单」与「待观察」互斥。选待观察：整单按待观察闭环，不转维修、不改设备状态。
             </div>
           </div>
+        </div>
         </div>
       </div>
     </template>
@@ -305,10 +351,19 @@ const affectProduction = ref(false)
 const severeAbnormal = ref(false)
 const results = reactive({})
 const judgeCache = new Map()
+const quickConclusion = ref(CHECK_ITEM_CONCLUSION.OK)
+const quickNote = ref('')
 
 const pageTitle = computed(() => `执行${bizLabel.value}`)
 const alreadyDone = computed(
   () => line.value && line.value.status !== INSPECTION_TASK_STATUS.PENDING,
+)
+/** 巡检路线打卡站：不强制填检查项 */
+const isQuickCheckin = computed(
+  () =>
+    !!line.value?.routeId &&
+    line.value?.requireCheckItems !== true &&
+    line.value?.status === INSPECTION_TASK_STATUS.PENDING,
 )
 
 const planTemplate = computed(() => {
@@ -553,6 +608,47 @@ async function handleSubmit() {
     message.warning('请选择执行人')
     return
   }
+  if (isQuickCheckin.value) {
+    if (
+      quickConclusion.value === CHECK_ITEM_CONCLUSION.ABNORMAL &&
+      !String(quickNote.value || remark.value || '').trim()
+    ) {
+      message.warning('请填写异常说明')
+      return
+    }
+    saving.value = true
+    try {
+      const isAbn = quickConclusion.value === CHECK_ITEM_CONCLUSION.ABNORMAL
+      const markAsWatch = isAbn && disposition.value === 'watch'
+      const createRepair = isAbn && disposition.value === 'repair'
+      const res = executeInspectionTask(line.value.id, {
+        executor: names.join('、'),
+        remark: remark.value,
+        quickMode: true,
+        quickConclusion: quickConclusion.value,
+        quickNote: quickNote.value || remark.value,
+        createRepair,
+        markAsWatch,
+        affectProduction: createRepair ? affectProduction.value : false,
+        severeAbnormal: createRepair ? severeAbnormal.value : false,
+      })
+      if (!res.ok) {
+        message.warning(res.message || '提交失败')
+        return
+      }
+      message.success(
+        isAbn
+          ? res.repair
+            ? `已登记异常并生成维修单 ${res.repair.orderNo}`
+            : '已登记异常'
+          : '到站已标记正常',
+      )
+      goBack()
+    } finally {
+      saving.value = false
+    }
+    return
+  }
   for (const item of items.value) {
     const draft = results[item.id] || {}
     const meta = judgeMeta(item)
@@ -616,6 +712,14 @@ async function handleSubmit() {
 </script>
 
 <style scoped lang="less">
+.quick-checkin {
+  .quick-actions {
+    margin-bottom: 4px;
+  }
+  .quick-abnormal {
+    max-width: 640px;
+  }
+}
 .section-card {
   background: #fff;
   border: 1px solid #f0f0f0;

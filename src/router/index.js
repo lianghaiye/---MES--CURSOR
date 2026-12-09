@@ -1559,6 +1559,20 @@ const routes = [
         meta: { title: '设备维保方案' },
       },
       {
+        path: 'equipment/patrol-routes',
+        name: 'equipment-patrol-routes',
+        component: () =>
+          import('@/views/equipment/patrol-route/EquipmentPatrolRouteView.vue'),
+        meta: { title: '巡检路线' },
+      },
+      {
+        path: 'equipment/patrol-routes/:id',
+        name: 'equipment-patrol-route-detail',
+        component: () =>
+          import('@/views/equipment/patrol-route/EquipmentPatrolRouteDetailView.vue'),
+        meta: { title: '巡检路线详情', listPath: '/equipment/patrol-routes' },
+      },
+      {
         path: 'equipment/plan-templates/:id',
         name: 'equipment-plan-template-detail',
         component: () =>
@@ -1590,6 +1604,16 @@ const routes = [
         },
       },
       {
+        path: 'equipment/inspection-tasks/:id',
+        name: 'equipment-inspection-task-detail',
+        component: () => import('@/views/equipment/CheckOrderDetailView.vue'),
+        meta: {
+          title: '点检工单详情',
+          listPath: '/equipment/inspection-tasks',
+          bizLabel: '点检',
+        },
+      },
+      {
         path: 'equipment/patrol-tasks',
         name: 'equipment-patrol-tasks',
         component: () => import('@/views/equipment/EquipmentPatrolTaskView.vue'),
@@ -1601,6 +1625,16 @@ const routes = [
         component: () => import('@/views/equipment/CheckTaskExecuteView.vue'),
         meta: {
           title: '执行巡检',
+          listPath: '/equipment/patrol-tasks',
+          bizLabel: '巡检',
+        },
+      },
+      {
+        path: 'equipment/patrol-tasks/:id',
+        name: 'equipment-patrol-task-detail',
+        component: () => import('@/views/equipment/CheckOrderDetailView.vue'),
+        meta: {
+          title: '巡检工单详情',
           listPath: '/equipment/patrol-tasks',
           bizLabel: '巡检',
         },
@@ -1625,6 +1659,15 @@ const routes = [
         component: () => import('@/views/equipment/MaintainOrderExecuteView.vue'),
         meta: {
           title: '执行保养',
+          listPath: '/equipment/maintain-orders',
+        },
+      },
+      {
+        path: 'equipment/maintain-orders/:id',
+        name: 'equipment-maintain-order-detail',
+        component: () => import('@/views/equipment/MaintainOrderDetailView.vue'),
+        meta: {
+          title: '保养工单详情',
           listPath: '/equipment/maintain-orders',
         },
       },

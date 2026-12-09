@@ -66,8 +66,23 @@
               <span class="assign-readonly" :title="deviceOwnerText">{{ deviceOwnerText }}</span>
             </a-form-item>
           </a-col>
-          <a-col :span="24">
-            <a-form-item label="适用设备" name="deviceIds" required>
+          <a-col v-if="isPatrol" :span="24">
+            <a-form-item label="巡检路线" name="routeId">
+              <a-select
+                v-model:value="form.routeId"
+                size="small"
+                allow-clear
+                show-search
+                option-filter-prop="label"
+                placeholder="选填；选择后按路线站点顺序生成"
+                :options="routeOpts"
+                style="width: 100%"
+                @change="onRouteChange"
+              />
+            </a-form-item>
+          </a-col>
+          <a-col v-if="!isPatrol || !form.routeId" :span="24">
+            <a-form-item label="适用设备" name="deviceIds" :required="!form.routeId">
               <EquipmentDeviceMultiSelect
                 v-model="form.deviceIds"
                 size="small"
@@ -89,7 +104,12 @@
         </a-row>
       </a-form>
       <div class="form-hint">
-        保存后按所选设备匹配已启用的{{ bizLabel }}方案生成任务明细；任务来源为「新增」。同日同设备同方案已有待执行行时不会重复创建。
+        <template v-if="isPatrol && form.routeId">
+          保存后按巡检路线站点顺序生成任务明细；任务来源为「新增」。
+        </template>
+        <template v-else>
+          保存后按所选设备匹配已启用的{{ bizLabel }}方案生成任务明细；任务来源为「新增」。同日同设备同方案已有待执行行时不会重复创建。
+        </template>
       </div>
     </div>
   </FormCreateShell>
@@ -115,6 +135,7 @@ import {
   createManualInspectionTasks,
   createManualPatrolTasks,
   equipmentState,
+  listEnabledPatrolRoutes,
 } from '@/store/equipmentStore'
 import WorkOrderOwnerSelect from '@/views/production/components/WorkOrderOwnerSelect.vue'
 import EquipmentDeviceMultiSelect from './components/EquipmentDeviceMultiSelect.vue'
@@ -142,6 +163,7 @@ const form = reactive({
   assigneeNames: [],
   groupId: undefined,
   deviceIds: [],
+  routeId: undefined,
   remark: '',
 })
 
@@ -152,6 +174,17 @@ const groupOpts = computed(() =>
     label: `${g.name}${g.leaderName ? `（组长 ${g.leaderName}）` : ''}`,
   })),
 )
+const routeOpts = computed(() => {
+  void equipmentState.patrolRoutes?.length
+  return listEnabledPatrolRoutes().map((r) => ({
+    value: r.id,
+    label: `${r.code} ${r.name}（${r.stopCount || (r.stops || []).length} 站）`,
+  }))
+})
+
+function onRouteChange(routeId) {
+  if (routeId) form.deviceIds = []
+}
 
 const deviceOwnerText = computed(() => {
   void equipmentState.devices.length
@@ -176,6 +209,7 @@ const rules = {
   deviceIds: [
     {
       validator: async (_r, v) => {
+        if (form.routeId) return
         if (!Array.isArray(v) || !v.length) throw new Error('请选择设备')
       },
       trigger: 'change',
@@ -220,7 +254,8 @@ async function handleSave() {
       assignType: form.assignType,
       assigneeNames: form.assigneeNames,
       groupId: form.groupId,
-      deviceIds: form.deviceIds,
+      deviceIds: form.routeId ? [] : form.deviceIds,
+      routeId: form.routeId || '',
       remark: form.remark,
     }
     const res = isPatrol.value

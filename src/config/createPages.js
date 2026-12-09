@@ -299,6 +299,15 @@ export const createPageRegistry = [
     keepAlive: 'EquipmentPlanTemplateCreateView',
   },
   {
+    listPath: '/equipment/patrol-routes',
+    newPath: '/equipment/patrol-routes/new',
+    title: '新增巡检路线',
+    name: 'equipment-patrol-route-new',
+    view: () =>
+      import('@/views/equipment/patrol-route/EquipmentPatrolRouteCreateView.vue'),
+    keepAlive: 'EquipmentPatrolRouteCreateView',
+  },
+  {
     listPath: '/equipment/inspection-tasks',
     newPath: '/equipment/inspection-tasks/new',
     title: '新增点检任务',

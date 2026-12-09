@@ -46,80 +46,80 @@
         </div>
 
         <DetailSectionCard title="基本信息">
-          <div class="basic-panel">
-            <a-row :gutter="[24, 8]" class="basic-info">
-              <a-col :span="8">
-                <span class="info-label">维修单号：</span>
-                <span class="info-value">{{ order.orderNo || '—' }}</span>
-              </a-col>
-              <a-col :span="8">
-                <span class="info-label">状态：</span>
-                <a-tag :color="statusColor(order.status)">{{ order.status || '—' }}</a-tag>
-              </a-col>
-              <a-col :span="8">
-                <span class="info-label">来源类型：</span>
-                <span class="info-value">{{ order.source || '—' }}</span>
-              </a-col>
-              <a-col :span="8">
-                <span class="info-label">来源单号：</span>
-                <span class="info-value">{{ order.sourceOrderNo || '—' }}</span>
-              </a-col>
-              <a-col :span="8">
-                <span class="info-label">设备名称：</span>
-                <span class="info-value">{{ order.deviceName || '—' }}</span>
-              </a-col>
-              <a-col :span="8">
-                <span class="info-label">设备编码：</span>
-                <span class="info-value">{{ order.deviceCode || '—' }}</span>
-              </a-col>
-              <a-col :span="8">
-                <span class="info-label">规格型号：</span>
-                <span class="info-value">{{ order.deviceModel || '—' }}</span>
-              </a-col>
-              <a-col :span="8">
-                <span class="info-label">报修人：</span>
-                <span class="info-value">{{ order.reporter || '—' }}</span>
-              </a-col>
-              <a-col :span="8">
-                <span class="info-label">报修时间：</span>
-                <span class="info-value">{{ order.reportedAt || '—' }}</span>
-              </a-col>
-              <a-col :span="8">
-                <span class="info-label">维修人：</span>
-                <span class="info-value">{{ order.handler || '—' }}</span>
-              </a-col>
-              <a-col :span="8">
-                <span class="info-label">维修时间：</span>
-                <span class="info-value">{{ order.finishedAt || '—' }}</span>
-              </a-col>
-              <a-col :span="8">
-                <span class="info-label">完成时间：</span>
-                <span class="info-value">{{ order.closedAt || '—' }}</span>
-              </a-col>
-              <a-col :span="24">
-                <span class="info-label">故障描述：</span>
-                <span class="info-value">{{ order.faultDesc || '—' }}</span>
-              </a-col>
-            </a-row>
+          <div class="basic-section">
+            <div class="meta-bar">
+              <div class="meta-item">
+                <span class="field-label">状态</span>
+                <span class="field-value">
+                  <a-tag :color="statusColor(order.status)">{{ order.status || '—' }}</a-tag>
+                </span>
+              </div>
+              <div class="meta-item">
+                <span class="field-label">报修人</span>
+                <span class="field-value">{{ order.reporter || '—' }}</span>
+              </div>
+              <div class="meta-item">
+                <span class="field-label">报修时间</span>
+                <span class="field-value">{{ order.reportedAt || '—' }}</span>
+              </div>
+              <div class="meta-item">
+                <span class="field-label">维修人</span>
+                <span class="field-value">{{ order.handler || '—' }}</span>
+              </div>
+              <div class="meta-item">
+                <span class="field-label">完成时间</span>
+                <span class="field-value">{{ order.closedAt || order.finishedAt || '—' }}</span>
+              </div>
+            </div>
+            <div class="info-grid">
+              <div class="info-item">
+                <span class="field-label">维修单号</span>
+                <span class="field-value">{{ order.orderNo || '—' }}</span>
+              </div>
+              <div class="info-item">
+                <span class="field-label">来源类型</span>
+                <span class="field-value">{{ order.source || '—' }}</span>
+              </div>
+              <div class="info-item">
+                <span class="field-label">来源单号</span>
+                <span class="field-value">{{ order.sourceOrderNo || '—' }}</span>
+              </div>
+              <div class="info-item">
+                <span class="field-label">设备编码</span>
+                <span class="field-value">{{ order.deviceCode || '—' }}</span>
+              </div>
+              <div class="info-item">
+                <span class="field-label">设备名称</span>
+                <span class="field-value">{{ order.deviceName || '—' }}</span>
+              </div>
+              <div class="info-item">
+                <span class="field-label">规格型号</span>
+                <span class="field-value">{{ order.deviceModel || '—' }}</span>
+              </div>
+              <div class="info-item info-item-full">
+                <span class="field-label">故障描述</span>
+                <span class="field-value">{{ order.faultDesc || '—' }}</span>
+              </div>
+            </div>
           </div>
         </DetailSectionCard>
 
         <DetailSectionCard title="维修结果">
-          <div class="basic-panel">
-            <a-row :gutter="[24, 8]" class="basic-info">
-              <a-col :span="24">
-                <span class="info-label">处理结果：</span>
-                <span class="info-value">{{ order.result || '—' }}</span>
-              </a-col>
-              <a-col :span="24">
-                <span class="info-label">备件消耗：</span>
-                <span class="info-value">{{ spareDisplay || '—' }}</span>
-              </a-col>
-              <a-col :span="24">
-                <span class="info-label">备注：</span>
-                <span class="info-value">{{ order.remark || '—' }}</span>
-              </a-col>
-            </a-row>
+          <div class="basic-section">
+            <div class="info-grid">
+              <div class="info-item info-item-full">
+                <span class="field-label">处理结果</span>
+                <span class="field-value">{{ order.result || '—' }}</span>
+              </div>
+              <div class="info-item info-item-full">
+                <span class="field-label">备件消耗</span>
+                <span class="field-value">{{ spareDisplay || '—' }}</span>
+              </div>
+              <div class="info-item info-item-full">
+                <span class="field-label">备注</span>
+                <span class="field-value">{{ order.remark || '—' }}</span>
+              </div>
+            </div>
           </div>
         </DetailSectionCard>
       </template>
@@ -254,16 +254,66 @@ watch(
   color: #1f2329;
   line-height: 28px;
 }
-.basic-panel {
-  padding: 4px 0;
+.basic-section {
+  padding: 10px 12px;
+  background: #fff;
+  border: 1px solid #f0f0f0;
+  border-radius: 8px;
 }
-.basic-info {
-  .info-label {
-    color: #4e5969;
-  }
-  .info-value {
-    color: #1f2329;
+.field-label {
+  flex: 0 0 96px;
+  width: 96px;
+  padding-right: 8px;
+  text-align: right;
+  font-size: 13px;
+  line-height: 22px;
+  color: rgba(0, 0, 0, 0.45);
+  white-space: nowrap;
+}
+.field-value {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 22px;
+  color: rgba(0, 0, 0, 0.88);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.meta-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  margin-bottom: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px dashed #e8e8e8;
+}
+.meta-item {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.info-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  column-gap: 20px;
+  row-gap: 10px;
+}
+.info-item {
+  display: flex;
+  align-items: flex-start;
+  min-width: 0;
+}
+.info-item-full {
+  grid-column: 1 / -1;
+  .field-value {
+    white-space: pre-wrap;
     word-break: break-word;
+  }
+}
+@media (max-width: 1200px) {
+  .info-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 </style>

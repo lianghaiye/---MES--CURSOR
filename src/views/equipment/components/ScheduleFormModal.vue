@@ -121,7 +121,21 @@
               />
             </a-form-item>
           </a-col>
-          <a-col :span="24">
+          <a-col v-if="form.kind === SCHEDULE_KIND.PATROL" :span="24">
+            <a-form-item label="巡检路线" name="routeId" required>
+              <a-select
+                v-model:value="form.routeId"
+                size="small"
+                show-search
+                option-filter-prop="label"
+                placeholder="请选择巡检路线（必选，按站点顺序生成任务）"
+                :options="routeOpts"
+                style="width: 100%"
+                @change="onRouteChange"
+              />
+            </a-form-item>
+          </a-col>
+          <a-col v-else :span="24">
             <a-form-item label="适用设备" name="deviceIds">
               <EquipmentDeviceMultiSelect
                 v-model="form.deviceIds"
@@ -227,7 +241,12 @@ import {
   normalizeScheduleMonthDays,
 } from '@/mock/equipmentSeed'
 import { getEnabledEmployeeGroups } from '@/store/employeeGroupStore'
-import { addSchedule, equipmentState, updateSchedule } from '@/store/equipmentStore'
+import {
+  addSchedule,
+  equipmentState,
+  listEnabledPatrolRoutes,
+  updateSchedule,
+} from '@/store/equipmentStore'
 import WorkOrderOwnerSelect from '@/views/production/components/WorkOrderOwnerSelect.vue'
 import EquipmentDeviceMultiSelect from './EquipmentDeviceMultiSelect.vue'
 
@@ -285,6 +304,15 @@ const rules = {
       trigger: 'change',
     },
   ],
+  routeId: [
+    {
+      validator: async (_r, v) => {
+        if (form.kind !== SCHEDULE_KIND.PATROL) return
+        if (!String(v || '').trim()) throw new Error('请选择巡检路线')
+      },
+      trigger: 'change',
+    },
+  ],
   assignType: [{ required: true, message: '请选择派工方式', trigger: 'change' }],
   assigneeName: [
     {
@@ -329,6 +357,14 @@ const groupOpts = computed(() =>
     label: `${g.name}${g.leaderName ? `（组长 ${g.leaderName}）` : ''}`,
   })),
 )
+
+const routeOpts = computed(() => {
+  void equipmentState.patrolRoutes?.length
+  return listEnabledPatrolRoutes().map((r) => ({
+    value: r.id,
+    label: `${r.code} ${r.name}（${r.stopCount || (r.stops || []).length} 站）`,
+  }))
+})
 
 /** 只读带出：所选设备台账「责任人」（去重） */
 const deviceOwnerText = computed(() => {
@@ -381,9 +417,17 @@ function emptyForm() {
     assigneeName: [],
     groupId: '',
     deviceIds: [],
+    routeId: undefined,
+    routeName: '',
     enabled: true,
     remark: '',
   }
+}
+
+function onRouteChange(routeId) {
+  const hit = listEnabledPatrolRoutes().find((r) => r.id === routeId)
+  form.routeName = hit?.name || ''
+  if (routeId) form.deviceIds = []
 }
 
 function splitAssigneeNames(text) {
@@ -449,11 +493,26 @@ watch(
         assigneeName: splitAssigneeNames(props.record.assigneeName),
         groupId: props.record.groupId || '',
         deviceIds: Array.isArray(props.record.deviceIds) ? [...props.record.deviceIds] : [],
+        routeId: props.record.routeId || undefined,
+        routeName: props.record.routeName || '',
         enabled: props.record.enabled !== false,
         remark: props.record.remark || '',
       })
     } else {
       Object.assign(form, emptyForm())
+    }
+  },
+)
+
+watch(
+  () => form.kind,
+  (kind) => {
+    if (kind !== SCHEDULE_KIND.PATROL) {
+      form.routeId = undefined
+      form.routeName = ''
+    } else {
+      form.deviceIds = []
+      formRef.value?.clearValidate?.(['routeId'])
     }
   },
 )
@@ -488,7 +547,14 @@ async function handleSave() {
         form.assignType === SCHEDULE_ASSIGN_TYPE.GROUP
           ? getEnabledEmployeeGroups().find((g) => g.id === form.groupId)?.name || ''
           : '',
-      deviceIds: Array.isArray(form.deviceIds) ? form.deviceIds.filter(Boolean) : [],
+      deviceIds:
+        form.kind === SCHEDULE_KIND.PATROL && form.routeId
+          ? []
+          : Array.isArray(form.deviceIds)
+            ? form.deviceIds.filter(Boolean)
+            : [],
+      routeId: form.kind === SCHEDULE_KIND.PATROL ? form.routeId || '' : '',
+      routeName: form.kind === SCHEDULE_KIND.PATROL ? form.routeName || '' : '',
       enabled: form.enabled,
       remark: form.remark,
     }
