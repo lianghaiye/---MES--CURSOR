@@ -70,17 +70,18 @@
           新增备件
         </a-button>
       </a-space>
+      <TableColumnSettingButton @click="columnDrawerOpen = true" />
     </div>
 
     <div class="table-card">
       <a-table
-        :columns="columns"
+        :columns="displayColumns"
         :data-source="list"
         row-key="id"
         size="small"
         bordered
         :pagination="{ pageSize: 20, size: 'small', showTotal: (t) => `共 ${t} 条` }"
-        :scroll="{ x: 960 }"
+        :scroll="{ x: tableScrollX }"
       >
         <template #bodyCell="{ column, record, index }">
           <template v-if="column.key === 'index'">{{ index + 1 }}</template>
@@ -112,6 +113,11 @@
       :record="editRecord"
       @saved="tick++"
     />
+    <TableColumnSettingDrawer
+      v-model:open="columnDrawerOpen"
+      v-model:settings="columnSettings"
+      :default-settings="defaultColumnSettings"
+    />
   </div>
 </template>
 
@@ -129,7 +135,10 @@ import { PlusOutlined } from '@ant-design/icons-vue'
 import ListFilterBar from '@/components/ListFilterBar.vue'
 import ListFilterFields from '@/components/ListFilterFields.vue'
 import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import TableColumnSettingButton from '@/components/TableColumnSettingButton.vue'
+import TableColumnSettingDrawer from '@/components/TableColumnSettingDrawer.vue'
 import { useListFilterSettings } from '@/composables/useListFilterSettings'
+import { useTableColumnSettings } from '@/composables/useTableColumnSettings'
 import {
   equipmentSparePartState,
   listEquipmentSpareParts,
@@ -165,7 +174,7 @@ const tick = ref(0)
 const modalOpen = ref(false)
 const editRecord = ref(null)
 
-const columns = [
+const baseColumns = [
   { title: '序号', key: 'index', width: 56, align: 'center', fixed: 'left' },
   { title: '状态', key: 'status', width: 80, fixed: 'left' },
   { title: '备件编码', dataIndex: 'code', width: 110 },
@@ -176,6 +185,9 @@ const columns = [
   { title: '备注', dataIndex: 'remark', ellipsis: true },
   { title: '操作', key: 'action', width: 120, fixed: 'right' },
 ]
+
+const { columnSettings, columnDrawerOpen, displayColumns, tableScrollX, defaultColumnSettings } =
+  useTableColumnSettings('equipment-spare-part-cols-v1', baseColumns, { minScrollX: 960 })
 
 const list = computed(() => {
   void tick.value

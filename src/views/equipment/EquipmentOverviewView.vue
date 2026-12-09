@@ -7,6 +7,7 @@
         <p class="page-desc">设备状态、今日点检保养任务与维修进展一屏总览</p>
       </div>
       <a-space :size="8">
+        <a-button size="small" @click="exportToMiniapp">同步到小程序</a-button>
         <a-button size="small" @click="$router.push('/equipment/schedules')">定时任务配置</a-button>
         <a-button type="primary" size="small" @click="openRepair">发起报修</a-button>
       </a-space>
@@ -212,6 +213,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { message } from 'ant-design-vue'
 import dayjs from 'dayjs'
 import { REPAIR_STATUS } from '@/mock/equipmentSeed'
 import { equipmentState, getEquipmentOverview } from '@/store/equipmentStore'
@@ -262,6 +264,50 @@ function repairColor(status) {
 
 function openRepair() {
   repairOpen.value = true
+}
+
+/** 导出设备+班组数据到剪贴板，供小程序 H5「导入 WEB 数据」使用（跨端口不同源） */
+async function exportToMiniapp() {
+  try {
+    const equipmentRaw = localStorage.getItem('i_doms_equipment_v1')
+    if (!equipmentRaw) {
+      message.warning('本地暂无设备数据')
+      return
+    }
+    let equipment
+    try {
+      equipment = JSON.parse(equipmentRaw)
+    } catch {
+      message.error('设备数据损坏，无法导出')
+      return
+    }
+    let employeeGroups = null
+    try {
+      const g = localStorage.getItem('i_doms_employee_groups')
+      employeeGroups = g ? JSON.parse(g) : null
+    } catch {
+      employeeGroups = null
+    }
+    const payload = JSON.stringify({ equipment, employeeGroups })
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(payload)
+    } else {
+      const ta = document.createElement('textarea')
+      ta.value = payload
+      document.body.appendChild(ta)
+      ta.select()
+      document.execCommand('copy')
+      document.body.removeChild(ta)
+    }
+    const insp = (equipment.inspectionTasks || []).length
+    const main = (equipment.maintainOrders || []).length
+    const repair = (equipment.repairOrders || []).length
+    message.success(
+      `已复制到剪贴板（点巡 ${insp} / 保养 ${main} / 维修 ${repair}）。请打开小程序 H5 → 设备任务 →「导入 WEB 数据」`,
+    )
+  } catch (e) {
+    message.error(e?.message || '导出失败')
+  }
 }
 
 function onRepairSaved() {

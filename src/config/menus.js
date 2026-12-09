@@ -321,17 +321,39 @@ export const sideMenus = {
   qms: [{ key: 'trace', label: '质量追溯', path: '/qms/trace' }],
   equipment: [
     { key: 'overview', label: '设备概览', path: '/equipment/overview' },
-    { key: 'categories', label: '设备分类', path: '/equipment/categories' },
-    { key: 'devices', label: '设备台账', path: '/equipment/devices' },
-    { key: 'spare-parts', label: '备件台账', path: '/equipment/spare-parts' },
-    { key: 'metric-library', label: '设备指标库', path: '/equipment/metric-library' },
-    { key: 'plan-templates', label: '设备维保方案', path: '/equipment/plan-templates' },
-    { key: 'inspection-tasks', label: '点检任务', path: '/equipment/inspection-tasks' },
-    { key: 'patrol-tasks', label: '巡检任务', path: '/equipment/patrol-tasks' },
-    { key: 'maintain-orders', label: '保养工单', path: '/equipment/maintain-orders' },
-    { key: 'repair-orders', label: '维修工单', path: '/equipment/repair-orders' },
-    { key: 'schedules', label: '定时任务', path: '/equipment/schedules' },
-    { key: 'miniapp', label: '扫码演示', path: '/equipment/miniapp' },
+    {
+      key: 'daily-tasks',
+      label: '日常任务',
+      children: [
+        { key: 'inspection-tasks', label: '点检任务', path: '/equipment/inspection-tasks' },
+        { key: 'patrol-tasks', label: '巡检任务', path: '/equipment/patrol-tasks' },
+        { key: 'maintain-orders', label: '保养工单', path: '/equipment/maintain-orders' },
+        { key: 'repair-orders', label: '维修工单', path: '/equipment/repair-orders' },
+        { key: 'schedules', label: '定时任务', path: '/equipment/schedules' },
+      ],
+    },
+    {
+      key: 'device-ledger',
+      label: '基础台账',
+      children: [
+        { key: 'devices', label: '设备台账', path: '/equipment/devices' },
+        { key: 'categories', label: '设备分类', path: '/equipment/categories' },
+        { key: 'spare-parts', label: '备件台账', path: '/equipment/spare-parts' },
+      ],
+    },
+    {
+      key: 'maintain-config',
+      label: '维保配置',
+      children: [
+        { key: 'metric-library', label: '设备指标库', path: '/equipment/metric-library' },
+        { key: 'plan-templates', label: '设备维保方案', path: '/equipment/plan-templates' },
+      ],
+    },
+    {
+      key: 'equipment-other',
+      label: '其他',
+      children: [{ key: 'miniapp', label: '扫码演示', path: '/equipment/miniapp' }],
+    },
   ],
   report: [
     { key: 'overview', label: '报表目录', path: '/report/overview' },

@@ -38,6 +38,7 @@ import {
   SCHEDULE_KIND,
   isScheduleDueOnDate,
   rollupOrderStatusFromLines,
+  displayEquipmentOrderStatus,
   buildDefaultScheduleName,
   CALENDAR_TASK_STATUS,
   CALENDAR_TASK_STATUS_RANK,
@@ -596,16 +597,16 @@ function addCheckOrderLine(header, device, std) {
   header.lines.push({
     id: `eq-it-line-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     orderId: header.id,
-    deviceId: device.id,
-    deviceCode: device.code,
-    deviceName: device.name,
+          deviceId: device.id,
+          deviceCode: device.code,
+          deviceName: device.name,
     standardId: std.id,
     standardName: std.name,
-    status: INSPECTION_TASK_STATUS.PENDING,
-    executor: '',
-    executedAt: '',
-    results: [],
-    remark: '',
+          status: INSPECTION_TASK_STATUS.PENDING,
+          executor: '',
+          executedAt: '',
+          results: [],
+          remark: '',
   })
   return true
 }
@@ -1054,8 +1055,30 @@ function repairSourceForKind(kind) {
 }
 
 /**
+ * 同日多张单据 → 日历单据态（与列表头状态口径一致）
+ */
+function rollupCalendarDocStatus(statuses = []) {
+  const list = (statuses || []).filter(Boolean)
+  if (!list.length) return CALENDAR_TASK_STATUS.WAIT_GENERATE
+  if (list.every((s) => s === EQUIPMENT_ORDER_STATUS.VOIDED)) {
+    return CALENDAR_TASK_STATUS.VOIDED
+  }
+  if (list.some((s) => s === EQUIPMENT_ORDER_STATUS.PARTIAL)) {
+    return CALENDAR_TASK_STATUS.DOING
+  }
+  const pending = list.filter((s) => s === EQUIPMENT_ORDER_STATUS.PENDING).length
+  const doneLike = list.filter(
+    (s) => s === EQUIPMENT_ORDER_STATUS.DONE || s === EQUIPMENT_ORDER_STATUS.VOIDED,
+  ).length
+  if (pending > 0 && doneLike > 0) return CALENDAR_TASK_STATUS.DOING
+  if (pending === list.length) return CALENDAR_TASK_STATUS.WAIT_START
+  if (pending > 0) return CALENDAR_TASK_STATUS.DOING
+  return CALENDAR_TASK_STATUS.DONE
+}
+
+/**
  * 月历叠加：每种类型一条「类型·状态」
- * 状态：待生成 / 待开始 / 执行中 / 已完成 / 异常待处理 / 维修待处理 / 维修中 / 维修完成
+ * 状态：待生成 / 待执行 / 部分完成 / 已完成 / 已作废 / 维修待处理 / 维修中 / 维修完成
  * @returns {Record<string, { items: Array<{ kind: string, status: string, label: string, orderCount: number, doneCount: number, lineCount: number }> }>}
  */
 export function getMonthCalendarTaskOverlay(month = dayjs()) {
@@ -1079,9 +1102,7 @@ export function getMonthCalendarTaskOverlay(month = dayjs()) {
         orderCount: 0,
         doneCount: 0,
         lineCount: 0,
-        _pendingLines: 0,
-        _doneLines: 0,
-        _abnormalLines: 0,
+        _docStatuses: [],
         deviceIds: new Set(),
         abnormalDeviceIds: new Set(),
       })
@@ -1115,8 +1136,11 @@ export function getMonthCalendarTaskOverlay(month = dayjs()) {
     const row = ensureKind(planDate, kind)
     row.orderCount += 1
     const lines = Array.isArray(order.lines) ? order.lines : []
+    const headerStatus = displayEquipmentOrderStatus(
+      order.status || rollupOrderStatusFromLines(lines),
+    )
+    row._docStatuses.push(headerStatus)
     if (!lines.length) {
-      // 兼容极端空头
       row.lineCount += Number(order.lineCount) || 0
       row.doneCount += Number(order.doneCount) || 0
       return
@@ -1124,19 +1148,19 @@ export function getMonthCalendarTaskOverlay(month = dayjs()) {
     lines.forEach((l) => {
       row.lineCount += 1
       if (l.deviceId) row.deviceIds.add(l.deviceId)
-      if (l.status === INSPECTION_TASK_STATUS.ABNORMAL || l.status === MAINTAIN_ORDER_STATUS.ABNORMAL) {
-        row._abnormalLines += 1
+      const st = String(l.status || '')
+      if (st === INSPECTION_TASK_STATUS.VOIDED || st === MAINTAIN_ORDER_STATUS.VOIDED || st === '作废') {
+        return
+      }
+      if (st === INSPECTION_TASK_STATUS.ABNORMAL || st === MAINTAIN_ORDER_STATUS.ABNORMAL) {
         row.doneCount += 1
         if (l.deviceId) row.abnormalDeviceIds.add(l.deviceId)
       } else if (
-        l.status === INSPECTION_TASK_STATUS.DONE ||
-        l.status === INSPECTION_TASK_STATUS.WATCH ||
-        l.status === MAINTAIN_ORDER_STATUS.DONE
+        st === INSPECTION_TASK_STATUS.DONE ||
+        st === INSPECTION_TASK_STATUS.WATCH ||
+        st === MAINTAIN_ORDER_STATUS.DONE
       ) {
-        row._doneLines += 1
         row.doneCount += 1
-      } else {
-        row._pendingLines += 1
       }
     })
   }
@@ -1153,10 +1177,7 @@ export function getMonthCalendarTaskOverlay(month = dayjs()) {
   }
 
   const out = {}
-  const allDates = new Set([
-    ...Object.keys(bucket),
-    // 仅有计划、尚无 byKind 的日期也要输出
-  ])
+  const allDates = new Set([...Object.keys(bucket)])
   allDates.forEach((date) => {
     const { planned, byKind } = bucket[date] || { planned: new Set(), byKind: new Map() }
     const kinds = new Set([...planned, ...byKind.keys()])
@@ -1168,15 +1189,7 @@ export function getMonthCalendarTaskOverlay(month = dayjs()) {
         if (!row || row.orderCount === 0) {
           candidates.push(CALENDAR_TASK_STATUS.WAIT_GENERATE)
         } else {
-          if (row._pendingLines > 0 && (row._doneLines > 0 || row._abnormalLines > 0)) {
-            candidates.push(CALENDAR_TASK_STATUS.DOING)
-          } else if (row._pendingLines > 0) {
-            candidates.push(CALENDAR_TASK_STATUS.WAIT_START)
-          } else if (row._abnormalLines > 0) {
-            candidates.push(CALENDAR_TASK_STATUS.ABNORMAL)
-          } else {
-            candidates.push(CALENDAR_TASK_STATUS.DONE)
-          }
+          candidates.push(rollupCalendarDocStatus(row._docStatuses))
 
           const source = repairSourceForKind(kind)
           const deviceSet = row.abnormalDeviceIds.size
@@ -1188,7 +1201,7 @@ export function getMonthCalendarTaskOverlay(month = dayjs()) {
             const repairDay = dayjs(r.reportedAt || r.createdAt || '').format('YYYY-MM-DD')
             if (!repairDay || repairDay === 'Invalid Date' || repairDay !== date) continue
             if (deviceSet.size && r.deviceId && !deviceSet.has(r.deviceId)) continue
-            const cal = repairStatusToCalendar(r.status)
+            const cal = repairStatusToCalendar(normalizeRepairStatus(r.status))
             if (cal) candidates.push(cal)
           }
         }
@@ -2043,8 +2056,8 @@ export function listRepairOrders(filters = {}) {
   return equipmentState.repairOrders
     .map((t) => enrichRepairOrder(t))
     .filter((t) => {
-      if (filters.status && t.status !== filters.status) return false
-      if (filters.source && t.source !== filters.source) return false
+    if (filters.status && t.status !== filters.status) return false
+    if (filters.source && t.source !== filters.source) return false
       if (handler && !String(t.handler || '').includes(handler)) return false
       if (reporter && !String(t.reporter || '').includes(reporter)) return false
       if (!matchCreatedAtRange(t.finishedAt, filters.finishedAtRange)) return false
@@ -2055,10 +2068,10 @@ export function listRepairOrders(filters = {}) {
           keyword,
         )
       ) {
-        return false
-      }
-      return true
-    })
+      return false
+    }
+    return true
+  })
     .sort((a, b) => {
       const ca = String(a.createdAt || a.reportedAt || '')
       const cb = String(b.createdAt || b.reportedAt || '')
@@ -2789,10 +2802,12 @@ export function addSchedule(payload = {}, operator = 'admin1') {
   if (!assignee.ok) return { ok: false, message: assignee.message || '请配置派工对象' }
   const name = String(payload.name || '').trim() || buildDefaultScheduleName(draft)
   const t = nowText()
+  const id = `eq-sch-${Date.now()}`
   const row = normalizeSchedule({
     ...draft,
     name,
-    id: `eq-sch-${Date.now()}`,
+    id,
+    code: draft.code || `SCH-${String(Date.now()).slice(-8)}`,
     assigneeName:
       draft.assignType === SCHEDULE_ASSIGN_TYPE.PERSON ? assignee.executor : draft.assigneeName,
     groupId: assignee.groupId,
@@ -2861,6 +2876,8 @@ export function runScheduleNow(id, operator = 'admin1') {
     equipmentState.scheduleLogs.unshift({
       id: `eq-slog-${Date.now()}`,
       scheduleId: row.id,
+      scheduleName: row.name || '',
+      scheduleCode: row.code || row.id || '',
       time: row.lastRunAt,
       kind: row.kind,
       count: 0,
@@ -2916,6 +2933,8 @@ export function runScheduleNow(id, operator = 'admin1') {
   equipmentState.scheduleLogs.unshift({
     id: `eq-slog-${Date.now()}`,
     scheduleId: row.id,
+    scheduleName: row.name || '',
+    scheduleCode: row.code || row.id || '',
     time: row.lastRunAt,
     kind,
     count: lineCreated || created,
@@ -2934,7 +2953,38 @@ export function runScheduleNow(id, operator = 'admin1') {
 }
 
 export function listScheduleLogs() {
-  return equipmentState.scheduleLogs.slice()
+  const scheduleMap = new Map((equipmentState.schedules || []).map((s) => [s.id, s]))
+  return equipmentState.scheduleLogs.slice().map((log) => {
+    const sch = scheduleMap.get(log.scheduleId)
+    return {
+      ...log,
+      scheduleName: log.scheduleName || sch?.name || '—',
+      scheduleCode: log.scheduleCode || sch?.code || sch?.id || '',
+    }
+  })
+}
+
+/** 规则列表筛选：名称/编码、类型、启用状态 */
+export function filterSchedules(filters = {}) {
+  const keyword = String(filters.keyword || '').trim().toLowerCase()
+  const kind = filters.kind
+  const enabled =
+    filters.enabled === true || filters.enabled === false
+      ? filters.enabled
+      : filters.enabled === 'true'
+        ? true
+        : filters.enabled === 'false'
+          ? false
+          : undefined
+  return listSchedules().filter((row) => {
+    if (kind && row.kind !== kind) return false
+    if (enabled !== undefined && !!row.enabled !== enabled) return false
+    if (keyword) {
+      const hay = [row.name, row.code, row.id].map((v) => String(v || '').toLowerCase()).join(' ')
+      if (!hay.includes(keyword)) return false
+    }
+    return true
+  })
 }
 
 export function getMaintainPlanById(id) {

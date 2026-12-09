@@ -87,20 +87,23 @@
           打印二维码
         </a-button>
       </a-space>
-      <a-button type="text" size="small" @click="handleSearch">
-        <ReloadOutlined />
-      </a-button>
+      <a-space :size="4">
+        <a-button type="text" size="small" @click="handleSearch">
+          <ReloadOutlined />
+        </a-button>
+        <TableColumnSettingButton @click="columnDrawerOpen = true" />
+      </a-space>
     </div>
 
     <div class="table-card">
       <a-table
-        :columns="columns"
+        :columns="displayColumns"
         :data-source="pagedList"
         row-key="id"
         size="small"
         bordered
         :pagination="false"
-        :scroll="{ x: 1200 }"
+        :scroll="{ x: tableScrollX }"
         :row-selection="rowSelection"
       >
         <template #bodyCell="{ column, record, index }">
@@ -141,6 +144,11 @@
     <DeviceQrModal v-model:open="qrOpen" :device="qrDevice" />
     <DeviceQrPrintModal v-model:open="qrPrintOpen" :items="qrPrintItems" />
     <EquipmentImportModal v-model:open="importOpen" kind="devices" @imported="tick++" />
+    <TableColumnSettingDrawer
+      v-model:open="columnDrawerOpen"
+      v-model:settings="columnSettings"
+      :default-settings="defaultColumnSettings"
+    />
   </div>
 </template>
 
@@ -151,7 +159,10 @@ import { PlusOutlined, PrinterOutlined, ReloadOutlined } from '@ant-design/icons
 import ListFilterBar from '@/components/ListFilterBar.vue'
 import ListFilterFields from '@/components/ListFilterFields.vue'
 import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import TableColumnSettingButton from '@/components/TableColumnSettingButton.vue'
+import TableColumnSettingDrawer from '@/components/TableColumnSettingDrawer.vue'
 import { useListFilterSettings } from '@/composables/useListFilterSettings'
+import { useTableColumnSettings } from '@/composables/useTableColumnSettings'
 import { EQUIPMENT_STATUS, EQUIPMENT_STATUS_OPTIONS } from '@/mock/equipmentSeed'
 import {
   deleteDevice,
@@ -215,7 +226,7 @@ const rowSelection = computed(() => ({
   },
 }))
 
-const columns = [
+const baseColumns = [
   { title: '序号', key: 'index', width: 56, align: 'center', fixed: 'left' },
   { title: '设备编码', dataIndex: 'code', width: 130, fixed: 'left' },
   { title: '设备名称', dataIndex: 'name', width: 140, ellipsis: true },
@@ -229,6 +240,9 @@ const columns = [
   { title: '投用日期', dataIndex: 'installDate', width: 110 },
   { title: '操作', key: 'action', width: 180, fixed: 'right' },
 ]
+
+const { columnSettings, columnDrawerOpen, displayColumns, tableScrollX, defaultColumnSettings } =
+  useTableColumnSettings('equipment-device-list-cols-v1', baseColumns, { minScrollX: 1200 })
 
 function openQr(record) {
   qrDevice.value = record

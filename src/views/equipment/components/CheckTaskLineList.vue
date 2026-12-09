@@ -119,6 +119,7 @@
         </a-button>
         <a-button size="small" @click="scheduleOpen = true">添加定时任务</a-button>
       </a-space>
+      <TableColumnSettingButton @click="columnDrawerOpen = true" />
     </div>
 
     <div class="table-card">
@@ -128,7 +129,7 @@
         row-key="id"
         size="small"
         bordered
-        :scroll="{ x: 2220 }"
+        :scroll="{ x: tableScrollX }"
         :pagination="false"
       >
         <template #bodyCell="{ column, record, index }">
@@ -247,6 +248,11 @@
       :default-kind="scheduleDefaultKind"
       @saved="onScheduleSaved"
     />
+    <TableColumnSettingDrawer
+      v-model:open="columnDrawerOpen"
+      v-model:settings="columnSettings"
+      :default-settings="defaultColumnSettings"
+    />
   </div>
 </template>
 
@@ -258,7 +264,10 @@ import { PlusOutlined } from '@ant-design/icons-vue'
 import ListFilterBar from '@/components/ListFilterBar.vue'
 import ListFilterFields from '@/components/ListFilterFields.vue'
 import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import TableColumnSettingButton from '@/components/TableColumnSettingButton.vue'
+import TableColumnSettingDrawer from '@/components/TableColumnSettingDrawer.vue'
 import { useListFilterSettings } from '@/composables/useListFilterSettings'
+import { useTableColumnSettings } from '@/composables/useTableColumnSettings'
 import { buildDetailRowSpans } from '@/composables/useMergedDetailSelection'
 import { useTabs } from '@/composables/useTabs'
 import { findCreatePageByListPath } from '@/config/createPages'
@@ -381,6 +390,11 @@ const baseColumns = [
   { title: '操作', key: 'action', width: 140, fixed: 'right' },
 ]
 
+const columnStorageKey =
+  props.bizLabel === '巡检' ? 'equipment-patrol-task-cols-v1' : 'equipment-inspection-task-cols-v1'
+const { columnSettings, columnDrawerOpen, displayColumns, tableScrollX, defaultColumnSettings } =
+  useTableColumnSettings(columnStorageKey, baseColumns, { minScrollX: 2220 })
+
 const repairByLineId = computed(() => {
   void tick.value
   void equipmentState.repairOrders.length
@@ -421,7 +435,7 @@ const pageOrderRowSpans = computed(() =>
 )
 
 const mergedColumns = computed(() =>
-  baseColumns.map((col) => {
+  displayColumns.value.map((col) => {
     if (!ORDER_MERGE_KEYS.has(col.key)) return col
     return {
       ...col,

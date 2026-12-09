@@ -76,18 +76,19 @@
             <ReloadOutlined />
           </a-button>
         </a-tooltip>
+        <TableColumnSettingButton @click="columnDrawerOpen = true" />
       </a-space>
     </div>
 
     <div class="table-card">
       <a-table
-        :columns="columns"
+        :columns="displayColumns"
         :data-source="pagedList"
         row-key="id"
         size="small"
         bordered
         :pagination="false"
-        :scroll="{ x: 1100 }"
+        :scroll="{ x: tableScrollX }"
         children-column-name="__noTreeChildren__"
       >
         <template #bodyCell="{ column, record, index }">
@@ -164,6 +165,11 @@
     </div>
 
     <EquipmentMetricLibraryDetailDrawer v-model:open="detailOpen" :record="detailRecord" />
+    <TableColumnSettingDrawer
+      v-model:open="columnDrawerOpen"
+      v-model:settings="columnSettings"
+      :default-settings="defaultColumnSettings"
+    />
   </div>
 </template>
 
@@ -201,7 +207,10 @@ import EquipmentMetricLibraryDetailDrawer from './components/EquipmentMetricLibr
 import ListFilterBar from '@/components/ListFilterBar.vue'
 import ListFilterFields from '@/components/ListFilterFields.vue'
 import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import TableColumnSettingButton from '@/components/TableColumnSettingButton.vue'
+import TableColumnSettingDrawer from '@/components/TableColumnSettingDrawer.vue'
 import { useListFilterSettings } from '@/composables/useListFilterSettings'
+import { useTableColumnSettings } from '@/composables/useTableColumnSettings'
 
 onMounted(() => {
   ensureEquipmentMetricDemoSeed()
@@ -244,7 +253,7 @@ const statusOpts = equipmentMetricStatusOptions.map((v) => ({ label: v, value: v
 const sceneOpts = equipmentMetricSceneOptions
 
 // fixed 列必须从左连续：中间夹非固定列会导致横向拖动出现白影错位
-const columns = [
+const baseColumns = [
   { title: '序号', key: 'index', width: 56, align: 'center', fixed: 'left' },
   { title: '状态', key: 'status', width: 120, fixed: 'left' },
   { title: '指标编码', dataIndex: 'code', width: 120, fixed: 'left' },
@@ -258,6 +267,9 @@ const columns = [
   { title: '创建时间', key: 'createdAt', dataIndex: 'createdAt', width: 150 },
   { title: '操作', key: 'action', width: 160, fixed: 'right' },
 ]
+
+const { columnSettings, columnDrawerOpen, displayColumns, tableScrollX, defaultColumnSettings } =
+  useTableColumnSettings('equipment-metric-library-cols-v1', baseColumns, { minScrollX: 1100 })
 
 const filteredList = computed(() => {
   void equipmentMetricLibraryState.fields.length

@@ -94,20 +94,23 @@
         </a-button>
         <a-button size="small" @click="probeOpen = true">匹配试算</a-button>
       </a-space>
-      <a-button type="text" size="small" @click="handleSearch">
-        <ReloadOutlined />
-      </a-button>
+      <a-space :size="4">
+        <a-button type="text" size="small" @click="handleSearch">
+          <ReloadOutlined />
+        </a-button>
+        <TableColumnSettingButton @click="columnDrawerOpen = true" />
+      </a-space>
     </div>
 
     <div class="table-card">
       <a-table
-        :columns="columns"
+        :columns="displayColumns"
         :data-source="pagedList"
         row-key="id"
         size="small"
         bordered
         :pagination="false"
-        :scroll="{ x: 1500 }"
+        :scroll="{ x: tableScrollX }"
       >
         <template #bodyCell="{ column, record, index }">
           <template v-if="column.key === 'index'">{{ rowIndex(index) }}</template>
@@ -187,6 +190,11 @@
     />
 
     <EquipmentPlanMatchProbeDrawer v-model:open="probeOpen" />
+    <TableColumnSettingDrawer
+      v-model:open="columnDrawerOpen"
+      v-model:settings="columnSettings"
+      :default-settings="defaultColumnSettings"
+    />
   </div>
 </template>
 
@@ -201,7 +209,10 @@ import { PlusOutlined, ReloadOutlined } from '@ant-design/icons-vue'
 import ListFilterBar from '@/components/ListFilterBar.vue'
 import ListFilterFields from '@/components/ListFilterFields.vue'
 import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import TableColumnSettingButton from '@/components/TableColumnSettingButton.vue'
+import TableColumnSettingDrawer from '@/components/TableColumnSettingDrawer.vue'
 import { useListFilterSettings } from '@/composables/useListFilterSettings'
+import { useTableColumnSettings } from '@/composables/useTableColumnSettings'
 import { useTabs } from '@/composables/useTabs'
 import { findCreatePageByListPath } from '@/config/createPages'
 import { openCreateTab } from '@/utils/openCreateTab'
@@ -274,7 +285,7 @@ const pagination = reactive({ current: 1, pageSize: 10 })
 const bizScopeOpts = equipmentPlanBizScopeOptions.map((v) => ({ label: v, value: v }))
 const statusOpts = equipmentPlanTemplateStatusOptions.map((v) => ({ label: v, value: v }))
 
-const columns = [
+const baseColumns = [
   { title: '序号', key: 'index', width: 56, align: 'center', fixed: 'left' },
   { title: '状态', key: 'status', width: 80, fixed: 'left' },
   { title: '业务类型', key: 'bizScope', width: 90 },
@@ -289,6 +300,9 @@ const columns = [
   { title: '更新时间', key: 'updatedAt', dataIndex: 'updatedAt', width: 150 },
   { title: '操作', key: 'action', width: 160, fixed: 'right' },
 ]
+
+const { columnSettings, columnDrawerOpen, displayColumns, tableScrollX, defaultColumnSettings } =
+  useTableColumnSettings('equipment-plan-template-cols-v1', baseColumns, { minScrollX: 1500 })
 
 const probeOpen = ref(false)
 

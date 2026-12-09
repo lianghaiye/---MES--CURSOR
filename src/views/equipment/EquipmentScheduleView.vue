@@ -8,6 +8,7 @@
         </a-button>
         <a-button size="small" @click="policyOpen = true">日历规则设置</a-button>
       </a-space>
+      <TableColumnSettingButton @click="columnDrawerOpen = true" />
     </div>
 
     <div class="table-card">
@@ -49,14 +50,49 @@
     </div>
 
     <div class="table-card">
+      <div class="section-head">规则列表</div>
+      <a-form :model="filters" layout="inline" class="filter-form horizontal-form schedule-filter">
+        <ListFilterBar :field-count="3" @search="handleSearch" @reset="handleReset">
+          <a-form-item label="规则名称/编码" class="keyword-item">
+            <a-input
+              v-model:value="filters.keyword"
+              allow-clear
+              size="small"
+              placeholder="名称/编码"
+              style="width: 180px"
+              @press-enter="handleSearch"
+            />
+          </a-form-item>
+          <a-form-item label="类型">
+            <a-select
+              v-model:value="filters.kind"
+              allow-clear
+              size="small"
+              placeholder="全部"
+              :options="SCHEDULE_KIND_OPTIONS"
+              style="width: 120px"
+            />
+          </a-form-item>
+          <a-form-item label="状态">
+            <a-select
+              v-model:value="filters.enabled"
+              allow-clear
+              size="small"
+              placeholder="全部"
+              :options="enabledOpts"
+              style="width: 120px"
+            />
+          </a-form-item>
+        </ListFilterBar>
+      </a-form>
       <a-table
-        :columns="columns"
+        :columns="displayColumns"
         :data-source="list"
         row-key="id"
         size="small"
         bordered
         :pagination="false"
-        :scroll="{ x: 1880 }"
+        :scroll="{ x: tableScrollX }"
       >
         <template #bodyCell="{ column, record, index }">
           <template v-if="column.key === 'index'">{{ index + 1 }}</template>
@@ -125,19 +161,29 @@
       :month="monthCursor"
       @saved="tick++"
     />
+    <TableColumnSettingDrawer
+      v-model:open="columnDrawerOpen"
+      v-model:settings="columnSettings"
+      :default-settings="defaultColumnSettings"
+    />
   </div>
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import dayjs from 'dayjs'
 import { Modal, message } from 'ant-design-vue'
 import { PlusOutlined } from '@ant-design/icons-vue'
+import ListFilterBar from '@/components/ListFilterBar.vue'
+import TableColumnSettingButton from '@/components/TableColumnSettingButton.vue'
+import TableColumnSettingDrawer from '@/components/TableColumnSettingDrawer.vue'
+import { useTableColumnSettings } from '@/composables/useTableColumnSettings'
 import {
   CALENDAR_DAY_TYPE,
   CALENDAR_TASK_STATUS,
   SCHEDULE_CALENDAR_POLICY,
   SCHEDULE_KIND,
+  SCHEDULE_KIND_OPTIONS,
   formatScheduleAssignee,
   formatScheduleFreq,
   isScheduleDueOnDate,
@@ -146,11 +192,11 @@ import {
   cycleCalendarDay,
   deleteSchedule,
   equipmentState,
+  filterSchedules,
   getCalendarDayType,
   getMonthCalendarTaskOverlay,
   isPostponedCatchUpDue,
   listScheduleLogs,
-  listSchedules,
   runScheduleNow,
   updateSchedule,
 } from '@/store/equipmentStore'
@@ -163,6 +209,17 @@ const policyOpen = ref(false)
 const editRecord = ref(null)
 const monthCursor = ref(dayjs().startOf('month'))
 const weekNames = ['一', '二', '三', '四', '五', '六', '日']
+
+const filters = reactive({
+  keyword: '',
+  kind: undefined,
+  enabled: undefined,
+})
+const applied = ref({ ...filters })
+const enabledOpts = [
+  { label: '启用', value: 'true' },
+  { label: '停用', value: 'false' },
+]
 
 const monthLabel = computed(() => monthCursor.value.format('YYYY年MM月'))
 
@@ -245,7 +302,7 @@ function statusColorClass(status) {
     [CALENDAR_TASK_STATUS.WAIT_START]: 'st-wait-start',
     [CALENDAR_TASK_STATUS.DOING]: 'st-doing',
     [CALENDAR_TASK_STATUS.DONE]: 'st-done',
-    [CALENDAR_TASK_STATUS.ABNORMAL]: 'st-abnormal',
+    [CALENDAR_TASK_STATUS.VOIDED]: 'st-voided',
     [CALENDAR_TASK_STATUS.REPAIR_WAIT]: 'st-repair-wait',
     [CALENDAR_TASK_STATUS.REPAIR_DOING]: 'st-repair-doing',
     [CALENDAR_TASK_STATUS.REPAIR_DONE]: 'st-repair-done',
@@ -270,7 +327,7 @@ function onCycleDay(date) {
   tick.value += 1
 }
 
-const columns = [
+const baseColumns = [
   { title: '序号', key: 'index', width: 56, align: 'center' },
   { title: '规则名称', dataIndex: 'name', width: 150 },
   { title: '类型', key: 'kind', width: 72 },
@@ -288,6 +345,9 @@ const columns = [
   { title: '更新时间', dataIndex: 'updatedAt', width: 160 },
   { title: '操作', key: 'action', width: 200, fixed: 'right' },
 ]
+
+const { columnSettings, columnDrawerOpen, displayColumns, tableScrollX, defaultColumnSettings } =
+  useTableColumnSettings('equipment-schedule-list-cols-v1', baseColumns, { minScrollX: 1880 })
 
 /** 空=全部设备各自匹配方案；否则拼设备编码/名称 */
 function deviceBindText(record) {
@@ -313,6 +373,7 @@ function periodText(record) {
 const logColumns = [
   { title: '时间', dataIndex: 'time', width: 160 },
   { title: '类型', dataIndex: 'kind', width: 80 },
+  { title: '规则名称', dataIndex: 'scheduleName', width: 180, ellipsis: true },
   { title: '生成数', dataIndex: 'count', width: 80 },
   { title: '触发', dataIndex: 'by', width: 100 },
   { title: '状态', dataIndex: 'status', width: 80 },
@@ -321,14 +382,26 @@ const logColumns = [
 const list = computed(() => {
   void tick.value
   void equipmentState.schedules.length
-  return listSchedules()
+  return filterSchedules(applied.value)
 })
 
 const logs = computed(() => {
   void tick.value
   void equipmentState.scheduleLogs.length
+  void equipmentState.schedules.length
   return listScheduleLogs()
 })
+
+function handleSearch() {
+  applied.value = { ...filters }
+}
+
+function handleReset() {
+  filters.keyword = ''
+  filters.kind = undefined
+  filters.enabled = undefined
+  handleSearch()
+}
 
 function cell(record, column) {
   const v = record[column.dataIndex]
@@ -402,6 +475,14 @@ function handleDelete(record) {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+.schedule-filter {
+  margin-bottom: 8px;
+  :deep(.keyword-item .ant-form-item-label) {
+    flex: 0 0 110px !important;
+    width: 110px !important;
+    max-width: 110px !important;
+  }
 }
 .cal-nav {
   display: flex;
@@ -533,14 +614,14 @@ function handleDelete(record) {
   border-color: #52c41a;
   color: #fff;
 }
-.tag.style-dash.st-abnormal,
-.tag.style-solid.st-abnormal {
-  border-color: #ff4d4f;
-  color: #ff4d4f;
+.tag.style-dash.st-voided,
+.tag.style-solid.st-voided {
+  border-color: #c9cdd4;
+  color: #86909c;
 }
-.tag.style-fill.st-abnormal {
-  background: #ff4d4f;
-  border-color: #ff4d4f;
+.tag.style-fill.st-voided {
+  background: #c9cdd4;
+  border-color: #c9cdd4;
   color: #fff;
 }
 .tag.style-dash.st-repair-wait,

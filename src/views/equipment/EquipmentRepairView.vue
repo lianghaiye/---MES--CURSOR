@@ -102,16 +102,17 @@
         <PlusOutlined />
         报修
       </a-button>
+      <TableColumnSettingButton @click="columnDrawerOpen = true" />
     </div>
 
     <div class="table-card">
       <a-table
-        :columns="columns"
+        :columns="displayColumns"
         :data-source="list"
         row-key="id"
         size="small"
         bordered
-        :scroll="{ x: 1680 }"
+        :scroll="{ x: tableScrollX }"
         :pagination="{ pageSize: 10, size: 'small', showTotal: (t) => `共 ${t} 条` }"
       >
         <template #bodyCell="{ column, record, index }">
@@ -188,6 +189,11 @@
       :mode="handleMode"
       @saved="tick++"
     />
+    <TableColumnSettingDrawer
+      v-model:open="columnDrawerOpen"
+      v-model:settings="columnSettings"
+      :default-settings="defaultColumnSettings"
+    />
   </div>
 </template>
 
@@ -198,7 +204,10 @@ import { PlusOutlined } from '@ant-design/icons-vue'
 import ListFilterBar from '@/components/ListFilterBar.vue'
 import ListFilterFields from '@/components/ListFilterFields.vue'
 import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
+import TableColumnSettingButton from '@/components/TableColumnSettingButton.vue'
+import TableColumnSettingDrawer from '@/components/TableColumnSettingDrawer.vue'
 import { useListFilterSettings } from '@/composables/useListFilterSettings'
+import { useTableColumnSettings } from '@/composables/useTableColumnSettings'
 import { useTabs } from '@/composables/useTabs'
 import { REPAIR_SOURCE_OPTIONS, REPAIR_STATUS } from '@/mock/equipmentSeed'
 import { equipmentState, listRepairOrders } from '@/store/equipmentStore'
@@ -248,7 +257,7 @@ const current = ref(null)
 
 const statusOpts = Object.values(REPAIR_STATUS).map((v) => ({ label: v, value: v }))
 
-const columns = [
+const baseColumns = [
   { title: '序号', key: 'index', width: 56, align: 'center', fixed: 'left' },
   { title: '状态', key: 'status', width: 90, fixed: 'left' },
   { title: '维修单号', key: 'orderNo', dataIndex: 'orderNo', width: 140, fixed: 'left' },
@@ -264,6 +273,9 @@ const columns = [
   { title: '报修时间', key: 'reportedAt', dataIndex: 'reportedAt', width: 160 },
   { title: '操作', key: 'action', width: 120, fixed: 'right' },
 ]
+
+const { columnSettings, columnDrawerOpen, displayColumns, tableScrollX, defaultColumnSettings } =
+  useTableColumnSettings('equipment-repair-list-cols-v1', baseColumns, { minScrollX: 1680 })
 
 const list = computed(() => {
   void tick.value

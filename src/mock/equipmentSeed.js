@@ -33,6 +33,12 @@ export const SCHEDULE_KIND = {
   MAINTAIN: '保养',
 }
 
+export const SCHEDULE_KIND_OPTIONS = [
+  { label: SCHEDULE_KIND.INSPECTION, value: SCHEDULE_KIND.INSPECTION },
+  { label: SCHEDULE_KIND.PATROL, value: SCHEDULE_KIND.PATROL },
+  { label: SCHEDULE_KIND.MAINTAIN, value: SCHEDULE_KIND.MAINTAIN },
+]
+
 /** 调度执行频率（配置用；不自动到点跑，靠「立即执行」演示） */
 export const SCHEDULE_FREQ = {
   DAILY: 'daily',
@@ -481,27 +487,34 @@ export function normalizeRepairStatus(status) {
   return status || REPAIR_STATUS.PENDING
 }
 
-/** 生产日历任务叠加状态（展示文案） */
+/**
+ * 生产日历任务叠加状态（与点检/巡检/保养单据状态对齐）
+ * - 待生成：规则到期尚未建单
+ * - 待执行 / 部分完成 / 已完成 / 已作废：同 EQUIPMENT_ORDER_STATUS（异常头展示归已完成）
+ * - 维修*：关联维修单时覆盖展示
+ */
 export const CALENDAR_TASK_STATUS = {
   WAIT_GENERATE: '待生成',
-  WAIT_START: '待开始',
-  DOING: '执行中',
-  DONE: '已完成',
-  ABNORMAL: '异常待处理',
+  WAIT_START: EQUIPMENT_ORDER_STATUS.PENDING,
+  DOING: EQUIPMENT_ORDER_STATUS.PARTIAL,
+  DONE: EQUIPMENT_ORDER_STATUS.DONE,
+  VOIDED: EQUIPMENT_ORDER_STATUS.VOIDED,
+  /** @deprecated 异常已归入已完成；保留键以免旧本地缓存报错 */
+  ABNORMAL: EQUIPMENT_ORDER_STATUS.DONE,
   REPAIR_WAIT: '维修待处理',
   REPAIR_DOING: '维修中',
   REPAIR_DONE: '维修完成',
 }
 
-/** 状态优先级：越大越优先展示（维修* 均高于异常，避免完工仍显示异常） */
+/** 状态优先级：越大越优先展示（维修* 高于单据态） */
 export const CALENDAR_TASK_STATUS_RANK = {
   [CALENDAR_TASK_STATUS.REPAIR_DOING]: 80,
   [CALENDAR_TASK_STATUS.REPAIR_WAIT]: 70,
   [CALENDAR_TASK_STATUS.REPAIR_DONE]: 65,
-  [CALENDAR_TASK_STATUS.ABNORMAL]: 60,
   [CALENDAR_TASK_STATUS.DOING]: 50,
   [CALENDAR_TASK_STATUS.WAIT_START]: 40,
   [CALENDAR_TASK_STATUS.DONE]: 20,
+  [CALENDAR_TASK_STATUS.VOIDED]: 15,
   [CALENDAR_TASK_STATUS.WAIT_GENERATE]: 10,
 }
 
@@ -813,6 +826,7 @@ export function createScheduleSeed() {
   return [
     {
       id: 'eq-sch-1',
+      code: 'SCH-DJ-001',
       name: '每日点检任务生成',
       kind: SCHEDULE_KIND.INSPECTION,
       freq: SCHEDULE_FREQ.DAILY,
@@ -838,6 +852,7 @@ export function createScheduleSeed() {
     },
     {
       id: 'eq-sch-patrol',
+      code: 'SCH-XJ-001',
       name: '每日巡检任务',
       kind: SCHEDULE_KIND.PATROL,
       freq: SCHEDULE_FREQ.DAILY,
@@ -863,6 +878,7 @@ export function createScheduleSeed() {
     },
     {
       id: 'eq-sch-2',
+      code: 'SCH-BY-001',
       name: '每日保养生成',
       kind: SCHEDULE_KIND.MAINTAIN,
       freq: SCHEDULE_FREQ.DAILY,
@@ -1279,7 +1295,7 @@ function buildMaintainOrder({ id, planDate, device, lineStatus, executor = '李�
 
 /**
  * 点检/巡检工单种子：覆盖日历演示状态
- * 第 1 个工作日不建单 → 待生成；其后依次：待开始/执行中/已完成/异常/维修*
+ * 第 1 个工作日不建单 → 待生成；其后依次：待执行/部分完成/已完成/异常(归已完成)/维修*
  */
 export function createInspectionTaskSeed(devices = [], standards = []) {
   const dates = listDemoWorkDates(dayjs(), 8)
@@ -1694,6 +1710,7 @@ export function normalizeSchedule(row = {}) {
   const monthDays = normalizeScheduleMonthDays(row)
   return {
     id: row.id || `eq-sch-${Date.now()}`,
+    code: String(row.code || '').trim(),
     name: String(row.name || '').trim(),
     kind:
       row.kind === SCHEDULE_KIND.MAINTAIN
