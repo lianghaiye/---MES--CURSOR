@@ -68,6 +68,14 @@
                 />
               </a-form-item>
             </template>
+            <template #deviceId>
+              <a-form-item label="设备名称">
+                <EquipmentDeviceSearchSelect
+                  v-model="filters.deviceId"
+                  placeholder="请选择设备名称"
+                />
+              </a-form-item>
+            </template>
             <template #planDate>
               <a-form-item label="计划日期">
                 <a-date-picker
@@ -282,6 +290,7 @@ import {
 import MaintainOrderFormModal from './components/MaintainOrderFormModal.vue'
 import ScheduleFormModal from './components/ScheduleFormModal.vue'
 import EquipmentOrderHeaderEditModal from './components/EquipmentOrderHeaderEditModal.vue'
+import EquipmentDeviceSearchSelect from './components/EquipmentDeviceSearchSelect.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -297,6 +306,7 @@ const filters = reactive({
   lineStatus: undefined,
   maintainType: undefined,
   sheetConclusion: undefined,
+  deviceId: '',
   planDate: undefined,
 })
 
@@ -306,6 +316,7 @@ const filterFieldDefs = [
   { key: 'lineStatus', label: '执行状态', defaultVisible: true, clearTo: undefined },
   { key: 'maintainType', label: '保养类型', defaultVisible: true, clearTo: undefined },
   { key: 'sheetConclusion', label: '保养结论', defaultVisible: true, clearTo: undefined },
+  { key: 'deviceId', label: '设备名称', defaultVisible: true, clearTo: '' },
   { key: 'planDate', label: '计划日期', defaultVisible: true, clearTo: undefined },
 ]
 
@@ -317,7 +328,7 @@ const {
   visibleFilterCount,
   applyFilterSettings,
   openFilterSetting,
-} = useListFilterSettings('equipment-maintain-line-filter-v2', filterFieldDefs, { filters })
+} = useListFilterSettings('equipment-maintain-line-filter-v3', filterFieldDefs, { filters })
 
 const applied = ref({ ...filters })
 const tick = ref(0)
@@ -514,6 +525,7 @@ function handleReset() {
   filters.lineStatus = undefined
   filters.maintainType = undefined
   filters.sheetConclusion = undefined
+  filters.deviceId = ''
   filters.planDate = undefined
   handleSearch()
 }

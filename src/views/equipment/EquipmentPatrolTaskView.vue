@@ -1,5 +1,5 @@
 <template>
-  <CheckTaskLineList biz-label="巡检" filter-key="equipment-patrol-task-line-filter-v2" />
+  <CheckTaskLineList biz-label="巡检" filter-key="equipment-patrol-task-line-filter-v3" />
 </template>
 
 <script>

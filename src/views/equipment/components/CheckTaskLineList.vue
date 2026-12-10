@@ -67,6 +67,14 @@
                 />
               </a-form-item>
             </template>
+            <template #deviceId>
+              <a-form-item label="设备名称">
+                <EquipmentDeviceSearchSelect
+                  v-model="filters.deviceId"
+                  placeholder="请选择设备名称"
+                />
+              </a-form-item>
+            </template>
             <template #taskSource>
               <a-form-item label="任务来源">
                 <a-select
@@ -328,6 +336,7 @@ import {
 } from '@/store/equipmentStore'
 import ScheduleFormModal from './ScheduleFormModal.vue'
 import EquipmentOrderHeaderEditModal from './EquipmentOrderHeaderEditModal.vue'
+import EquipmentDeviceSearchSelect from './EquipmentDeviceSearchSelect.vue'
 
 const props = defineProps({
   /** 点检 | 巡检 */
@@ -352,6 +361,7 @@ const filters = reactive({
   lineStatus: undefined,
   sheetConclusion: undefined,
   planDate: undefined,
+  deviceId: '',
   taskSource: undefined,
   creator: '',
   createdAtRange: undefined,
@@ -363,6 +373,7 @@ const filterFieldDefs = [
   { key: 'lineStatus', label: '执行状态', defaultVisible: true, clearTo: undefined },
   { key: 'sheetConclusion', label: '任务结论', defaultVisible: true, clearTo: undefined },
   { key: 'planDate', label: '计划日期', defaultVisible: true, clearTo: undefined },
+  { key: 'deviceId', label: '设备名称', defaultVisible: true, clearTo: '' },
   { key: 'taskSource', label: '任务来源', defaultVisible: true, clearTo: undefined },
   { key: 'creator', label: '创建人', defaultVisible: true, clearTo: '' },
   { key: 'createdAtRange', label: '创建时间', defaultVisible: true, clearTo: undefined },
@@ -618,6 +629,7 @@ function handleReset() {
   filters.lineStatus = undefined
   filters.sheetConclusion = undefined
   filters.planDate = undefined
+  filters.deviceId = ''
   filters.taskSource = undefined
   filters.creator = ''
   filters.createdAtRange = undefined

@@ -20,6 +20,14 @@
                 />
               </a-form-item>
             </template>
+            <template #deviceId>
+              <a-form-item label="设备名称">
+                <EquipmentDeviceSearchSelect
+                  v-model="filters.deviceId"
+                  placeholder="请选择设备名称"
+                />
+              </a-form-item>
+            </template>
             <template #source>
               <a-form-item label="来源类型">
                 <a-select
@@ -213,6 +221,7 @@ import { REPAIR_SOURCE_OPTIONS, REPAIR_STATUS } from '@/mock/equipmentSeed'
 import { equipmentState, listRepairOrders } from '@/store/equipmentStore'
 import RepairFormModal from './components/RepairFormModal.vue'
 import RepairHandleModal from './components/RepairHandleModal.vue'
+import EquipmentDeviceSearchSelect from './components/EquipmentDeviceSearchSelect.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -220,6 +229,7 @@ const { openTab } = useTabs()
 
 const filters = reactive({
   keyword: '',
+  deviceId: '',
   source: undefined,
   status: undefined,
   handler: '',
@@ -232,6 +242,7 @@ const filters = reactive({
 /** 维修工单列表搜索条件元数据 */
 const filterFieldDefs = [
   { key: 'keyword', label: '关键字', defaultVisible: true, clearTo: '' },
+  { key: 'deviceId', label: '设备名称', defaultVisible: true, clearTo: '' },
   { key: 'source', label: '来源类型', defaultVisible: true, clearTo: undefined },
   { key: 'status', label: '状态', defaultVisible: true, clearTo: undefined },
   { key: 'handler', label: '维修人', defaultVisible: true, clearTo: '' },
@@ -248,7 +259,7 @@ const {
   visibleFilterCount,
   applyFilterSettings,
   openFilterSetting,
-} = useListFilterSettings('equipment-repair-filter-v3', filterFieldDefs, { filters })
+} = useListFilterSettings('equipment-repair-filter-v4', filterFieldDefs, { filters })
 
 const applied = ref({ ...filters })
 const tick = ref(0)
@@ -299,6 +310,7 @@ function handleSearch() {
 
 function handleReset() {
   filters.keyword = ''
+  filters.deviceId = ''
   filters.source = undefined
   filters.status = undefined
   filters.handler = ''

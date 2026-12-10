@@ -94,7 +94,9 @@
 
       <div class="selected-panel">
         <div class="selected-head">
-          <span class="selected-title">已选 {{ selectedRows.length }} 项</span>
+          <span class="selected-title">
+            {{ multiple ? `已选 ${selectedRows.length} 项` : selectedRows.length ? '已选' : '未选择' }}
+          </span>
           <a-button
             v-if="selectedRows.length"
             type="link"
@@ -122,7 +124,9 @@
 
     <template #footer>
       <a-button @click="handleCancel">取消</a-button>
-      <a-button type="primary" @click="handleConfirm">确定 ({{ selectedRows.length }})</a-button>
+      <a-button type="primary" @click="handleConfirm">
+        {{ multiple ? `确定 (${selectedRows.length})` : '确定' }}
+      </a-button>
     </template>
   </a-modal>
 </template>
@@ -152,6 +156,8 @@ const props = defineProps({
   selectedIds: { type: Array, default: () => [] },
   /** 是否排除报废（默认排除；已选报废仍可回显） */
   excludeScrapped: { type: Boolean, default: true },
+  /** 多选（默认）/ 单选 */
+  multiple: { type: Boolean, default: true },
 })
 
 const emit = defineEmits(['update:open', 'confirm'])
@@ -225,9 +231,18 @@ function syncSelectionFromKeys(keys, rows = []) {
 }
 
 const rowSelection = computed(() => ({
+  type: props.multiple ? 'checkbox' : 'radio',
   selectedRowKeys: selectedRowKeys.value,
   preserveSelectedRowKeys: true,
-  onChange: (keys, rows) => syncSelectionFromKeys(keys, rows),
+  onChange: (keys, rows) => {
+    if (!props.multiple) {
+      const id = keys[keys.length - 1]
+      const row = (rows || []).find((r) => r?.id === id) || getDeviceById(id)
+      syncSelectionFromKeys(id ? [id] : [], row ? [row] : [])
+      return
+    }
+    syncSelectionFromKeys(keys, rows)
+  },
   getCheckboxProps: (record) => ({
     disabled: props.excludeScrapped && record.status === EQUIPMENT_STATUS.SCRAPPED,
   }),
@@ -236,6 +251,14 @@ const rowSelection = computed(() => ({
 function toggleRow(record) {
   if (props.excludeScrapped && record.status === EQUIPMENT_STATUS.SCRAPPED) return
   const key = record.id
+  if (!props.multiple) {
+    if (selectedRowKeys.value.includes(key)) {
+      syncSelectionFromKeys([], [])
+    } else {
+      syncSelectionFromKeys([key], [record])
+    }
+    return
+  }
   if (selectedRowKeys.value.includes(key)) {
     syncSelectionFromKeys(
       selectedRowKeys.value.filter((k) => k !== key),

@@ -880,13 +880,15 @@ function matchCreatedAtRange(createdAt, range) {
 
 /**
  * 点检/巡检明细列表（一行一台设备）
- * filters: keyword / status / lineStatus / sheetConclusion / planDate / taskSource / creator / createdAtRange
+ * filters: keyword / status / lineStatus / sheetConclusion / planDate / deviceId / taskSource / creator / createdAtRange
  */
 function filterCheckOrderLines(filters = {}, bizScope = EQUIPMENT_PLAN_BIZ_SCOPE.INSP) {
   const keyword = String(filters.keyword || '').trim()
   const creator = String(filters.creator || '').trim()
+  const deviceId = String(filters.deviceId || '').trim()
   return listCheckOrderLines().filter((row) => {
     if (row.bizScope !== bizScope) return false
+    if (deviceId && String(row.deviceId || '') !== deviceId) return false
     // 任务状态：历史「异常」头状态按「已完成」匹配
     if (filters.status) {
       if (filters.status === EQUIPMENT_ORDER_STATUS.DONE) {
@@ -2307,11 +2309,13 @@ export function resolveMaintainLineConclusion(row = {}) {
 export function filterMaintainOrderLines(filters = {}) {
   const keyword = String(filters.keyword || '').trim()
   const conclusion = String(filters.sheetConclusion || filters.conclusion || '').trim()
+  const deviceId = String(filters.deviceId || '').trim()
   return listMaintainOrderLines().filter((row) => {
     if (filters.status && row.orderStatus !== filters.status) return false
     if (filters.lineStatus && row.lineStatus !== filters.lineStatus) return false
     if (filters.maintainType && row.maintainType !== filters.maintainType) return false
     if (filters.planDate && row.planDate !== filters.planDate) return false
+    if (deviceId && String(row.deviceId || '') !== deviceId) return false
     if (conclusion && resolveMaintainLineConclusion(row) !== conclusion) return false
     if (
       keyword &&
@@ -2572,6 +2576,7 @@ export function listRepairOrders(filters = {}) {
   const keyword = String(filters.keyword || '').trim()
   const handler = String(filters.handler || '').trim()
   const reporter = String(filters.reporter || '').trim()
+  const deviceId = String(filters.deviceId || '').trim()
   const openOnly =
     filters.openOnly === true ||
     filters.openOnly === '1' ||
@@ -2583,6 +2588,7 @@ export function listRepairOrders(filters = {}) {
     if (openOnly && t.status === REPAIR_STATUS.CLOSED) return false
     if (!openOnly && filters.status && t.status !== filters.status) return false
     if (filters.source && t.source !== filters.source) return false
+    if (deviceId && String(t.deviceId || '') !== deviceId) return false
       if (handler && !String(t.handler || '').includes(handler)) return false
       if (reporter && !String(t.reporter || '').includes(reporter)) return false
       if (!matchCreatedAtRange(t.finishedAt, filters.finishedAtRange)) return false

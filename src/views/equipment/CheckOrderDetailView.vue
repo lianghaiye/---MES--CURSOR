@@ -143,6 +143,14 @@
                         >
                           {{ stop.conclusion }}
                         </a-tag>
+                        <a-button
+                          v-if="stop.status === INSPECTION_TASK_STATUS.PENDING"
+                          type="primary"
+                          size="small"
+                          @click="openExecuteLine(stop.line)"
+                        >
+                          执行
+                        </a-button>
                       </a-space>
                     </div>
                     <div class="timeline-meta">
@@ -208,6 +216,14 @@
                   <span class="muted">方案：{{ display(line.standardName) }}</span>
                   <span class="muted">执行人：{{ display(line.executor) }}</span>
                   <span class="muted">执行时间：{{ display(line.executedAt) }}</span>
+                  <a-button
+                    v-if="line.status === INSPECTION_TASK_STATUS.PENDING"
+                    type="primary"
+                    size="small"
+                    @click="openExecuteLine(line)"
+                  >
+                    执行
+                  </a-button>
                 </a-space>
               </div>
 
@@ -317,6 +333,14 @@
                 <span class="muted">方案：{{ display(line.standardName) }}</span>
                 <span class="muted">执行人：{{ display(line.executor) }}</span>
                 <span class="muted">执行时间：{{ display(line.executedAt) }}</span>
+                <a-button
+                  v-if="line.status === INSPECTION_TASK_STATUS.PENDING"
+                  type="primary"
+                  size="small"
+                  @click="openExecuteLine(line)"
+                >
+                  执行
+                </a-button>
               </a-space>
             </div>
 
@@ -445,7 +469,7 @@ export default { name: 'CheckOrderDetailView' }
 </script>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onActivated, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Empty, Modal, message } from 'ant-design-vue'
 import { ArrowLeftOutlined } from '@ant-design/icons-vue'
@@ -819,6 +843,15 @@ function handleBack() {
   router.push(listPath.value)
 }
 
+function openExecuteLine(line) {
+  if (!line?.id) return
+  const path = isPatrol.value
+    ? `/equipment/patrol-tasks/execute/${line.id}`
+    : `/equipment/inspection-tasks/execute/${line.id}`
+  openTab(path, isPatrol.value ? '执行巡检' : '执行点检')
+  router.push(path)
+}
+
 function openRepair(line) {
   const info = repairInfo(line)
   if (info.id) {
@@ -839,6 +872,8 @@ watch(
   () => loadOrder(),
   { immediate: true },
 )
+
+onActivated(() => loadOrder())
 </script>
 
 <style lang="less" scoped>
