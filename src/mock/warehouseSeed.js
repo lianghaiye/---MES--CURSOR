@@ -86,5 +86,22 @@ export function createWarehouseSeed() {
       storedItems: [],
       createdAt: '2026-08-11 13:40:00',
     },
+    {
+      id: 'wh-006',
+      code: 'BJCK001',
+      name: '备件仓',
+      categoryId: 'wcat-005',
+      categoryCode: '5',
+      categoryName: '备件仓库',
+      managerName: 'admin1',
+      workCenter: '默认工厂',
+      enabled: true,
+      sortOrder: 6,
+      allowNegativeInventory: false,
+      address: '',
+      remark: '设备备件专用仓',
+      storedItems: [],
+      createdAt: '2026-12-10 10:00:00',
+    },
   ]
 }

@@ -42,6 +42,16 @@
                 />
               </a-form-item>
             </template>
+            <template #category>
+              <a-form-item label="备件类型">
+                <a-input
+                  v-model:value="filters.category"
+                  allow-clear
+                  size="small"
+                  placeholder="模糊"
+                />
+              </a-form-item>
+            </template>
             <template #spec>
               <a-form-item label="规格型号">
                 <a-input
@@ -90,8 +100,16 @@
               {{ record.status || '—' }}
             </a-tag>
           </template>
-          <template v-else-if="column.key === 'safeQty'">
-            {{ record.safeQty != null && record.safeQty !== '' ? record.safeQty : '—' }}
+          <template v-else-if="column.key === 'code'">
+            <a class="link-code" @click.prevent="openDetail(record)">{{ record.code || '—' }}</a>
+          </template>
+          <template v-else-if="column.key === 'stockAlert'">
+            <template v-if="record.stockAlertEnabled">
+              {{ displayQty(record.minStockQty != null ? record.minStockQty : record.safeQty) }}
+              ~
+              {{ displayQty(record.maxStockQty) }}
+            </template>
+            <template v-else>—</template>
           </template>
           <template v-else-if="column.key === 'action'">
             <a-space :size="0">
@@ -108,11 +126,6 @@
       </a-table>
     </div>
 
-    <EquipmentSparePartFormModal
-      v-model:open="modalOpen"
-      :record="editRecord"
-      @saved="tick++"
-    />
     <TableColumnSettingDrawer
       v-model:open="columnDrawerOpen"
       v-model:settings="columnSettings"
@@ -130,6 +143,7 @@ export default { name: 'EquipmentSparePartView' }
  * 设备备件台账列表
  */
 import { computed, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { Modal, message } from 'ant-design-vue'
 import { PlusOutlined } from '@ant-design/icons-vue'
 import ListFilterBar from '@/components/ListFilterBar.vue'
@@ -139,14 +153,27 @@ import TableColumnSettingButton from '@/components/TableColumnSettingButton.vue'
 import TableColumnSettingDrawer from '@/components/TableColumnSettingDrawer.vue'
 import { useListFilterSettings } from '@/composables/useListFilterSettings'
 import { useTableColumnSettings } from '@/composables/useTableColumnSettings'
+import { findCreatePageByListPath } from '@/config/createPages'
+import { openCreateTab } from '@/utils/openCreateTab'
+import { useTabs } from '@/composables/useTabs'
 import {
   equipmentSparePartState,
   listEquipmentSpareParts,
   setEquipmentSparePartStatus,
 } from '@/store/equipmentSparePartStore'
-import EquipmentSparePartFormModal from './components/EquipmentSparePartFormModal.vue'
 
-const filters = reactive({ status: undefined, code: '', name: '', spec: '' })
+const LIST_PATH = '/equipment/spare-parts'
+const router = useRouter()
+const { openTab } = useTabs()
+const createPage = findCreatePageByListPath(LIST_PATH)
+
+const filters = reactive({
+  status: undefined,
+  code: '',
+  name: '',
+  category: '',
+  spec: '',
+})
 const statusOpts = [
   { label: '启用', value: '启用' },
   { label: '停用', value: '停用' },
@@ -156,6 +183,7 @@ const filterFieldDefs = [
   { key: 'status', label: '状态', defaultVisible: true, clearTo: undefined },
   { key: 'code', label: '备件编码', defaultVisible: true, clearTo: '' },
   { key: 'name', label: '备件名称', defaultVisible: true, clearTo: '' },
+  { key: 'category', label: '备件类型', defaultVisible: true, clearTo: '' },
   { key: 'spec', label: '规格型号', defaultVisible: true, clearTo: '' },
 ]
 
@@ -167,27 +195,31 @@ const {
   visibleFilterCount,
   applyFilterSettings,
   openFilterSetting,
-} = useListFilterSettings('equipment-spare-part-list-filter-v2', filterFieldDefs, { filters })
+} = useListFilterSettings('equipment-spare-part-list-filter-v3', filterFieldDefs, { filters })
 
 const applied = ref({ ...filters })
 const tick = ref(0)
-const modalOpen = ref(false)
-const editRecord = ref(null)
 
 const baseColumns = [
   { title: '序号', key: 'index', width: 56, align: 'center', fixed: 'left' },
   { title: '状态', key: 'status', width: 80, fixed: 'left' },
-  { title: '备件编码', dataIndex: 'code', width: 110 },
+  { title: '备件编码', key: 'code', dataIndex: 'code', width: 110 },
   { title: '备件名称', dataIndex: 'name', width: 140 },
+  { title: '备件类型', dataIndex: 'category', width: 120 },
   { title: '规格型号', dataIndex: 'spec', width: 120, ellipsis: true },
   { title: '单位', dataIndex: 'unit', width: 72 },
-  { title: '安全库存', key: 'safeQty', width: 96, align: 'right' },
+  { title: '默认仓库', dataIndex: 'defaultWarehouseName', width: 120, ellipsis: true },
+  { title: '库存预警', key: 'stockAlert', width: 120, align: 'right' },
   { title: '备注', dataIndex: 'remark', ellipsis: true },
-  { title: '操作', key: 'action', width: 120, fixed: 'right' },
+  { title: '创建人', dataIndex: 'creator', width: 90 },
+  { title: '创建时间', dataIndex: 'createdAt', width: 160 },
+  { title: '更新人', dataIndex: 'updater', width: 90 },
+  { title: '更新时间', dataIndex: 'updatedAt', width: 160 },
+  { title: '操作', key: 'action', width: 160, fixed: 'right' },
 ]
 
 const { columnSettings, columnDrawerOpen, displayColumns, tableScrollX, defaultColumnSettings } =
-  useTableColumnSettings('equipment-spare-part-cols-v1', baseColumns, { minScrollX: 960 })
+  useTableColumnSettings('equipment-spare-part-cols-v3', baseColumns, { minScrollX: 1500 })
 
 const list = computed(() => {
   void tick.value
@@ -200,6 +232,11 @@ function cell(record, column) {
   return v != null && String(v).trim() !== '' ? v : '—'
 }
 
+function displayQty(v) {
+  if (v == null || v === '' || Number.isNaN(Number(v))) return '—'
+  return String(v)
+}
+
 function handleSearch() {
   applied.value = { ...filters }
 }
@@ -208,18 +245,32 @@ function handleReset() {
   filters.status = undefined
   filters.code = ''
   filters.name = ''
+  filters.category = ''
   filters.spec = ''
   handleSearch()
 }
 
 function openCreate() {
-  editRecord.value = null
-  modalOpen.value = true
+  if (!createPage) return
+  openCreateTab(router, openTab, {
+    path: createPage.newPath,
+    title: createPage.title,
+  })
 }
 
 function openEdit(record) {
-  editRecord.value = { ...record }
-  modalOpen.value = true
+  if (!record?.id) return
+  openCreateTab(router, openTab, {
+    path: `/equipment/spare-parts/${record.id}/edit`,
+    title: `编辑备件 ${record.code || record.name || ''}`.trim(),
+  })
+}
+
+function openDetail(record) {
+  if (!record?.id) return
+  const path = `/equipment/spare-parts/${record.id}`
+  openTab(path, `备件 ${record.code || record.name || ''}`.trim())
+  router.push({ name: 'equipment-spare-parts-detail', params: { id: record.id } })
 }
 
 function handleToggle(record) {
@@ -245,4 +296,9 @@ function handleToggle(record) {
 
 <style lang="less" scoped>
 @import '../equipment-page.less';
+
+.link-code {
+  color: #1677ff;
+  cursor: pointer;
+}
 </style>

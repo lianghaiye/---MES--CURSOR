@@ -27,23 +27,36 @@
             </a-space>
           </div>
 
-          <div v-if="showFillTab" class="detail-tabs-wrap">
+          <div class="detail-tabs-wrap">
             <a-tabs
               v-model:active-key="activeTab"
               class="detail-tabs detail-tabs-pill detail-tabs-pill--nav-only"
             >
               <a-tab-pane key="detail" tab="方案详情" />
-              <a-tab-pane key="fill" tab="填写预览" />
+              <a-tab-pane v-if="showFillTab" key="fill" tab="填写预览" />
+              <a-tab-pane key="logs" :tab="`操作日志 (${operationLogCount})`" />
             </a-tabs>
           </div>
         </div>
 
         <div class="tab-body">
           <EquipmentPlanTemplateDetailPanel
+            v-if="activeTab === 'detail' || activeTab === 'fill'"
             :record="record"
             :active-tab="activeTab"
             :table-scroll-y="560"
           />
+          <DetailSectionCard v-else-if="activeTab === 'logs'" title="操作日志">
+            <a-table
+              :columns="logColumns"
+              :data-source="operationLogs"
+              row-key="id"
+              size="small"
+              bordered
+              :pagination="false"
+              :locale="{ emptyText: '暂无操作日志' }"
+            />
+          </DetailSectionCard>
         </div>
       </template>
     </a-spin>
@@ -58,6 +71,7 @@ export default { name: 'EquipmentPlanTemplateDetailView' }
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeftOutlined } from '@ant-design/icons-vue'
+import DetailSectionCard from '@/components/DetailSectionCard.vue'
 import { findCreatePageByListPath } from '@/config/createPages'
 import { openCreateTab } from '@/utils/openCreateTab'
 import { useTabs } from '@/composables/useTabs'
@@ -65,6 +79,10 @@ import {
   ensureEquipmentPlanTemplateSeed,
   getEquipmentPlanTemplateById,
 } from '@/store/equipmentPlanTemplateStore'
+import {
+  EQUIPMENT_TEMPLATE_LOG_COLUMNS,
+  ensureEquipmentTemplateOperationLogs,
+} from '@/utils/equipmentTemplateOperationLog'
 import EquipmentPlanTemplateDetailPanel from './components/EquipmentPlanTemplateDetailPanel.vue'
 
 const LIST_PATH = '/equipment/plan-templates'
@@ -76,9 +94,13 @@ const createPage = findCreatePageByListPath(LIST_PATH)
 const loading = ref(false)
 const record = ref(null)
 const activeTab = ref('detail')
+const logColumns = EQUIPMENT_TEMPLATE_LOG_COLUMNS
 
 /** 保养方案无点巡检式「填写预览」 */
 const showFillTab = computed(() => record.value?.bizScope !== '保养')
+
+const operationLogs = computed(() => ensureEquipmentTemplateOperationLogs(record.value))
+const operationLogCount = computed(() => operationLogs.value.length)
 
 watch(showFillTab, (show) => {
   if (!show && activeTab.value === 'fill') activeTab.value = 'detail'

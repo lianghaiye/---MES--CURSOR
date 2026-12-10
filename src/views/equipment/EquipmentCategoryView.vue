@@ -52,6 +52,9 @@
       >
         <template #bodyCell="{ column, record, index }">
           <template v-if="column.key === 'index'">{{ index + 1 }}</template>
+          <template v-else-if="column.key === 'code'">
+            <a class="link-code" @click.prevent="openDetail(record)">{{ record.code || '—' }}</a>
+          </template>
           <template v-else-if="column.key === 'level'">
             {{ record.level === 1 ? '一级分类' : '二级分类' }}
           </template>
@@ -94,8 +97,10 @@
 
 <script setup>
 import { computed, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { Modal, message } from 'ant-design-vue'
 import { PlusOutlined } from '@ant-design/icons-vue'
+import { useTabs } from '@/composables/useTabs'
 import ListFilterBar from '@/components/ListFilterBar.vue'
 import ListFilterFields from '@/components/ListFilterFields.vue'
 import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
@@ -108,6 +113,9 @@ import {
 } from '@/store/equipmentStore'
 import CategoryFormModal from './components/CategoryFormModal.vue'
 import EquipmentImportModal from './components/EquipmentImportModal.vue'
+
+const router = useRouter()
+const { openTab } = useTabs()
 
 const filters = reactive({ keyword: '' })
 
@@ -141,6 +149,10 @@ const columns = [
   { title: '上级', key: 'parent', width: 140 },
   { title: '设备数', key: 'deviceCount', width: 90, align: 'center' },
   { title: '备注', dataIndex: 'remark', ellipsis: true },
+  { title: '创建人', dataIndex: 'creator', width: 90 },
+  { title: '创建时间', dataIndex: 'createdAt', width: 160 },
+  { title: '更新人', dataIndex: 'updater', width: 90 },
+  { title: '更新时间', dataIndex: 'updatedAt', width: 160 },
   { title: '操作', key: 'action', width: 180, fixed: 'right' },
 ]
 
@@ -176,6 +188,13 @@ function openCreate(parentId = '') {
   modalOpen.value = true
 }
 
+function openDetail(record) {
+  if (!record?.id) return
+  const path = `/equipment/categories/${record.id}`
+  openTab(path, `分类 ${record.code || record.name || ''}`.trim())
+  router.push({ name: 'equipment-categories-detail', params: { id: record.id } })
+}
+
 function openEdit(record) {
   editRecord.value = { ...record }
   defaultParentId.value = ''
@@ -203,4 +222,9 @@ function handleDelete(record) {
 
 <style lang="less" scoped>
 @import './equipment-page.less';
+
+.link-code {
+  color: #1677ff;
+  cursor: pointer;
+}
 </style>

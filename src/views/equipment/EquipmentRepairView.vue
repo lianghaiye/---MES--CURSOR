@@ -198,8 +198,8 @@
 </template>
 
 <script setup>
-import { computed, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { PlusOutlined } from '@ant-design/icons-vue'
 import ListFilterBar from '@/components/ListFilterBar.vue'
 import ListFilterFields from '@/components/ListFilterFields.vue'
@@ -214,6 +214,7 @@ import { equipmentState, listRepairOrders } from '@/store/equipmentStore'
 import RepairFormModal from './components/RepairFormModal.vue'
 import RepairHandleModal from './components/RepairHandleModal.vue'
 
+const route = useRoute()
 const router = useRouter()
 const { openTab } = useTabs()
 
@@ -225,6 +226,7 @@ const filters = reactive({
   finishedAtRange: undefined,
   reporter: '',
   reportedAtRange: undefined,
+  openOnly: false,
 })
 
 /** 维修工单列表搜索条件元数据 */
@@ -303,8 +305,31 @@ function handleReset() {
   filters.finishedAtRange = undefined
   filters.reporter = ''
   filters.reportedAtRange = undefined
+  filters.openOnly = false
   handleSearch()
 }
+
+function applyFiltersFromRouteQuery() {
+  const open = String(route.query.open || '') === '1'
+  const status = String(route.query.status || '').trim()
+  let changed = false
+  if (open !== Boolean(filters.openOnly)) {
+    filters.openOnly = open
+    if (open) filters.status = undefined
+    changed = true
+  }
+  if (!open && status && filters.status !== status) {
+    filters.status = status
+    changed = true
+  }
+  if (changed) handleSearch()
+}
+
+watch(
+  () => [route.query.open, route.query.status],
+  () => applyFiltersFromRouteQuery(),
+  { immediate: true },
+)
 
 function openHandle(record, mode) {
   current.value = record

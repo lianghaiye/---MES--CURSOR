@@ -10,6 +10,7 @@ import {
   libraryFieldToEquipmentPlanItem,
   nextEquipmentMetricCode,
 } from '@/mock/equipmentMetricLibrary'
+import { appendEquipmentTemplateOperationLog } from '@/utils/equipmentTemplateOperationLog'
 
 /** 由 equipmentStore 注入，避免与设备主 Store 循环依赖 */
 let planRefChecker = null
@@ -122,6 +123,13 @@ export function addEquipmentMetricField(payload = {}, operator = 'admin1') {
     createdAt: now,
     updater: operator,
     updatedAt: now,
+    operationLogs: [],
+  })
+  appendEquipmentTemplateOperationLog(row, {
+    operatedAt: now,
+    operator,
+    action: '创建',
+    remark: '新建指标',
   })
   equipmentMetricLibraryState.fields.unshift(row)
   return { ok: true, field: row }
@@ -144,17 +152,29 @@ export function updateEquipmentMetricField(id, payload = {}, operator = 'admin1'
     createdAt: row.createdAt,
     updater: operator,
     updatedAt: nowText(),
+    operationLogs: row.operationLogs || [],
   })
   Object.assign(row, next)
+  appendEquipmentTemplateOperationLog(row, {
+    operator,
+    action: '更新',
+    remark: '保存指标修改',
+  })
   return { ok: true, field: row }
 }
 
 export function toggleEquipmentMetricFieldStatus(id, operator = 'admin1') {
   const row = getEquipmentMetricFieldById(id)
   if (!row) return { ok: false, message: '指标不存在' }
-  row.status = row.status === '启用' ? '停用' : '启用'
+  const next = row.status === '启用' ? '停用' : '启用'
+  row.status = next
   row.updater = operator
   row.updatedAt = nowText()
+  appendEquipmentTemplateOperationLog(row, {
+    operator,
+    action: next,
+    remark: `${next}指标`,
+  })
   return { ok: true, field: row }
 }
 

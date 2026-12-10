@@ -6,6 +6,9 @@ export const overdueStatusOptions = ['未逾期', '已逾期']
 
 export const sourceOptions = ['新增', '生产计划', '外购销售']
 
+/** 采购申请 · 申请类型 */
+export const requestTypeOptions = ['日常采购', '紧急采购', '生产物资采购', '备件采购']
+
 export const operatorOptions = ['管理员', '张三', '李四']
 
 export const supplierOptions = [

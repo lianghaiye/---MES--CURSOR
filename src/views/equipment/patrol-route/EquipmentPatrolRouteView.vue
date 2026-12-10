@@ -170,12 +170,15 @@ const baseColumns = [
   { title: '站点数', key: 'stopCount', width: 80, align: 'right' },
   { title: '站点顺序', key: 'stopsPreview', width: 280, ellipsis: true },
   { title: '备注', dataIndex: 'remark', ellipsis: true },
+  { title: '创建人', dataIndex: 'creator', width: 90 },
+  { title: '创建时间', dataIndex: 'createdAt', width: 160 },
+  { title: '更新人', dataIndex: 'updater', width: 90 },
   { title: '更新时间', dataIndex: 'updatedAt', width: 160 },
   { title: '操作', key: 'action', width: 168, fixed: 'right' },
 ]
 
 const { columnSettings, columnDrawerOpen, displayColumns, tableScrollX, defaultColumnSettings } =
-  useTableColumnSettings('equipment-patrol-route-cols-v1', baseColumns, { minScrollX: 1100 })
+  useTableColumnSettings('equipment-patrol-route-cols-v2', baseColumns, { minScrollX: 1400 })
 
 const list = computed(() => {
   void tick.value

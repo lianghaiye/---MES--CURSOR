@@ -197,6 +197,18 @@
           </div>
         </DetailSectionCard>
       </template>
+
+      <DetailSectionCard :title="`操作日志 (${operationLogs.length})`">
+        <a-table
+          :columns="logColumns"
+          :data-source="operationLogs"
+          row-key="id"
+          size="small"
+          bordered
+          :pagination="false"
+          :locale="{ emptyText: '暂无操作日志' }"
+        />
+      </DetailSectionCard>
     </template>
   </a-drawer>
 </template>
@@ -217,6 +229,10 @@ import {
 } from '@/mock/equipmentMetricLibrary'
 import { resolveSpareDisplayText } from '@/store/equipmentSparePartStore'
 import {
+  EQUIPMENT_TEMPLATE_LOG_COLUMNS,
+  ensureEquipmentTemplateOperationLogs,
+} from '@/utils/equipmentTemplateOperationLog'
+import {
   QC_FIELD_JUDGE_RULE,
   QC_FIELD_JUDGE_RULE_OPTIONS,
   buildStandardText,
@@ -236,6 +252,9 @@ const drawerBindWide = computed(() => ({
   ...drawerBind.value,
   width: isNarrowViewport.value ? '100%' : 800,
 }))
+
+const logColumns = EQUIPMENT_TEMPLATE_LOG_COLUMNS
+const operationLogs = computed(() => ensureEquipmentTemplateOperationLogs(props.record))
 
 const drawerTitle = computed(() => {
   const code = props.record?.code || ''

@@ -4,7 +4,7 @@ import { createWarehouseCategorySeed } from '@/mock/warehouseCategorySeed'
 
 const STORAGE_KEY = 'i_doms_warehouse_categories'
 const SEED_VERSION_KEY = 'i_doms_warehouse_categories_seed_v'
-const CURRENT_SEED_VERSION = '2'
+const CURRENT_SEED_VERSION = '3'
 
 function loadFromStorage() {
   try {

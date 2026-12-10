@@ -21,6 +21,7 @@ import {
   applyQcTemplateConflictResolution,
   findEnabledScopeConflicts,
 } from '@/utils/qcTemplateConflictService'
+import { appendEquipmentTemplateOperationLog } from '@/utils/equipmentTemplateOperationLog'
 
 const SEED_KEY = 'i_doms_equipment_plan_template_seed_v'
 /** v2：适用范围 global|single|category + 整单结论 sheetPassRule */
@@ -112,6 +113,13 @@ export function addEquipmentPlanTemplate(payload = {}, operator = 'admin1') {
     createdAt: now,
     updater: operator,
     updatedAt: now,
+    operationLogs: [],
+  })
+  appendEquipmentTemplateOperationLog(row, {
+    operatedAt: now,
+    operator,
+    action: '创建',
+    remark: '新建维保方案',
   })
   equipmentPlanTemplateState.templates.unshift(row)
   return { ok: true, template: row }
@@ -133,8 +141,14 @@ export function updateEquipmentPlanTemplate(id, payload = {}, operator = 'admin1
     createdAt: row.createdAt,
     updater: operator,
     updatedAt: nowText(),
+    operationLogs: row.operationLogs || [],
   })
   Object.assign(row, next)
+  appendEquipmentTemplateOperationLog(row, {
+    operator,
+    action: '更新',
+    remark: '保存方案修改',
+  })
   return { ok: true, template: row }
 }
 
@@ -174,6 +188,11 @@ export function enableEquipmentPlanTemplate(id, { conflictResolution, operator =
   row.status = '启用'
   row.updater = operator
   row.updatedAt = nowText()
+  appendEquipmentTemplateOperationLog(row, {
+    operator,
+    action: '启用',
+    remark: '启用维保方案',
+  })
   return { ok: true, template: row }
 }
 
@@ -184,6 +203,11 @@ export function disableEquipmentPlanTemplate(id, operator = 'admin1') {
   row.status = '停用'
   row.updater = operator
   row.updatedAt = nowText()
+  appendEquipmentTemplateOperationLog(row, {
+    operator,
+    action: '停用',
+    remark: '停用维保方案',
+  })
   return { ok: true, template: row }
 }
 

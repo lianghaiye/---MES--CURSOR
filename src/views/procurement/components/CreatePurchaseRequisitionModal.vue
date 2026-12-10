@@ -55,6 +55,16 @@
               </a-form-item>
             </a-col>
             <a-col :span="6">
+              <a-form-item label="申请类型">
+                <a-select
+                  v-model:value="form.requestType"
+                  size="small"
+                  :options="requestTypeOpts"
+                  placeholder="请选择"
+                />
+              </a-form-item>
+            </a-col>
+            <a-col :span="6">
               <a-form-item label="紧急度">
                 <a-select v-model:value="form.urgency" size="small" :options="urgencyOpts" />
               </a-form-item>
@@ -377,6 +387,7 @@ import { getWarehouseSelectOptions, warehouseState } from '@/store/warehouseStor
 import { resolveDefaultWarehouseByMaterialCode } from '@/utils/warehouseResolver'
 import { PlusOutlined, CheckOutlined, UpOutlined, DownOutlined } from '@ant-design/icons-vue'
 import { getUrgencyOptions } from '@/constants/urgency'
+import { requestTypeOptions } from '@/mock/purchaseRequisitionOptions'
 import { salespersonOptions } from '@/mock/salesOrderOptions'
 import { mockInventory } from '@/mock/inventory'
 import { createLineItem } from '@/mock/purchaseRequisitions'
@@ -454,6 +465,7 @@ const {
 } = useSpuVariantConfig()
 
 const urgencyOpts = getUrgencyOptions()
+const requestTypeOpts = requestTypeOptions.map((v) => ({ label: v, value: v }))
 const salespersonOpts = salespersonOptions.map((v) => ({ label: v, value: v }))
 const CURRENT_USER = 'admin1'
 
@@ -474,6 +486,7 @@ const warehouseOpts = computed(() => {
 const form = reactive({
   reqNo: '',
   salesOrderNo: '',
+  requestType: '日常采购',
   urgency: '正常',
   deliveryDate: null,
   estimatedArrivalDate: null,
@@ -550,6 +563,7 @@ function normalizeLineItems(items) {
 function resetForm() {
   form.reqNo = ''
   form.salesOrderNo = ''
+  form.requestType = '日常采购'
   form.urgency = '正常'
   form.deliveryDate = null
   form.estimatedArrivalDate = null
@@ -564,6 +578,7 @@ function resetForm() {
 function loadEditForm(record) {
   form.reqNo = record.reqNo
   form.salesOrderNo = record.salesOrderNo || ''
+  form.requestType = record.requestType || '日常采购'
   form.urgency = record.urgency
   form.deliveryDate = record.deliveryDate ? dayjs(record.deliveryDate) : null
   form.estimatedArrivalDate = record.estimatedArrivalDate
@@ -1011,6 +1026,7 @@ function handleSave() {
 
   const payload = {
     reqNo,
+    requestType: form.requestType || '日常采购',
     urgency: form.urgency,
     deliveryDate,
     estimatedArrivalDate,

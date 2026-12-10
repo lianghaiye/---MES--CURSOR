@@ -48,9 +48,13 @@ export function calcPurchasePriceInclTax(unitPriceExTax, inputTaxRate) {
   return roundNumber(ex * (1 + r / 100), 4)
 }
 
-const ROLE_ORDER = [SUPPLIER_ROLE.OUTSOURCE, SUPPLIER_ROLE.PURCHASE]
+const ROLE_ORDER = [
+  SUPPLIER_ROLE.OUTSOURCE,
+  SUPPLIER_ROLE.PURCHASE,
+  SUPPLIER_ROLE.EQUIPMENT_SPARE,
+]
 
-/** 仅保留外协/采购角色，忽略「综合供应商」等旧分类文案 */
+/** 仅保留外协/采购/设备备件角色，忽略「综合供应商」等旧分类文案 */
 function normalizeRoleLabelParts(raw) {
   const parts = String(raw || '')
     .split(/[/、,，]/)

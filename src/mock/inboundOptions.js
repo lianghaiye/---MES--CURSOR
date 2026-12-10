@@ -9,6 +9,7 @@ export const inboundTypeOptions = [
   '调拨入库',
   '报废入库',
   '余料入库',
+  '备件入库',
   '其他入库',
 ]
 

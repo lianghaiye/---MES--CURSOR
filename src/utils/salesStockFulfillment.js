@@ -13,7 +13,7 @@ export const STOCK_FULFILLMENT_MODE = {
   PREFER_STOCK: 'prefer_stock',
   /** 审核时全量排产/采购、不新占自由备货；发货时仍先本单按单批、缺口可用自由备货 */
   FORCE_MTO: 'force_mto',
-  /** 仅吃现货；自由备货不足则审核失败 */
+  /** 仅吃现货、不排产；自由备货不足仍允许审核（按现有量占用，缺口记缺货）；发货时不足则失败 */
   STOCK_ONLY: 'stock_only',
 }
 

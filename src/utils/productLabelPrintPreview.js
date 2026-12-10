@@ -20,7 +20,7 @@ export function normalizeLabelPerRow(value) {
 /**
  * @param {import('vue-router').Router} router
  * @param {Array<object>} items
- * @param {{ copies?: number, perRow?: number }} [opts]
+ * @param {{ copies?: number, perRow?: number, autoPrint?: boolean }} [opts]
  */
 export function openProductLabelPrintPreview(router, items = [], opts = {}) {
   const list = (Array.isArray(items) ? items : [])
@@ -46,9 +46,11 @@ export function openProductLabelPrintPreview(router, items = [], opts = {}) {
     message.error('无法打开打印预览')
     return { ok: false }
   }
+  const query = { token }
+  if (opts.autoPrint) query.autoPrint = '1'
   const { href } = router.resolve({
     name: PRODUCT_LABEL_PRINT_ROUTE_NAME,
-    query: { token },
+    query,
   })
   const win = window.open(href, '_blank')
   if (!win) {

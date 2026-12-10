@@ -1,34 +1,51 @@
 <template>
-  <a-select
-    :value="modelValue"
-    mode="multiple"
-    show-search
-    allow-clear
-    :size="size"
-    :placeholder="placeholder"
-    :disabled="disabled"
-    style="width: 100%"
-    :filter-option="false"
-    :options="displayOptions"
-    :max-tag-count="maxTagCount"
-    option-filter-prop="label"
-    @search="onSearch"
-    @dropdown-visible-change="onDropdownVisibleChange"
-    @change="onSelectChange"
-  >
-    <template #dropdownRender="{ menuNode: menu }">
-      <div>
-        <component :is="menu" />
-        <template v-if="!disabled">
-          <a-divider style="margin: 4px 0" />
-          <div class="search-more-row" @mousedown.prevent @click="openPicker">选择更多</div>
-        </template>
-      </div>
-    </template>
-  </a-select>
+  <div class="eq-device-multi" :class="{ 'is-compact': compact }">
+    <a-select
+      :value="modelValue"
+      mode="multiple"
+      show-search
+      allow-clear
+      :size="size"
+      :placeholder="placeholder"
+      :disabled="disabled"
+      class="eq-device-multi-select"
+      style="width: 100%"
+      :filter-option="false"
+      :options="displayOptions"
+      :max-tag-count="0"
+      :max-tag-placeholder="() => ''"
+      option-filter-prop="label"
+      @search="onSearch"
+      @dropdown-visible-change="onDropdownVisibleChange"
+      @change="onSelectChange"
+    >
+      <template #dropdownRender="{ menuNode: menu }">
+        <div>
+          <component :is="menu" />
+          <template v-if="!disabled">
+            <a-divider style="margin: 4px 0" />
+            <div class="search-more-row" @mousedown.prevent @click="openPicker">选择更多</div>
+          </template>
+        </div>
+      </template>
+    </a-select>
+
+    <div v-if="selectedOptions.length" class="selected-tags">
+      <a-tag
+        v-for="opt in selectedOptions"
+        :key="opt.value"
+        class="selected-tag"
+        :closable="!disabled"
+        @close.prevent="removeOne(opt.value)"
+      >
+        <span class="tag-text" :title="opt.label">{{ opt.label }}</span>
+      </a-tag>
+    </div>
+  </div>
 
   <SelectEquipmentDeviceModal
     v-model:open="pickerOpen"
+    :title="pickerTitle"
     :selected-ids="modelValue"
     :exclude-scrapped="excludeScrapped"
     @confirm="onPickedFromModal"
@@ -42,11 +59,11 @@ export default { name: 'EquipmentDeviceMultiSelect' }
 <script setup>
 /**
  * 适用设备多选：下拉边搜边选 + 「选择更多」弹窗
- * 对齐 CustomerSelect / SalesOrderMultiSearchSelect
+ * 已选结果展示在选择器下方（小标签，可点叉删除），避免撑高表单行
  */
 import { computed, ref } from 'vue'
 import { EQUIPMENT_STATUS } from '@/mock/equipmentSeed'
-import { equipmentState } from '@/store/equipmentStore'
+import { equipmentState, getDeviceById } from '@/store/equipmentStore'
 import SelectEquipmentDeviceModal from './SelectEquipmentDeviceModal.vue'
 
 const QUICK_LIMIT = 8
@@ -57,8 +74,11 @@ const props = defineProps({
   placeholder: { type: String, default: '搜索编码/名称，可多选；空=全部设备匹配方案' },
   size: { type: String, default: 'small' },
   disabled: { type: Boolean, default: false },
+  /** 兼容旧用法；已选一律在下方标签展示 */
+  compact: { type: Boolean, default: false },
   maxTagCount: { type: [Number, String], default: 3 },
   excludeScrapped: { type: Boolean, default: true },
+  pickerTitle: { type: String, default: '选择适用设备' },
 })
 
 const emit = defineEmits(['update:modelValue', 'change'])
@@ -85,6 +105,21 @@ const allOptions = computed(() => {
     }))
 })
 
+const selectedOptions = computed(() => {
+  const map = new Map(allOptions.value.map((o) => [o.value, o]))
+  return (props.modelValue || [])
+    .map((id) => {
+      if (map.has(id)) return map.get(id)
+      const d = getDeviceById(id)
+      if (!d) return null
+      return {
+        value: d.id,
+        label: `${d.code || ''} ${d.name || ''}`.trim() || d.id,
+      }
+    })
+    .filter(Boolean)
+})
+
 const displayOptions = computed(() => {
   const kw = searchKeyword.value.trim().toLowerCase()
   let list = allOptions.value
@@ -105,6 +140,12 @@ const displayOptions = computed(() => {
   return [...ensure, ...sliced].map((opt) => ({ label: opt.label, value: opt.value }))
 })
 
+function emitIds(ids) {
+  const next = Array.isArray(ids) ? ids.filter(Boolean) : []
+  emit('update:modelValue', next)
+  emit('change', next)
+}
+
 function onSearch(keyword) {
   searchKeyword.value = keyword
 }
@@ -114,9 +155,11 @@ function onDropdownVisibleChange(visible) {
 }
 
 function onSelectChange(nextValue) {
-  const ids = Array.isArray(nextValue) ? nextValue.filter(Boolean) : []
-  emit('update:modelValue', ids)
-  emit('change', ids)
+  emitIds(nextValue)
+}
+
+function removeOne(id) {
+  emitIds((props.modelValue || []).filter((x) => x !== id))
 }
 
 function openPicker() {
@@ -125,13 +168,80 @@ function openPicker() {
 }
 
 function onPickedFromModal(ids) {
-  const next = Array.isArray(ids) ? ids.filter(Boolean) : []
-  emit('update:modelValue', next)
-  emit('change', next)
+  emitIds(ids)
 }
 </script>
 
 <style lang="less" scoped>
+.eq-device-multi {
+  width: 100%;
+}
+
+.eq-device-multi-select {
+  width: 100%;
+
+  :deep(.ant-select-selector) {
+    height: 32px !important;
+    min-height: 32px !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    align-items: center;
+    overflow: hidden;
+  }
+
+  :deep(.ant-select-selection-overflow) {
+    flex-wrap: nowrap;
+    overflow: hidden;
+  }
+
+  :deep(.ant-select-selection-item) {
+    display: none;
+  }
+
+  :deep(.ant-select-selection-placeholder),
+  :deep(.ant-select-selection-search) {
+    line-height: 30px;
+  }
+}
+
+.selected-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.selected-tag {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  margin: 0;
+  padding: 0 6px;
+  line-height: 22px;
+  border-radius: 4px;
+  background: #f5f5f5;
+  border-color: #e5e6eb;
+  color: #1f2329;
+
+  .tag-text {
+    display: inline-block;
+    max-width: 220px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: bottom;
+  }
+
+  :deep(.anticon-close) {
+    margin-inline-start: 4px;
+    color: #86909c;
+
+    &:hover {
+      color: #1f2329;
+    }
+  }
+}
+
 .search-more-row {
   padding: 8px 12px;
   text-align: center;

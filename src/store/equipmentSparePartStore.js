@@ -12,7 +12,7 @@ import {
 } from '@/mock/equipmentSpareParts'
 
 const SEED_KEY = 'i_doms_equipment_spare_parts_v'
-const SEED_VERSION = '1'
+const SEED_VERSION = '4'
 const DATA_KEY = 'i_doms_equipment_spare_parts_data_v1'
 
 function nowText() {
@@ -57,6 +57,7 @@ export function listEquipmentSpareParts(filters = {}) {
   const status = filters.status
   const code = String(filters.code || '').trim()
   const name = String(filters.name || '').trim()
+  const category = String(filters.category || '').trim()
   const spec = String(filters.spec || '').trim()
   const keyword = String(filters.keyword || '').trim().toLowerCase()
   return equipmentSparePartState.parts
@@ -64,15 +65,22 @@ export function listEquipmentSpareParts(filters = {}) {
       if (status && row.status !== status) return false
       if (code && !(row.code || '').includes(code)) return false
       if (name && !(row.name || '').includes(name)) return false
+      if (category && !(row.category || '').includes(category)) return false
       if (spec && !(row.spec || '').includes(spec)) return false
       if (keyword) {
-        const hay = `${row.code || ''} ${row.name || ''} ${row.spec || ''}`.toLowerCase()
+        const hay =
+          `${row.code || ''} ${row.name || ''} ${row.spec || ''} ${row.category || ''}`.toLowerCase()
         if (!hay.includes(keyword)) return false
       }
       return true
     })
     .slice()
     .sort((a, b) => String(a.code).localeCompare(String(b.code)))
+}
+
+/** 供分类改名等外部同步后落盘 */
+export function persistEquipmentSpareParts() {
+  persist()
 }
 
 export function getEquipmentSparePartById(id) {
@@ -128,10 +136,21 @@ export function addEquipmentSparePart(payload = {}, operator = 'admin1') {
   if (getEquipmentSparePartByCode(code)) {
     return { ok: false, message: `备件编码「${code}」已存在` }
   }
-  const safeQty =
-    payload.safeQty != null && payload.safeQty !== '' ? Number(payload.safeQty) : null
-  if (safeQty != null && (Number.isNaN(safeQty) || safeQty < 0)) {
-    return { ok: false, message: '安全库存须为不小于 0 的数字' }
+  const minStockQty =
+    payload.minStockQty != null && payload.minStockQty !== ''
+      ? Number(payload.minStockQty)
+      : payload.safeQty != null && payload.safeQty !== ''
+        ? Number(payload.safeQty)
+        : null
+  const maxStockQty =
+    payload.maxStockQty != null && payload.maxStockQty !== ''
+      ? Number(payload.maxStockQty)
+      : null
+  if (minStockQty != null && (Number.isNaN(minStockQty) || minStockQty < 0)) {
+    return { ok: false, message: '最低库存须为不小于 0 的数字' }
+  }
+  if (maxStockQty != null && (Number.isNaN(maxStockQty) || maxStockQty < 0)) {
+    return { ok: false, message: '最高库存须为不小于 0 的数字' }
   }
   const now = nowText()
   const row = {
@@ -140,7 +159,19 @@ export function addEquipmentSparePart(payload = {}, operator = 'admin1') {
     name,
     spec: String(payload.spec || '').trim(),
     unit,
-    safeQty,
+    categoryId: String(payload.categoryId || '').trim(),
+    category: String(payload.category || payload.categoryName || '').trim(),
+    defaultWarehouseId: String(payload.defaultWarehouseId || '').trim(),
+    defaultWarehouseName: String(payload.defaultWarehouseName || '').trim(),
+    inputTaxRate: payload.inputTaxRate,
+    purchaseControlStrategy: payload.purchaseControlStrategy || '订购数量',
+    purchaseSuppliers: Array.isArray(payload.purchaseSuppliers)
+      ? payload.purchaseSuppliers.map((s) => ({ ...s }))
+      : [],
+    stockAlertEnabled: !!payload.stockAlertEnabled,
+    maxStockQty: payload.stockAlertEnabled ? maxStockQty : null,
+    minStockQty: payload.stockAlertEnabled ? minStockQty : null,
+    safeQty: payload.stockAlertEnabled ? minStockQty : null,
     remark: String(payload.remark || '').trim(),
     status: payload.status || '启用',
     creator: operator,
@@ -163,21 +194,61 @@ export function updateEquipmentSparePart(id, payload = {}, operator = 'admin1') 
   const unit =
     String(payload.unit != null ? payload.unit : equipmentSparePartState.parts[idx].unit).trim() ||
     '个'
-  let safeQty = equipmentSparePartState.parts[idx].safeQty
-  if (payload.safeQty !== undefined) {
-    safeQty =
-      payload.safeQty != null && payload.safeQty !== '' ? Number(payload.safeQty) : null
-    if (safeQty != null && (Number.isNaN(safeQty) || safeQty < 0)) {
-      return { ok: false, message: '安全库存须为不小于 0 的数字' }
+  const prev = equipmentSparePartState.parts[idx]
+  let minStockQty = prev.minStockQty != null ? prev.minStockQty : prev.safeQty
+  let maxStockQty = prev.maxStockQty
+  if (payload.minStockQty !== undefined || payload.safeQty !== undefined) {
+    const raw =
+      payload.minStockQty !== undefined ? payload.minStockQty : payload.safeQty
+    minStockQty = raw != null && raw !== '' ? Number(raw) : null
+    if (minStockQty != null && (Number.isNaN(minStockQty) || minStockQty < 0)) {
+      return { ok: false, message: '最低库存须为不小于 0 的数字' }
     }
   }
-  const prev = equipmentSparePartState.parts[idx]
+  if (payload.maxStockQty !== undefined) {
+    maxStockQty =
+      payload.maxStockQty != null && payload.maxStockQty !== ''
+        ? Number(payload.maxStockQty)
+        : null
+    if (maxStockQty != null && (Number.isNaN(maxStockQty) || maxStockQty < 0)) {
+      return { ok: false, message: '最高库存须为不小于 0 的数字' }
+    }
+  }
+  const stockAlertEnabled =
+    payload.stockAlertEnabled != null ? !!payload.stockAlertEnabled : !!prev.stockAlertEnabled
   equipmentSparePartState.parts[idx] = {
     ...prev,
     name,
     spec: payload.spec != null ? String(payload.spec).trim() : prev.spec,
     unit,
-    safeQty,
+    categoryId:
+      payload.categoryId != null ? String(payload.categoryId).trim() : prev.categoryId || '',
+    category:
+      payload.category != null
+        ? String(payload.category).trim()
+        : payload.categoryName != null
+          ? String(payload.categoryName).trim()
+          : prev.category || '',
+    defaultWarehouseId:
+      payload.defaultWarehouseId != null
+        ? String(payload.defaultWarehouseId).trim()
+        : prev.defaultWarehouseId || '',
+    defaultWarehouseName:
+      payload.defaultWarehouseName != null
+        ? String(payload.defaultWarehouseName).trim()
+        : prev.defaultWarehouseName || '',
+    inputTaxRate: payload.inputTaxRate !== undefined ? payload.inputTaxRate : prev.inputTaxRate,
+    purchaseControlStrategy:
+      payload.purchaseControlStrategy != null
+        ? payload.purchaseControlStrategy
+        : prev.purchaseControlStrategy || '订购数量',
+    purchaseSuppliers: Array.isArray(payload.purchaseSuppliers)
+      ? payload.purchaseSuppliers.map((s) => ({ ...s }))
+      : prev.purchaseSuppliers || [],
+    stockAlertEnabled,
+    maxStockQty: stockAlertEnabled ? maxStockQty : null,
+    minStockQty: stockAlertEnabled ? minStockQty : null,
+    safeQty: stockAlertEnabled ? minStockQty : null,
     remark: payload.remark != null ? String(payload.remark).trim() : prev.remark,
     status: payload.status != null ? payload.status : prev.status,
     updater: operator,

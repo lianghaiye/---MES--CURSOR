@@ -21,7 +21,7 @@ export const lineAccountStatusOptions = ['未入账', '入账待确认', '已入
 export const overdueStatusOptions = ['未逾期', '已逾期']
 
 /** 采购类型（原申请类型） */
-export const applyTypeOptions = ['日常采购', '紧急采购']
+export const applyTypeOptions = ['日常采购', '紧急采购', '生产物资采购', '备件采购']
 
 export const settlementTypeOptions = ['先款后货', '预付款+货到付', '货到付款', '月结']
 

@@ -63,6 +63,18 @@
       </a-table>
       <div v-if="!stopList.length" class="empty-hint">暂无站点</div>
     </DetailSectionCard>
+
+    <DetailSectionCard :title="`操作日志 (${operationLogs.length})`">
+      <a-table
+        :columns="logColumns"
+        :data-source="operationLogs"
+        row-key="id"
+        size="small"
+        bordered
+        :pagination="false"
+        :locale="{ emptyText: '暂无操作日志' }"
+      />
+    </DetailSectionCard>
   </div>
 </template>
 
@@ -73,12 +85,18 @@ export default { name: 'EquipmentPatrolRouteDetailPanel' }
 <script setup>
 import { computed } from 'vue'
 import DetailSectionCard from '@/components/DetailSectionCard.vue'
+import {
+  EQUIPMENT_TEMPLATE_LOG_COLUMNS,
+  ensureEquipmentTemplateOperationLogs,
+} from '@/utils/equipmentTemplateOperationLog'
 
 const props = defineProps({
   record: { type: Object, default: null },
 })
 
 const stopList = computed(() => props.record?.stops || [])
+const logColumns = EQUIPMENT_TEMPLATE_LOG_COLUMNS
+const operationLogs = computed(() => ensureEquipmentTemplateOperationLogs(props.record))
 
 const metaItems = computed(() => {
   const r = props.record || {}

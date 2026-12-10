@@ -10,6 +10,18 @@
           @open-filter-setting="openFilterSetting"
         >
           <ListFilterFields :keys="visibleFilterKeys">
+            <template #status>
+              <a-form-item label="状态">
+                <a-select
+                  v-model:value="filters.status"
+                  allow-clear
+                  size="small"
+                  placeholder="全部"
+                  :options="EQUIPMENT_STATUS_OPTIONS"
+                  style="width: 100%"
+                />
+              </a-form-item>
+            </template>
             <template #code>
               <a-form-item label="设备编码">
                 <a-input v-model:value="filters.code" allow-clear size="small" placeholder="请输入" />
@@ -28,18 +40,6 @@
                   size="small"
                   placeholder="全部"
                   :options="categoryOptions"
-                  style="width: 100%"
-                />
-              </a-form-item>
-            </template>
-            <template #status>
-              <a-form-item label="状态">
-                <a-select
-                  v-model:value="filters.status"
-                  allow-clear
-                  size="small"
-                  placeholder="全部"
-                  :options="EQUIPMENT_STATUS_OPTIONS"
                   style="width: 100%"
                 />
               </a-form-item>
@@ -84,7 +84,7 @@
         <a-button size="small" @click="importOpen = true">导入</a-button>
         <a-button size="small" @click="openQrPrint">
           <PrinterOutlined />
-          打印二维码
+          打印二维码{{ selectedRowKeys.length ? ` (${selectedRowKeys.length})` : '' }}
         </a-button>
       </a-space>
       <a-space :size="4">
@@ -108,6 +108,9 @@
       >
         <template #bodyCell="{ column, record, index }">
           <template v-if="column.key === 'index'">{{ rowIndex(index) }}</template>
+          <template v-else-if="column.key === 'code'">
+            <a class="link-code" @click.prevent="openDetail(record)">{{ record.code || '—' }}</a>
+          </template>
           <template v-else-if="column.key === 'status'">
             <a-tag :color="statusColor(record.status)">{{ record.status }}</a-tag>
           </template>
@@ -116,8 +119,8 @@
           </template>
           <template v-else-if="column.key === 'action'">
             <a-space :size="0">
-              <a-button type="link" size="small" @click="openQr(record)">二维码</a-button>
               <a-button type="link" size="small" @click="openEdit(record)">编辑</a-button>
+              <a-button type="link" size="small" @click="openQr(record)">二维码</a-button>
               <a-button type="link" size="small" danger @click="handleDelete(record)"
                 >删除</a-button
               >
@@ -153,9 +156,11 @@
 </template>
 
 <script setup>
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { Modal, message } from 'ant-design-vue'
 import { PlusOutlined, PrinterOutlined, ReloadOutlined } from '@ant-design/icons-vue'
+import { useTabs } from '@/composables/useTabs'
 import ListFilterBar from '@/components/ListFilterBar.vue'
 import ListFilterFields from '@/components/ListFilterFields.vue'
 import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
@@ -175,23 +180,27 @@ import DeviceQrModal from './components/DeviceQrModal.vue'
 import DeviceQrPrintModal from './components/DeviceQrPrintModal.vue'
 import EquipmentImportModal from './components/EquipmentImportModal.vue'
 
+const route = useRoute()
+const router = useRouter()
+const { openTab } = useTabs()
+
 const filters = reactive({
+  status: undefined,
   code: '',
   name: '',
   category: undefined,
-  status: undefined,
   model: '',
   responsible: '',
 })
 
-/** 设备台账列表搜索条件元数据 */
+/** 设备台账列表搜索条件元数据：默认仅状态/编码/名称/类别 */
 const filterFieldDefs = [
+  { key: 'status', label: '状态', defaultVisible: true, clearTo: undefined },
   { key: 'code', label: '设备编码', defaultVisible: true, clearTo: '' },
   { key: 'name', label: '设备名称', defaultVisible: true, clearTo: '' },
   { key: 'category', label: '设备类别', defaultVisible: true, clearTo: undefined },
-  { key: 'status', label: '状态', defaultVisible: true, clearTo: undefined },
-  { key: 'model', label: '规格型号', defaultVisible: true, clearTo: '' },
-  { key: 'responsible', label: '责任人', defaultVisible: true, clearTo: '' },
+  { key: 'model', label: '规格型号', defaultVisible: false, clearTo: '' },
+  { key: 'responsible', label: '责任人', defaultVisible: false, clearTo: '' },
 ]
 
 const {
@@ -202,10 +211,10 @@ const {
   visibleFilterCount,
   applyFilterSettings,
   openFilterSetting,
-} = useListFilterSettings('equipment-device-list-filter-v2', filterFieldDefs, { filters })
+} = useListFilterSettings('equipment-device-list-filter-v3', filterFieldDefs, { filters })
 
 const applied = ref({ ...filters })
-const pagination = reactive({ current: 1, pageSize: 10 })
+const pagination = reactive({ current: 1, pageSize: 20 })
 const tick = ref(0)
 const modalOpen = ref(false)
 const editRecord = ref(null)
@@ -228,21 +237,27 @@ const rowSelection = computed(() => ({
 
 const baseColumns = [
   { title: '序号', key: 'index', width: 56, align: 'center', fixed: 'left' },
-  { title: '设备编码', dataIndex: 'code', width: 130, fixed: 'left' },
+  { title: '状态', key: 'status', width: 90, fixed: 'left' },
+  { title: '设备编码', key: 'code', dataIndex: 'code', width: 130, fixed: 'left' },
   { title: '设备名称', dataIndex: 'name', width: 140, ellipsis: true },
   { title: '设备类别', key: 'category', width: 110 },
   { title: '设备序列号', dataIndex: 'serialNo', width: 140, ellipsis: true },
   { title: '规格型号', dataIndex: 'model', width: 110 },
   { title: '车间', dataIndex: 'workshop', width: 100 },
   { title: '位置', dataIndex: 'location', width: 100 },
-  { title: '状态', key: 'status', width: 90 },
   { title: '责任人', dataIndex: 'responsible', width: 90 },
   { title: '投用日期', dataIndex: 'installDate', width: 110 },
+  { title: '创建人', key: 'creator', dataIndex: 'creator', width: 90 },
+  { title: '创建时间', key: 'createdAt', dataIndex: 'createdAt', width: 160 },
+  { title: '更新人', key: 'updater', dataIndex: 'updater', width: 90 },
+  { title: '更新时间', key: 'updatedAt', dataIndex: 'updatedAt', width: 160 },
   { title: '操作', key: 'action', width: 180, fixed: 'right' },
 ]
 
 const { columnSettings, columnDrawerOpen, displayColumns, tableScrollX, defaultColumnSettings } =
-  useTableColumnSettings('equipment-device-list-cols-v1', baseColumns, { minScrollX: 1200 })
+  useTableColumnSettings('equipment-device-list-cols-v4', baseColumns, {
+    minScrollX: 1600,
+  })
 
 function openQr(record) {
   qrDevice.value = record
@@ -293,21 +308,42 @@ function statusColor(status) {
 function handleSearch() {
   applied.value = { ...filters }
   pagination.current = 1
+  selectedRowKeys.value = []
 }
 
 function handleReset() {
+  filters.status = undefined
   filters.code = ''
   filters.name = ''
   filters.category = undefined
-  filters.status = undefined
   filters.model = ''
   filters.responsible = ''
   handleSearch()
 }
 
+function applyFiltersFromRouteQuery() {
+  const status = String(route.query.status || '').trim()
+  if (!status) return
+  filters.status = status
+  handleSearch()
+}
+
+watch(
+  () => route.query.status,
+  () => applyFiltersFromRouteQuery(),
+  { immediate: true },
+)
+
 function openCreate() {
   editRecord.value = null
   modalOpen.value = true
+}
+
+function openDetail(record) {
+  if (!record?.id) return
+  const path = `/equipment/devices/${record.id}`
+  openTab(path, `设备 ${record.code || record.name || ''}`.trim())
+  router.push({ name: 'equipment-devices-detail', params: { id: record.id } })
 }
 
 function openEdit(record) {
@@ -319,6 +355,8 @@ function handleDelete(record) {
   Modal.confirm({
     title: '确认删除该设备？',
     content: `${record.code} ${record.name}`,
+    okText: '删除',
+    okType: 'danger',
     onOk() {
       const res = deleteDevice(record.id)
       if (!res.ok) {
@@ -326,6 +364,7 @@ function handleDelete(record) {
         return
       }
       message.success('已删除')
+      selectedRowKeys.value = selectedRowKeys.value.filter((id) => id !== record.id)
       tick.value += 1
     },
   })
@@ -334,4 +373,9 @@ function handleDelete(record) {
 
 <style lang="less" scoped>
 @import './equipment-page.less';
+
+.link-code {
+  color: #1677ff;
+  cursor: pointer;
+}
 </style>

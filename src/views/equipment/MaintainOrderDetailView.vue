@@ -19,6 +19,22 @@
             <a-tag color="purple">保养</a-tag>
           </div>
           <a-space :size="8">
+            <a-button
+              v-if="canEditHeader"
+              type="primary"
+              size="small"
+              @click="editOpen = true"
+            >
+              编辑
+            </a-button>
+            <a-button
+              v-if="canVoidOrder"
+              danger
+              size="small"
+              @click="handleVoidOrder"
+            >
+              整单作废
+            </a-button>
             <a-button size="small" @click="handleBack">返回列表</a-button>
           </a-space>
         </div>
@@ -106,6 +122,13 @@
         </DetailSectionCard>
       </template>
     </a-spin>
+
+    <EquipmentOrderHeaderEditModal
+      v-model:open="editOpen"
+      kind="maintain"
+      :order-id="order?.id || ''"
+      @saved="onHeaderSaved"
+    />
   </div>
 </template>
 
@@ -116,7 +139,7 @@ export default { name: 'MaintainOrderDetailView' }
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Empty } from 'ant-design-vue'
+import { Empty, Modal, message } from 'ant-design-vue'
 import { ArrowLeftOutlined } from '@ant-design/icons-vue'
 import DetailSectionCard from '@/components/DetailSectionCard.vue'
 import { useTabs } from '@/composables/useTabs'
@@ -126,7 +149,12 @@ import {
   SCHEDULE_ASSIGN_TYPE,
   displayEquipmentOrderStatus,
 } from '@/mock/equipmentSeed'
-import { equipmentState, getMaintainOrderById } from '@/store/equipmentStore'
+import {
+  equipmentState,
+  getMaintainOrderById,
+  voidMaintainOrder,
+} from '@/store/equipmentStore'
+import EquipmentOrderHeaderEditModal from './components/EquipmentOrderHeaderEditModal.vue'
 
 const LIST_PATH = '/equipment/maintain-orders'
 const route = useRoute()
@@ -135,6 +163,14 @@ const { closeTab } = useTabs()
 
 const loading = ref(true)
 const order = ref(null)
+const editOpen = ref(false)
+
+const canEditHeader = computed(
+  () => order.value?.status === EQUIPMENT_ORDER_STATUS.PENDING,
+)
+const canVoidOrder = computed(
+  () => order.value?.status === EQUIPMENT_ORDER_STATUS.PENDING,
+)
 
 const lines = computed(() => order.value?.lines || [])
 
@@ -216,6 +252,33 @@ function loadOrder() {
   } finally {
     loading.value = false
   }
+}
+
+function onHeaderSaved() {
+  loadOrder()
+}
+
+function handleVoidOrder() {
+  if (!canVoidOrder.value || !order.value?.id) return
+  const n = (order.value.lines || []).filter(
+    (l) => !l.status || l.status === MAINTAIN_ORDER_STATUS.PENDING,
+  ).length
+  Modal.confirm({
+    title: '作废整单保养？',
+    content: `将作废本单全部待执行明细（共 ${n} 项），作废后不可再执行。`,
+    okText: '作废',
+    okType: 'danger',
+    cancelText: '取消',
+    onOk() {
+      const res = voidMaintainOrder(order.value.id)
+      if (!res.ok) {
+        message.warning(res.message || '作废失败')
+        return Promise.reject()
+      }
+      message.success(`已整单作废（${res.voidedCount || n} 项）`)
+      loadOrder()
+    },
+  })
 }
 
 function handleBack() {

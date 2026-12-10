@@ -6,7 +6,7 @@ import { getWorkCenterNameOptions } from '@/store/workCenterStore'
 
 const STORAGE_KEY = 'i_doms_warehouses'
 const SEED_VERSION_KEY = 'i_doms_warehouses_seed_v'
-const CURRENT_SEED_VERSION = '3'
+const CURRENT_SEED_VERSION = '4'
 
 /** 仓库「所属工作中心」选项；真源为工作中心主数据 */
 export const WAREHOUSE_WORK_CENTERS = new Proxy([], {
@@ -58,13 +58,38 @@ function ensureSemiFinishedWarehouse(list) {
   return rows
 }
 
+function ensureSparePartsWarehouse(list) {
+  const rows = Array.isArray(list) ? [...list] : []
+  if (rows.some((w) => w.id === 'wh-006' || w.name === '备件仓' || w.code === 'BJCK001')) {
+    return rows
+  }
+  rows.push({
+    id: 'wh-006',
+    code: 'BJCK001',
+    name: '备件仓',
+    categoryId: 'wcat-005',
+    categoryCode: '5',
+    categoryName: '备件仓库',
+    managerName: 'admin1',
+    workCenter: '默认工厂',
+    enabled: true,
+    sortOrder: 6,
+    allowNegativeInventory: false,
+    address: '',
+    remark: '设备备件专用仓',
+    storedItems: [],
+    createdAt: '2026-12-10 10:00:00',
+  })
+  return rows
+}
+
 function persist() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify({ warehouses: warehouseState.warehouses }))
   localStorage.setItem(SEED_VERSION_KEY, CURRENT_SEED_VERSION)
 }
 
 function normalizeWarehouseList(list) {
-  return ensureSemiFinishedWarehouse(list || []).map((w) => ({
+  return ensureSparePartsWarehouse(ensureSemiFinishedWarehouse(list || [])).map((w) => ({
     ...w,
     storedItems: Array.isArray(w.storedItems) ? [...w.storedItems] : [],
   }))

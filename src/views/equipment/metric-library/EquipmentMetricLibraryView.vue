@@ -127,6 +127,9 @@
           <template v-else-if="column.key === 'createdAt'">
             {{ formatDateTimeMinute(record.createdAt) }}
           </template>
+          <template v-else-if="column.key === 'updatedAt'">
+            {{ formatDateTimeMinute(record.updatedAt) }}
+          </template>
           <template v-else-if="column.key === 'action'">
             <a-space :size="0">
               <a-button type="link" size="small" @click="handleToggle(record)">
@@ -265,11 +268,13 @@ const baseColumns = [
   { title: '标准/保养内容', key: 'standard', width: 180, ellipsis: true },
   { title: '创建人', dataIndex: 'creator', width: 90 },
   { title: '创建时间', key: 'createdAt', dataIndex: 'createdAt', width: 150 },
+  { title: '更新人', dataIndex: 'updater', width: 90 },
+  { title: '更新时间', dataIndex: 'updatedAt', width: 150 },
   { title: '操作', key: 'action', width: 160, fixed: 'right' },
 ]
 
 const { columnSettings, columnDrawerOpen, displayColumns, tableScrollX, defaultColumnSettings } =
-  useTableColumnSettings('equipment-metric-library-cols-v1', baseColumns, { minScrollX: 1100 })
+  useTableColumnSettings('equipment-metric-library-cols-v2', baseColumns, { minScrollX: 1400 })
 
 const filteredList = computed(() => {
   void equipmentMetricLibraryState.fields.length

@@ -631,6 +631,7 @@ const baseColumns = [
   { title: '单据状态', key: 'docStatus', width: 90, fixed: 'left' },
   { title: '申请单号', key: 'reqNo', dataIndex: 'reqNo', width: 200, fixed: 'left' },
   { title: '逾期状态', key: 'overdueStatus', width: 90 },
+  { title: '申请类型', dataIndex: 'requestType', width: 120 },
   { title: '紧急度', dataIndex: 'urgency', width: 80 },
   // key 与 dataIndex 对齐，便于 bodyCell 渲染销售单号蓝链
   { title: '销售单号', key: 'salesOrderNo', dataIndex: 'salesOrderNo', width: 140, ellipsis: true },
@@ -826,6 +827,7 @@ const detailRows = computed(() => {
       reqNo: r.reqNo,
       docStatus: r.docStatus,
       overdueStatus: r.overdueStatus || '',
+      requestType: r.requestType || '日常采购',
       urgency: r.urgency || '—',
       salesOrderNo: r.salesOrderNo || '—',
       purchaseOrderNo: r.purchaseOrderNo || '',

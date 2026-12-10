@@ -1,7 +1,7 @@
 <template>
   <a-modal
     :open="open"
-    title="选择适用设备"
+    :title="title"
     :width="modalWidth"
     :mask-closable="false"
     destroy-on-close
@@ -9,8 +9,8 @@
     @cancel="handleCancel"
   >
     <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
-      <a-row :gutter="[12, 8]" style="width: 100%">
-        <a-col :xs="24" :sm="12" :md="8">
+      <a-row :gutter="[12, 8]" :wrap="false" align="middle" class="filter-row">
+        <a-col :flex="'1 1 0'">
           <a-form-item label="关键词">
             <a-input
               v-model:value="filters.keyword"
@@ -21,7 +21,7 @@
             />
           </a-form-item>
         </a-col>
-        <a-col :xs="24" :sm="12" :md="8">
+        <a-col :flex="'1 1 0'">
           <a-form-item label="分类">
             <a-select
               v-model:value="filters.category"
@@ -34,7 +34,7 @@
             />
           </a-form-item>
         </a-col>
-        <a-col :xs="24" :sm="12" :md="8">
+        <a-col :flex="'1 1 0'">
           <a-form-item label="状态">
             <a-select
               v-model:value="filters.status"
@@ -45,8 +45,8 @@
             />
           </a-form-item>
         </a-col>
-        <a-col :span="24">
-          <a-form-item class="filter-actions-item">
+        <a-col flex="none">
+          <a-form-item class="filter-actions-item" :colon="false">
             <a-space>
               <a-button type="primary" size="small" @click="handleSearch">搜索</a-button>
               <a-button size="small" @click="handleReset">清空</a-button>
@@ -147,6 +147,7 @@ import {
 
 const props = defineProps({
   open: { type: Boolean, default: false },
+  title: { type: String, default: '选择适用设备' },
   /** 已选设备 id */
   selectedIds: { type: Array, default: () => [] },
   /** 是否排除报废（默认排除；已选报废仍可回显） */
@@ -338,8 +339,17 @@ watch(
   margin-bottom: 12px;
 }
 
-.filter-actions-item :deep(.ant-form-item-control-input-content) {
-  display: flex;
+.filter-row {
+  width: 100%;
+  flex-wrap: nowrap;
+}
+
+.filter-actions-item {
+  margin-inline-end: 0;
+
+  :deep(.ant-form-item-control-input-content) {
+    display: flex;
+  }
 }
 
 .picker-body {

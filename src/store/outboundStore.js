@@ -335,13 +335,22 @@ function resolveRefuseStatus() {
 }
 
 function syncMaterialReqAfterRefuse(order) {
-  if (!order || order.outboundType !== '领料出库') return
-  // 运行时加载，避免与 mobileMaterialReqStore 循环依赖
-  import('@/store/mobileMaterialReqStore')
-    .then(({ syncMaterialReqOnOutboundRefuse }) => {
-      syncMaterialReqOnOutboundRefuse(order)
-    })
-    .catch(() => {})
+  if (!order) return
+  if (order.outboundType === '领料出库') {
+    // 运行时加载，避免与 mobileMaterialReqStore 循环依赖
+    import('@/store/mobileMaterialReqStore')
+      .then(({ syncMaterialReqOnOutboundRefuse }) => {
+        syncMaterialReqOnOutboundRefuse(order)
+      })
+      .catch(() => {})
+  }
+  if (order.outboundType === '备件出库') {
+    import('@/store/spareRequisitionStore')
+      .then(({ syncSpareReqOnOutboundRefuse }) => {
+        syncSpareReqOnOutboundRefuse(order)
+      })
+      .catch(() => {})
+  }
 }
 
 /** 拒绝出库：未扣账单据置为已拒绝；领料出库同步回写申请单 */

@@ -1381,8 +1381,8 @@ export function createInspectionTaskSeed(devices = [], standards = []) {
     { date: dates[1], status: INSPECTION_TASK_STATUS.PENDING },
     { date: dates[2], status: 'partial' },
     { date: dates[3], status: INSPECTION_TASK_STATUS.DONE },
-    { date: dates[4], status: INSPECTION_TASK_STATUS.ABNORMAL }, // 异常待处理（无维修）
-    { date: dates[5], status: INSPECTION_TASK_STATUS.ABNORMAL }, // + 维修待处理
+    { date: dates[4], status: INSPECTION_TASK_STATUS.ABNORMAL, affectProduction: true }, // 异常待处理（影响生产）
+    { date: dates[5], status: INSPECTION_TASK_STATUS.ABNORMAL, affectProduction: true }, // + 维修待处理
     { date: dates[6], status: INSPECTION_TASK_STATUS.ABNORMAL }, // + 维修中
     { date: dates[7], status: INSPECTION_TASK_STATUS.ABNORMAL }, // + 维修完成
   ]
@@ -1421,6 +1421,7 @@ export function createInspectionTaskSeed(devices = [], standards = []) {
       device: d0,
       standard: std,
       lineStatus: sc.status,
+      affectProduction: !!sc.affectProduction,
       ...inspRepair,
     })
     const patrol = buildCheckOrder({
@@ -1431,6 +1432,7 @@ export function createInspectionTaskSeed(devices = [], standards = []) {
       standard: std,
       lineStatus: sc.status,
       executor: '王五',
+      affectProduction: !!sc.affectProduction,
       ...patRepair,
     })
     if (insp) orders.push(insp)
@@ -1483,6 +1485,7 @@ export function createInspectionTaskSeed(devices = [], standards = []) {
           requireCheckItems: true,
           requireScan: true,
           status: INSPECTION_TASK_STATUS.ABNORMAL,
+          affectProduction: true,
           disposition: 'repair',
           repairOrderId: 'eq-ro-demo-pat-multi',
           repairOrderNo: `WX${dayjs().format('YYYYMMDD')}PM`,
@@ -1766,6 +1769,7 @@ export function normalizeCategory(row = {}) {
     remark: row.remark || '',
     creator: row.creator || 'admin1',
     createdAt: row.createdAt || nowText(),
+    updater: row.updater || row.creator || 'admin1',
     updatedAt: row.updatedAt || row.createdAt || nowText(),
   }
 }

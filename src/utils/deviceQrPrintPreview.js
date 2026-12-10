@@ -22,7 +22,7 @@ export function normalizeDeviceQrPerRow(value) {
  * 打开设备二维码打印预览窗
  * @param {import('vue-router').Router} router
  * @param {Array<object>} devices
- * @param {{ copies?: number, perRow?: number }} [opts]
+ * @param {{ copies?: number, perRow?: number, autoPrint?: boolean }} [opts]
  */
 export function openDeviceQrPrintPreview(router, devices = [], opts = {}) {
   const list = (Array.isArray(devices) ? devices : [])
@@ -48,9 +48,11 @@ export function openDeviceQrPrintPreview(router, devices = [], opts = {}) {
     message.error('无法打开打印预览')
     return { ok: false }
   }
+  const query = { token }
+  if (opts.autoPrint) query.autoPrint = '1'
   const { href } = router.resolve({
     name: DEVICE_QR_PRINT_ROUTE_NAME,
-    query: { token },
+    query,
   })
   const win = window.open(href, '_blank')
   if (!win) {

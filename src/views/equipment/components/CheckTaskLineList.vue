@@ -118,6 +118,14 @@
           新增任务
         </a-button>
         <a-button size="small" @click="scheduleOpen = true">添加定时任务</a-button>
+        <a-button
+          danger
+          size="small"
+          :disabled="!selectedOrderIds.length"
+          @click="handleBatchVoid"
+        >
+          作废{{ selectedOrderIds.length ? ` (${selectedOrderIds.length})` : '' }}
+        </a-button>
       </a-space>
       <TableColumnSettingButton @click="columnDrawerOpen = true" />
     </div>
@@ -129,6 +137,7 @@
         row-key="id"
         size="small"
         bordered
+        :row-selection="detailRowSelection"
         :scroll="{ x: tableScrollX }"
         :pagination="false"
       >
@@ -190,6 +199,14 @@
           <template v-else-if="column.key === 'action'">
             <a-space :size="0">
               <a-button
+                v-if="canEditOrder(record)"
+                type="link"
+                size="small"
+                @click="openEditOrder(record)"
+              >
+                编辑
+              </a-button>
+              <a-button
                 v-if="record.lineStatus === INSPECTION_TASK_STATUS.PENDING"
                 type="link"
                 size="small"
@@ -203,7 +220,7 @@
                 size="small"
                 @click="handleVoidLine(record)"
               >
-                作废
+                {{ canEditOrder(record) ? '整单作废' : '作废' }}
               </a-button>
               <a-button
                 v-if="
@@ -218,6 +235,7 @@
               </a-button>
               <span
                 v-if="
+                  !canEditOrder(record) &&
                   record.lineStatus !== INSPECTION_TASK_STATUS.PENDING &&
                   !(
                     record.lineStatus === INSPECTION_TASK_STATUS.ABNORMAL &&
@@ -253,6 +271,12 @@
       :default-kind="scheduleDefaultKind"
       @saved="onScheduleSaved"
     />
+    <EquipmentOrderHeaderEditModal
+      v-model:open="editOpen"
+      kind="check"
+      :order-id="editOrderId"
+      @saved="onEditSaved"
+    />
     <TableColumnSettingDrawer
       v-model:open="columnDrawerOpen"
       v-model:settings="columnSettings"
@@ -263,7 +287,7 @@
 
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { Modal, message } from 'ant-design-vue'
 import { PlusOutlined } from '@ant-design/icons-vue'
 import ListFilterBar from '@/components/ListFilterBar.vue'
@@ -273,7 +297,10 @@ import TableColumnSettingButton from '@/components/TableColumnSettingButton.vue'
 import TableColumnSettingDrawer from '@/components/TableColumnSettingDrawer.vue'
 import { useListFilterSettings } from '@/composables/useListFilterSettings'
 import { useTableColumnSettings } from '@/composables/useTableColumnSettings'
-import { buildDetailRowSpans } from '@/composables/useMergedDetailSelection'
+import {
+  buildDetailRowSpans,
+  useMergedDetailSelection,
+} from '@/composables/useMergedDetailSelection'
 import { useTabs } from '@/composables/useTabs'
 import { findCreatePageByListPath } from '@/config/createPages'
 import { openCreateTab } from '@/utils/openCreateTab'
@@ -296,9 +323,11 @@ import {
   equipmentState,
   listInspectionTaskLines,
   listPatrolTaskLines,
+  voidCheckOrder,
   voidCheckOrderLine,
 } from '@/store/equipmentStore'
 import ScheduleFormModal from './ScheduleFormModal.vue'
+import EquipmentOrderHeaderEditModal from './EquipmentOrderHeaderEditModal.vue'
 
 const props = defineProps({
   /** 点检 | 巡检 */
@@ -306,12 +335,16 @@ const props = defineProps({
   filterKey: { type: String, required: true },
 })
 
+const route = useRoute()
 const router = useRouter()
 const { openTab } = useTabs()
 const isPatrol = computed(() => props.bizLabel === '巡检')
 const listPath = computed(() =>
   isPatrol.value ? '/equipment/patrol-tasks' : '/equipment/inspection-tasks',
 )
+const editOpen = ref(false)
+const editOrderId = ref('')
+const selectedRowKeys = ref([])
 
 const filters = reactive({
   keyword: '',
@@ -396,7 +429,7 @@ const baseColumns = [
   { title: '任务来源', key: 'taskSource', dataIndex: 'taskSource', width: 96 },
   { title: '创建人', key: 'creator', dataIndex: 'creator', width: 100 },
   { title: '创建时间', key: 'createdAt', dataIndex: 'createdAt', width: 160 },
-  { title: '操作', key: 'action', width: 140, fixed: 'right' },
+  { title: '操作', key: 'action', width: 200, fixed: 'right' },
 ]
 
 const columnStorageKey =
@@ -442,6 +475,32 @@ const pagedList = computed(() => {
 const pageOrderRowSpans = computed(() =>
   buildDetailRowSpans(pagedList.value, (row) => String(row.orderId || '')),
 )
+
+const { detailRowSelection } = useMergedDetailSelection({
+  selectedKeysRef: selectedRowKeys,
+  pagedRows: pagedList,
+  allRows: sortedList,
+  getGroupId: (row) => String(row.orderId || ''),
+  getRowKey: (row) => row.id,
+  getCheckboxProps: (record) => ({
+    disabled: record.orderStatus !== EQUIPMENT_ORDER_STATUS.PENDING,
+  }),
+})
+
+/** 已选待执行工单头 id（去重） */
+const selectedOrderIds = computed(() => {
+  const ids = new Set()
+  selectedRowKeys.value.forEach((key) => {
+    const row = sortedList.value.find((r) => r.id === key)
+    if (
+      row?.orderId &&
+      row.orderStatus === EQUIPMENT_ORDER_STATUS.PENDING
+    ) {
+      ids.add(row.orderId)
+    }
+  })
+  return [...ids]
+})
 
 const mergedColumns = computed(() =>
   displayColumns.value.map((col) => {
@@ -550,6 +609,7 @@ function deviceStatusColor(status) {
 function handleSearch() {
   applied.value = { ...filters }
   pagination.current = 1
+  selectedRowKeys.value = []
 }
 
 function handleReset() {
@@ -563,6 +623,61 @@ function handleReset() {
   filters.createdAtRange = undefined
   handleSearch()
 }
+
+function handleBatchVoid() {
+  const orderIds = selectedOrderIds.value
+  if (!orderIds.length) {
+    message.warning('请先勾选待执行工单')
+    return
+  }
+  Modal.confirm({
+    title: `整单作废选中的 ${orderIds.length} 张${props.bizLabel}工单？`,
+    content: '将作废所选工单的全部待执行明细，作废后不可再执行。',
+    okText: '作废',
+    okType: 'danger',
+    cancelText: '取消',
+    onOk() {
+      let okCount = 0
+      let failMsg = ''
+      orderIds.forEach((id) => {
+        const res = voidCheckOrder(id)
+        if (res.ok) okCount += 1
+        else if (!failMsg) failMsg = res.message || '作废失败'
+      })
+      selectedRowKeys.value = []
+      tick.value += 1
+      if (okCount) message.success(`已整单作废 ${okCount} 张工单`)
+      if (failMsg && okCount < orderIds.length) message.warning(failMsg)
+      if (!okCount) return Promise.reject()
+    },
+  })
+}
+
+function applyFiltersFromRouteQuery() {
+  const planDate = String(route.query.planDate || '').trim()
+  const lineStatus = String(route.query.lineStatus || '').trim()
+  const status = String(route.query.status || '').trim()
+  let changed = false
+  if (planDate && filters.planDate !== planDate) {
+    filters.planDate = planDate
+    changed = true
+  }
+  if (lineStatus && filters.lineStatus !== lineStatus) {
+    filters.lineStatus = lineStatus
+    changed = true
+  }
+  if (status && filters.status !== status) {
+    filters.status = status
+    changed = true
+  }
+  if (changed) handleSearch()
+}
+
+watch(
+  () => [route.query.planDate, route.query.lineStatus, route.query.status],
+  () => applyFiltersFromRouteQuery(),
+  { immediate: true },
+)
 
 function handleCreate() {
   const page = findCreatePageByListPath(listPath.value)
@@ -610,6 +725,24 @@ function openExecute(record) {
   router.push(base)
 }
 
+function canEditOrder(record) {
+  return (
+    record?.orderStatus === EQUIPMENT_ORDER_STATUS.PENDING &&
+    record?.lineStatus === INSPECTION_TASK_STATUS.PENDING &&
+    !!record?.orderId
+  )
+}
+
+function openEditOrder(record) {
+  if (!canEditOrder(record)) return
+  editOrderId.value = record.orderId
+  editOpen.value = true
+}
+
+function onEditSaved() {
+  tick.value += 1
+}
+
 function handleCreateRepair(record) {
   const res = createRepairFromCheckLine(record.id)
   if (!res.ok) {
@@ -625,19 +758,28 @@ function handleCreateRepair(record) {
 }
 
 function handleVoidLine(record) {
+  const wholeOrder = canEditOrder(record)
   Modal.confirm({
-    title: `作废该${props.bizLabel}任务？`,
-    content: '作废后不可再执行，确认作废？',
+    title: wholeOrder
+      ? `作废整单${props.bizLabel}？`
+      : `作废该${props.bizLabel}明细？`,
+    content: wholeOrder
+      ? '将作废本单全部待执行明细，作废后不可再执行。'
+      : '作废后不可再执行，确认作废？',
     okText: '作废',
     okType: 'danger',
     cancelText: '取消',
     onOk() {
-      const res = voidCheckOrderLine(record.id)
+      const res = wholeOrder
+        ? voidCheckOrder(record.orderId)
+        : voidCheckOrderLine(record.id)
       if (!res.ok) {
         message.warning(res.message || '作废失败')
         return Promise.reject()
       }
-      message.success('已作废')
+      message.success(
+        wholeOrder ? `已整单作废（${res.voidedCount || 0} 项）` : '已作废',
+      )
       tick.value += 1
     },
   })

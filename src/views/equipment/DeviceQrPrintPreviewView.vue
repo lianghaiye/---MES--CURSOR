@@ -11,6 +11,10 @@
       <span class="toolbar-hint">
         共 {{ labels.length }} 张 · 一行 {{ perRow }} 个 · 二维码=设备深链接
       </span>
+      <div class="toolbar-copies">
+        <span class="toolbar-label">每台份数</span>
+        <a-input-number v-model:value="copies" :min="1" :max="99" size="small" />
+      </div>
       <div class="toolbar-per-row">
         <a-radio-group v-model:value="perRow" button-style="solid" size="small">
           <a-radio-button v-for="n in perRowOptions" :key="n" :value="n">
@@ -71,15 +75,16 @@ const route = useRoute()
 
 const payload = ref(null)
 const qrMap = reactive({})
+const copies = ref(1)
 const perRow = ref(DEFAULT_DEVICE_QR_PER_ROW)
 const perRowOptions = DEVICE_QR_PER_ROW_OPTIONS
 
 const labels = computed(() => {
   const items = payload.value?.items || []
-  const copies = Math.min(99, Math.max(1, Number(payload.value?.copies) || 1))
+  const n = Math.min(99, Math.max(1, Number(copies.value) || 1))
   const out = []
   items.forEach((item) => {
-    for (let i = 0; i < copies; i += 1) out.push(item)
+    for (let i = 0; i < n; i += 1) out.push(item)
   })
   return out
 })
@@ -108,6 +113,7 @@ onMounted(async () => {
     message.warning('打印数据已失效，请重新选择设备后打印')
     return
   }
+  copies.value = Math.min(99, Math.max(1, Number(payload.value.copies) || 1))
   perRow.value = normalizeDeviceQrPerRow(payload.value.perRow)
   // 同编码只生成一次图
   const uniq = []
@@ -119,6 +125,9 @@ onMounted(async () => {
     }
   })
   await Promise.all(uniq.map((i) => ensureQr(i)))
+  if (route.query.autoPrint === '1') {
+    window.setTimeout(() => handlePrint(), 300)
+  }
 })
 
 function handlePrint() {
@@ -155,8 +164,21 @@ function handleClose() {
   color: rgba(0, 0, 0, 0.45);
 }
 
-.toolbar-per-row {
+.toolbar-copies {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   margin-left: auto;
+}
+
+.toolbar-label {
+  font-size: 13px;
+  color: rgba(0, 0, 0, 0.65);
+  white-space: nowrap;
+}
+
+.toolbar-per-row {
+  flex-shrink: 0;
 }
 
 .empty {

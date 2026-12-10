@@ -281,6 +281,15 @@ export const createPageRegistry = [
     keepAlive: 'QcFieldLibraryCreateView',
   },
   {
+    listPath: '/equipment/spare-parts',
+    newPath: '/equipment/spare-parts/new',
+    title: '新增备件',
+    name: 'equipment-spare-parts-new',
+    view: () =>
+      import('@/views/equipment/spare-parts/EquipmentSparePartCreateView.vue'),
+    keepAlive: 'EquipmentSparePartCreateView',
+  },
+  {
     listPath: '/equipment/metric-library',
     newPath: '/equipment/metric-library/new',
     title: '新增指标',

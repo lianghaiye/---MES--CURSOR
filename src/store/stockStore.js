@@ -1,11 +1,12 @@
 import { reactive, watch } from 'vue'
 import { buildCrossDemoStockRecords } from '@/mock/crossModuleDemoSeed'
+import { createSparePartsStockSeed } from '@/mock/spareRequisitionSeed'
 import { persistJson, safeSetItem } from '@/utils/safeStorage'
 
 const STORAGE_KEY = 'i_doms_inventory_stock'
 const SEED_VERSION_KEY = 'i_doms_inventory_stock_seed_v'
-/** v1：跨模块演示台账（螺栓/垫圈/轴承） */
-const CURRENT_SEED_VERSION = '1'
+/** v2：补备件仓 BJ* 期初库存 */
+const CURRENT_SEED_VERSION = '2'
 
 function stockKey(warehouse, itemCode) {
   return `${warehouse}::${itemCode}`
@@ -33,19 +34,39 @@ function persist() {
   safeSetItem(SEED_VERSION_KEY, CURRENT_SEED_VERSION)
 }
 
+function mergeSparePartsStock(map) {
+  createSparePartsStockSeed().forEach((row) => {
+    const key = stockKey(row.warehouse, row.itemCode)
+    if (map.has(key)) return
+    map.set(key, {
+      id: `stk-spare-${row.itemCode}`,
+      key,
+      warehouse: row.warehouse,
+      itemCode: row.itemCode,
+      itemName: row.itemName,
+      itemType: row.itemType || '物料',
+      unit: row.unit || '个',
+      qty: Number(row.qty) || 0,
+    })
+  })
+}
+
 function mergeDemoStock(records) {
   const map = new Map((records || []).map((r) => [r.key, { ...r }]))
   buildCrossDemoStockRecords().forEach((demo) => {
     map.set(demo.key, { ...demo })
   })
+  mergeSparePartsStock(map)
   return [...map.values()]
 }
 
 function initStockRecords() {
-  if (shouldReseed()) {
+  const stored = loadFromStorage()
+  // 版本升级时保留本地台账，仅合并演示/备件期初（不整表清空）
+  if (shouldReseed() && (!stored || !stored.length)) {
     return mergeDemoStock([])
   }
-  return mergeDemoStock(loadFromStorage())
+  return mergeDemoStock(stored)
 }
 
 export const stockState = reactive({

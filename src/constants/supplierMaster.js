@@ -1,11 +1,13 @@
 export const SUPPLIER_ROLE = {
   OUTSOURCE: '外协',
   PURCHASE: '采购',
+  EQUIPMENT_SPARE: '设备/备件供应商',
 }
 
 export const supplierRoleOptions = [
   { label: SUPPLIER_ROLE.OUTSOURCE, value: SUPPLIER_ROLE.OUTSOURCE },
   { label: SUPPLIER_ROLE.PURCHASE, value: SUPPLIER_ROLE.PURCHASE },
+  { label: SUPPLIER_ROLE.EQUIPMENT_SPARE, value: SUPPLIER_ROLE.EQUIPMENT_SPARE },
 ]
 
 export const enterpriseScaleOptions = [

@@ -20,6 +20,22 @@
               <a-tag :color="isPatrol ? 'cyan' : 'blue'">{{ bizLabel }}</a-tag>
             </div>
             <a-space :size="8">
+              <a-button
+                v-if="canEditHeader"
+                type="primary"
+                size="small"
+                @click="editOpen = true"
+              >
+                编辑
+              </a-button>
+              <a-button
+                v-if="canVoidOrder"
+                danger
+                size="small"
+                @click="handleVoidOrder"
+              >
+                整单作废
+              </a-button>
               <a-button size="small" @click="handleBack">返回列表</a-button>
             </a-space>
           </div>
@@ -414,6 +430,13 @@
         </template>
       </template>
     </a-spin>
+
+    <EquipmentOrderHeaderEditModal
+      v-model:open="editOpen"
+      kind="check"
+      :order-id="order?.id || ''"
+      @saved="onHeaderSaved"
+    />
   </div>
 </template>
 
@@ -424,7 +447,7 @@ export default { name: 'CheckOrderDetailView' }
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Empty } from 'ant-design-vue'
+import { Empty, Modal, message } from 'ant-design-vue'
 import { ArrowLeftOutlined } from '@ant-design/icons-vue'
 import DetailSectionCard from '@/components/DetailSectionCard.vue'
 import { useTabs } from '@/composables/useTabs'
@@ -442,8 +465,10 @@ import {
   getCheckOrderById,
   getPatrolRouteById,
   resolveStandardItems,
+  voidCheckOrder,
 } from '@/store/equipmentStore'
 import { getEquipmentPlanTemplateById } from '@/store/equipmentPlanTemplateStore'
+import EquipmentOrderHeaderEditModal from './components/EquipmentOrderHeaderEditModal.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -452,6 +477,14 @@ const { openTab, closeTab } = useTabs()
 const loading = ref(true)
 const order = ref(null)
 const activeTab = ref('overview')
+const editOpen = ref(false)
+
+const canEditHeader = computed(
+  () => order.value?.status === EQUIPMENT_ORDER_STATUS.PENDING,
+)
+const canVoidOrder = computed(
+  () => order.value?.status === EQUIPMENT_ORDER_STATUS.PENDING,
+)
 
 const bizLabel = computed(() => String(route.meta?.bizLabel || '点检'))
 const isPatrol = computed(() => bizLabel.value === '巡检')
@@ -752,6 +785,33 @@ function loadOrder() {
   } finally {
     loading.value = false
   }
+}
+
+function onHeaderSaved() {
+  loadOrder()
+}
+
+function handleVoidOrder() {
+  if (!canVoidOrder.value || !order.value?.id) return
+  const n = (order.value.lines || []).filter(
+    (l) => !l.status || l.status === INSPECTION_TASK_STATUS.PENDING,
+  ).length
+  Modal.confirm({
+    title: `作废整单${bizLabel.value}？`,
+    content: `将作废本单全部待执行明细（共 ${n} 项），作废后不可再执行。`,
+    okText: '作废',
+    okType: 'danger',
+    cancelText: '取消',
+    onOk() {
+      const res = voidCheckOrder(order.value.id)
+      if (!res.ok) {
+        message.warning(res.message || '作废失败')
+        return Promise.reject()
+      }
+      message.success(`已整单作废（${res.voidedCount || n} 项）`)
+      loadOrder()
+    },
+  })
 }
 
 function handleBack() {
