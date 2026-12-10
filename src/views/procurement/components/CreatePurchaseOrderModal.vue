@@ -1528,13 +1528,6 @@ function onVariantConfigConfirm(payload) {
     message.warning('未找到待配置的明细行')
     return
   }
-  const dupSku = form.lineItems.some(
-    (line) => line.id !== target.id && lineItemCode(line) === resolved.productCode,
-  )
-  if (dupSku) {
-    message.warning(`产品编码「${resolved.productCode}」已在明细中`)
-    return
-  }
   applyResolvedSkuToProcurementLine(target, resolved)
   target.variantValues = { ...(variantValues || resolved.variantValues || {}) }
   target.variantSummary = lineVariantSummary(target)
@@ -1589,16 +1582,16 @@ function onProductsSelected(rows) {
   productPickerOpen.value = false
   nextTick(() => {
     try {
-      let added = 0
-      list.forEach((payload) => {
-        const code = payload.code || ''
-        if (!code) return
-        if (form.lineItems.some((l) => lineItemCode(l) === code)) return
-        form.lineItems.push(mapPickerToPoLine(payload))
-        added += 1
-      })
-      if (added > 0) message.success(`已添加 ${added} 条明细`)
-      else message.info('所选物品已在明细中')
+      const incoming = list
+        .filter((payload) => payload?.code)
+        .map((payload) => mapPickerToPoLine(payload))
+        .filter(Boolean)
+      if (!incoming.length) {
+        message.warning('所选物品无效，请重新选择')
+        return
+      }
+      form.lineItems.push(...incoming)
+      message.success(`已添加 ${incoming.length} 条明细`)
     } finally {
       addingItems.value = false
     }

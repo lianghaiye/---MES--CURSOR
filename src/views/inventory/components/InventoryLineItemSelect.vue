@@ -1,6 +1,7 @@
 <template>
   <a-select
-    :value="value || undefined"
+    :value="selectValue"
+    mode="multiple"
     show-search
     allow-clear
     size="small"
@@ -9,6 +10,7 @@
     :filter-option="false"
     :options="displayOptions"
     :dropdown-match-select-width="360"
+    :max-tag-count="dropdownOpen ? 0 : 1"
     @search="onSearch"
     @dropdown-visible-change="onDropdownVisibleChange"
     @change="onSelectChange"
@@ -17,7 +19,18 @@
       <div>
         <component :is="menu" />
         <a-divider style="margin: 4px 0" />
-        <div class="search-more-row" @mousedown.prevent @click="openPicker">搜索更多...</div>
+        <div class="footer-row">
+          <span class="search-more-row" @mousedown.prevent @click="openPicker">搜索更多...</span>
+          <a-button
+            v-if="dropdownOpen && draftKeys.length"
+            type="link"
+            size="small"
+            @mousedown.prevent
+            @click="commitDraft"
+          >
+            确定 ({{ draftKeys.length }})
+          </a-button>
+        </div>
       </div>
     </template>
   </a-select>
@@ -25,7 +38,7 @@
   <SelectBomMaterialModal
     v-model:open="pickerOpen"
     title="选择产品"
-    :multiple="false"
+    :multiple="true"
     hide-add-material
     :include-spu-templates="true"
     :spu-can-sell-only="false"
@@ -34,6 +47,10 @@
 </template>
 
 <script setup>
+/**
+ * 明细行选料：下拉多选 +「搜索更多」多选；提交 select-many
+ * 关闭下拉或点「确定」时提交；展示上关闭后只回显当前行编码
+ */
 import { computed, ref } from 'vue'
 import { buildBomSubItemPickerRows, filterBomSubItemPickerRows } from '@/utils/bomSubItemPicker'
 import SelectBomMaterialModal from '@/views/product-process/components/SelectBomMaterialModal.vue'
@@ -44,10 +61,13 @@ const props = defineProps({
   placeholder: { type: String, default: '搜索编码/名称' },
 })
 
-const emit = defineEmits(['select', 'clear'])
+const emit = defineEmits(['select', 'select-many', 'clear'])
 
 const pickerOpen = ref(false)
 const searchKeyword = ref('')
+const dropdownOpen = ref(false)
+/** 下拉打开期间勾选的编码 */
+const draftKeys = ref([])
 const DROPDOWN_LIMIT = 8
 
 const allRows = computed(() =>
@@ -58,6 +78,11 @@ const allRows = computed(() =>
   }),
 )
 
+const selectValue = computed(() => {
+  if (dropdownOpen.value) return draftKeys.value
+  return props.value ? [props.value] : []
+})
+
 const displayOptions = computed(() => {
   const kw = searchKeyword.value.trim()
   const filtered = filterBomSubItemPickerRows(allRows.value, kw)
@@ -67,54 +92,94 @@ const displayOptions = computed(() => {
     value: row.code,
     item: row,
   }))
-  if (
-    props.value &&
-    !options.some((o) => o.value === props.value) &&
-    (props.fallbackName || props.value)
-  ) {
-    const hit = allRows.value.find((r) => r.code === props.value)
+  const codesToKeep = new Set([
+    ...(dropdownOpen.value ? draftKeys.value : []),
+    ...(props.value ? [props.value] : []),
+  ])
+  for (const code of codesToKeep) {
+    if (!code || options.some((o) => o.value === code)) continue
+    const hit = allRows.value.find((r) => r.code === code)
     options.unshift({
-      label: hit ? `[${hit.code}] ${hit.name}` : props.fallbackName || props.value,
-      value: props.value,
+      label: hit ? `[${hit.code}] ${hit.name}` : props.fallbackName || code,
+      value: code,
       item: hit || null,
     })
   }
   return options
 })
 
+function resolveItemsByCodes(codes) {
+  const list = []
+  for (const code of codes || []) {
+    const hit = allRows.value.find((r) => r.code === code)
+    if (hit) list.push(hit)
+  }
+  return list
+}
+
+function emitMany(items) {
+  const list = (Array.isArray(items) ? items : items ? [items] : []).filter(Boolean)
+  if (!list.length) return
+  emit('select-many', list)
+  emit('select', list[0])
+}
+
 function onSearch(keyword) {
   searchKeyword.value = keyword
 }
 
 function onDropdownVisibleChange(open) {
-  if (!open) searchKeyword.value = ''
-}
-
-function onSelectChange(code) {
-  if (!code) {
-    emit('clear')
+  dropdownOpen.value = open
+  if (open) {
+    draftKeys.value = []
+    searchKeyword.value = ''
     return
   }
-  const hit = allRows.value.find((r) => r.code === code)
-  if (hit) emit('select', hit)
+  // 关闭下拉：若有勾选则提交
+  if (draftKeys.value.length) {
+    commitDraft()
+  }
+  searchKeyword.value = ''
+}
+
+function onSelectChange(keys) {
+  if (!dropdownOpen.value) {
+    // 关闭态点清空
+    if (!keys || !keys.length) {
+      emit('clear')
+    }
+    return
+  }
+  draftKeys.value = Array.isArray(keys) ? keys.filter(Boolean) : []
+}
+
+function commitDraft() {
+  const items = resolveItemsByCodes(draftKeys.value)
+  draftKeys.value = []
+  dropdownOpen.value = false
+  emitMany(items)
 }
 
 function openPicker() {
   pickerOpen.value = true
 }
 
-function onPicked(items) {
-  const payload = Array.isArray(items) ? items[0] : items
-  if (!payload) return
-  if (payload.pickType === 'spu' || payload.isSpuTemplate) {
-    emit('select', payload)
-    return
-  }
-  const hit =
+function mapPickedPayload(payload) {
+  if (!payload) return null
+  if (payload.pickType === 'spu' || payload.isSpuTemplate) return payload
+  return (
     allRows.value.find(
       (r) => r.itemType === payload.itemType && String(r.itemId) === String(payload.id),
-    ) || allRows.value.find((r) => r.code === payload.code)
-  emit('select', hit || payload)
+    ) ||
+    allRows.value.find((r) => r.code === payload.code) ||
+    payload
+  )
+}
+
+function onPicked(items) {
+  const raw = Array.isArray(items) ? items : items ? [items] : []
+  const list = raw.map(mapPickedPayload).filter(Boolean)
+  emitMany(list)
 }
 </script>
 
@@ -123,9 +188,15 @@ export default { name: 'InventoryLineItemSelect' }
 </script>
 
 <style lang="less" scoped>
+.footer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px 8px;
+}
+
 .search-more-row {
-  padding: 8px 12px;
-  text-align: center;
+  padding: 4px 8px;
   color: #1677ff;
   cursor: pointer;
   font-size: 13px;

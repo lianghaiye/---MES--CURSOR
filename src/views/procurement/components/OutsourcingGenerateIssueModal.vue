@@ -405,23 +405,12 @@ function rebuildMaterials() {
 
 function onMaterialsSelected(items = []) {
   if (!items.length) return
-  const existingCodes = new Set(
-    issueLines.value.map((l) => String(l.itemCode || '').trim()).filter(Boolean),
-  )
   let added = 0
-  let skipped = 0
   const nextRows = [...issueLines.value]
 
   for (const item of items) {
     const code = String(item.code || '').trim()
-    if (!code) {
-      skipped += 1
-      continue
-    }
-    if (existingCodes.has(code)) {
-      skipped += 1
-      continue
-    }
+    if (!code) continue
     const progress = calcOutsourcingMaterialIssueProgress(props.outsourcingOrder, code)
     const hasPlan = Number(progress.planQty) > 0
     const line = {
@@ -452,13 +441,12 @@ function onMaterialsSelected(items = []) {
     }
     refreshLineStock(line)
     nextRows.push(line)
-    existingCodes.add(code)
     added += 1
   }
 
   issueLines.value = nextRows
   if (added) message.success(`已添加 ${added} 项物料`)
-  if (skipped) message.info(`${skipped} 项已在明细中，已跳过`)
+  else message.warning('所选物料无效，请重新选择')
 }
 
 function onSetQtyChange(record) {

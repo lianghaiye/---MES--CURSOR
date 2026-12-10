@@ -2132,10 +2132,10 @@ function mapPickerToSalesLine(payload) {
 
 function onProductsSelected(rows) {
   const noBomProducts = []
+  let added = 0
   rows.forEach((payload) => {
     const code = payload.code || ''
     if (!code) return
-    if (form.lineItems.some((line) => line.productCode === code && !line.isManualLine)) return
 
     const bomItemType = payload.itemType === '产品' ? 'product' : 'material'
     const bom = getOwnActiveBomForItem(bomItemType, payload.id)
@@ -2146,10 +2146,12 @@ function onProductsSelected(rows) {
     const line = mapPickerToSalesLine(payload)
     recalcLine(line)
     form.lineItems.push(line)
+    added += 1
   })
 
   recalcAll()
 
+  if (added) message.success(`已添加 ${added} 条明细`)
   if (noBomProducts.length) {
     message.warning(
       `以下产品无自有生效 BOM，已默认「需设计任务」：${noBomProducts.join('、')}。审核后将进入设计；或先为该 SKU 维护并启用产品 BOM。`,

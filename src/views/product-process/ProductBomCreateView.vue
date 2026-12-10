@@ -1451,44 +1451,102 @@ function onReorderLines({ fromIndex, toIndex, fromLineId, toLineId, parentTreeId
   })
 }
 
-function onMaterialChange({ lineId, material }) {
+function filterBomPickMaterials(list, { excludeLineId, parentId } = {}) {
+  const existing = new Set()
+  for (const row of lineItems.value) {
+    if (excludeLineId && row.id === excludeLineId) continue
+    const c = String(row?.materialCode || '').trim()
+    if (c) existing.add(c)
+  }
+  let skipped = 0
+  const keep = []
+  for (const material of list) {
+    const code = String(material?.code || '').trim()
+    if (code && existing.has(code)) {
+      skipped += 1
+      continue
+    }
+    if (parentId) {
+      const check = validateParentChildNotSame(
+        parentId,
+        code,
+        flatNodes.value,
+        lineItems.value,
+        form,
+      )
+      if (!check.ok) {
+        message.warning(`${material.name || code || '物料'}：${check.message}`)
+        skipped += 1
+        continue
+      }
+    }
+    if (code) existing.add(code)
+    keep.push(material)
+  }
+  return { keep, skipped }
+}
+
+function onMaterialChange({ lineId, material, materials }) {
+  const raw = materials?.length ? materials : material ? [material] : []
+  const list = raw.filter(Boolean)
+  if (!list.length) return
+
   const line = lineItems.value.find((l) => l.id === lineId)
   const parentId =
     line?.parentTreeId || selectedNodeId.value || getRootTreeId(flatNodes.value) || ROOT_ID
-  const check = validateParentChildNotSame(
-    parentId,
-    material.code,
-    flatNodes.value,
-    lineItems.value,
-    form,
-  )
-  if (!check.ok) {
-    message.warning(check.message)
-    return
+  const { keep, skipped } = filterBomPickMaterials(list, { excludeLineId: lineId, parentId })
+  if (skipped > 0) {
+    message.warning(`已跳过 ${skipped} 个已在明细中的物料`)
   }
+  if (!keep.length) return
+
   const wasEmpty = !String(line?.materialCode || '').trim()
   withUndo(() => {
     if (!wasEmpty) {
       maybeDetachChildBomRef(lineId)
     }
-    let result = applyMaterialToLine(flatNodes.value, lineItems.value, lineId, material)
-    const isSpuPick = material?.pickType === 'spu' || material?.isSpuTemplate
-    if (wasEmpty && !isSpuPick) {
-      result = expandActiveBomOneLevelUnderLine(
-        result.flatNodes,
-        result.lineItems,
-        lineId,
-        material,
-        line?.unitQty ?? 1,
-      )
-    }
-    flatNodes.value = result.flatNodes
-    lineItems.value = result.lineItems
+    let nodes = flatNodes.value
+    let lines = lineItems.value
+    let currentLineId = lineId
+    let expandResult = null
+
+    keep.forEach((item, idx) => {
+      if (idx > 0) {
+        const beforeIds = new Set(lines.map((l) => l.id))
+        const inserted = insertEmptySiblingAfter(lines, nodes, currentLineId)
+        lines = inserted.lineItems
+        nodes = inserted.flatNodes
+        currentLineId = lines.find((l) => !beforeIds.has(l.id))?.id || currentLineId
+      }
+
+      let result = applyMaterialToLine(nodes, lines, currentLineId, item)
+      const isSpuPick = item?.pickType === 'spu' || item?.isSpuTemplate
+      if (idx === 0 && wasEmpty && !isSpuPick) {
+        result = expandActiveBomOneLevelUnderLine(
+          result.flatNodes,
+          result.lineItems,
+          currentLineId,
+          item,
+          line?.unitQty ?? 1,
+        )
+        expandResult = result
+      }
+      nodes = result.flatNodes
+      lines = result.lineItems
+    })
+
+    flatNodes.value = nodes
+    lineItems.value = lines
+
+    const first = keep[0]
+    const isSpuPick = first?.pickType === 'spu' || first?.isSpuTemplate
     if (isSpuPick) {
       message.success('已添加产品族，请点击规格型号 / 材质 / 变体属性完成配置')
-    } else if (wasEmpty && result.expanded && result.hasChildren) {
+    } else if (keep.length > 1) {
+      message.success(`已添加 ${keep.length} 个子项`)
+    } else if (wasEmpty && expandResult?.expanded && expandResult?.hasChildren) {
       message.success('已自动带入子件 BOM 下级')
-    } else if (wasEmpty && result.expanded) {
+    } else if (wasEmpty && expandResult?.expanded) {
       message.success('已关联子件 BOM')
     }
   })
@@ -1584,24 +1642,13 @@ function onDeleteNode(nodeId) {
 }
 
 function onMaterialSelected(items) {
-  const list = Array.isArray(items) ? items : [items]
+  const list = (Array.isArray(items) ? items : [items]).filter(Boolean)
   if (!list.length) return
   const parentId = addChildParentId.value || ROOT_ID
-  const accepted = []
-  list.forEach((material) => {
-    const check = validateParentChildNotSame(
-      parentId,
-      material.code,
-      flatNodes.value,
-      lineItems.value,
-      form,
-    )
-    if (!check.ok) {
-      message.warning(`${material.name || material.code}：${check.message}`)
-      return
-    }
-    accepted.push(material)
-  })
+  const { keep: accepted, skipped } = filterBomPickMaterials(list, { parentId })
+  if (skipped > 0) {
+    message.warning(`已跳过 ${skipped} 个已在明细中的物料`)
+  }
   if (!accepted.length) return
 
   withUndo(() => {

@@ -204,7 +204,14 @@
                 :value="record.materialCode"
                 :fallback-name="record.itemName"
                 placeholder="子项名称"
-                @select="(material) => emit('material-change', { lineId: record.id, material })"
+                @select-many="
+                  (materials) =>
+                    emit('material-change', {
+                      lineId: record.id,
+                      material: materials?.[0],
+                      materials,
+                    })
+                "
                 @rename="(name) => onItemNameRename(record, name)"
               />
             </template>
@@ -352,6 +359,7 @@
                 :value="record.substituteCode"
                 :fallback-name="record.substituteName"
                 placeholder="替代件名称（选填）"
+                :multiple="false"
                 @select="(material) => onSubstituteSelect(record, material)"
                 @rename="(name) => onSubstituteRename(record, name)"
                 @clear="onSubstituteClear(record)"

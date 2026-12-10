@@ -1309,6 +1309,14 @@ export default { name: 'OutboundOrderDetailPanel' }
   padding-bottom: 8px;
 }
 
+/* 底部留白：末尾明细可滚到视口中部；用占位元素而非 padding，避免明细合计栏 sticky 吸底被抬高 */
+.edit-tab-body::after,
+.tab-scroll-body::after {
+  content: '';
+  display: block;
+  height: 40vh;
+}
+
 /* 编辑 Tab：本层滚动；内嵌表单随内容撑开 */
 .edit-tab-body {
   :deep(.form-embedded-content-only),

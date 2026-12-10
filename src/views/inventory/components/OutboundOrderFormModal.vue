@@ -244,7 +244,7 @@
                     v-else
                     :value="record.itemCode"
                     :fallback-name="record.itemName"
-                    @select="(item) => onLineItemSelect(record, item)"
+                    @select-many="(items) => onLineItemSelectMany(record, items)"
                     @clear="onLineItemClear(record)"
                   />
                 </template>
@@ -704,6 +704,7 @@ import {
   filterOutboundLineColumns,
 } from '@/utils/outboundLineColumns'
 import { normalizeInventoryPickerItem } from '@/utils/inventoryLineItemPicker'
+import { applyLineItemMultiPick } from '@/utils/lineItemMultiPick'
 import { warehouseOptionLabel } from '@/utils/inventoryFormLineDisplay'
 import {
   applyPickerItemToOutboundLine,
@@ -1540,13 +1541,6 @@ function onVariantConfigConfirm(payload) {
     message.warning('未找到待配置的明细行')
     return
   }
-  const dupSku = form.lineItems.some(
-    (line) => line.id !== target.id && line.itemCode === resolved.productCode,
-  )
-  if (dupSku) {
-    message.warning(`产品编码「${resolved.productCode}」已在明细中`)
-    return
-  }
   applyResolvedSkuToInventoryLine(target, resolved)
   target.variantValues = { ...(variantValues || resolved.variantValues || {}) }
   target.variantSummary = lineVariantSummary(target)
@@ -1564,24 +1558,33 @@ function onItemsPicked(items) {
   pickerOpen.value = false
   nextTick(() => {
     try {
-      const before = form.lineItems.length
       const incoming = list
-        .filter((it) => it?.code)
-        .map((it) =>
-          buildOutboundLineFromPickerItem(normalizeInventoryPickerItem(it), form.warehouse || ''),
-        )
+        .filter((it) => it?.code || it?.pickType === 'spu')
+        .map((it) => {
+          if (it?.pickType === 'spu') {
+            const draft = createInventorySpuLineDraft(it)
+            return enrichOutboundLine(
+              createOutboundLine({
+                ...draft,
+                shipQty: 1,
+                shipWarehouse: form.warehouse || '',
+              }),
+            )
+          }
+          return buildOutboundLineFromPickerItem(
+            normalizeInventoryPickerItem(it),
+            form.warehouse || '',
+          )
+        })
+        .filter(Boolean)
       if (!incoming.length) {
         message.warning('所选物品无效，请重新选择')
         return
       }
-      form.lineItems = mergeOutboundLines(form.lineItems, incoming)
+      // 允许多行同编码：直接追加，不再合并
+      form.lineItems.push(...incoming)
       syncTotalWeight()
-      const added = form.lineItems.length - before
-      if (added > 0) {
-        message.success(`已添加 ${added} 条明细`)
-      } else {
-        message.info('所选物品已在明细中')
-      }
+      message.success(`已添加 ${incoming.length} 条明细`)
     } finally {
       addingItems.value = false
     }
@@ -1592,22 +1595,11 @@ function addBlankLine() {
   form.lineItems.push(createBlankOutboundLine(form.warehouse || ''))
 }
 
-function onLineItemSelect(record, item) {
+/** 行内选料写入当前行（支持 SPU 草稿） */
+function applyOneOutboundPickerItem(record, item) {
   if (item?.pickType === 'spu') {
     const spuId = item.spuId || item.id
     if (!spuId) return
-    const dup = form.lineItems.some(
-      (line) =>
-        line.id !== record.id &&
-        isSpuLine(line) &&
-        line.spuId === spuId &&
-        !line.itemId &&
-        !line.productId,
-    )
-    if (dup) {
-      message.warning('该产品族已在明细中（待配置变体）')
-      return
-    }
     const draft = createInventorySpuLineDraft(item)
     Object.assign(
       record,
@@ -1623,12 +1615,35 @@ function onLineItemSelect(record, item) {
     return
   }
   if (!item?.code) return
-  const duplicate = form.lineItems.find((l) => l.id !== record.id && l.itemCode === item.code)
-  if (duplicate) {
-    message.warning('该物品已在明细中')
-    return
-  }
   Object.assign(record, applyPickerItemToOutboundLine(record, item, form.warehouse || ''))
+}
+
+function createOutboundLineFromPickerItem(item) {
+  if (item?.pickType === 'spu') {
+    const draft = createInventorySpuLineDraft(item)
+    return enrichOutboundLine(
+      createOutboundLine({
+        ...draft,
+        shipQty: 1,
+        shipWarehouse: form.warehouse || '',
+      }),
+    )
+  }
+  if (!item?.code) return null
+  return buildOutboundLineFromPickerItem(normalizeInventoryPickerItem(item), form.warehouse || '')
+}
+
+/** 行内多选：当前行第一项，其余插在其后 */
+function onLineItemSelectMany(record, items) {
+  applyLineItemMultiPick({
+    record,
+    items,
+    lines: form.lineItems,
+    skipDuplicateByCode: false,
+    applyToRecord: applyOneOutboundPickerItem,
+    createLine: createOutboundLineFromPickerItem,
+  })
+  syncTotalWeight()
 }
 
 function onLineItemClear(record) {

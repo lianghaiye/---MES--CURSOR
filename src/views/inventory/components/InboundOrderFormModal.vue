@@ -267,7 +267,7 @@
                     v-else
                     :value="record.itemCode"
                     :fallback-name="record.itemName"
-                    @select="(item) => onLineItemSelect(record, item)"
+                    @select-many="(items) => onLineItemSelectMany(record, items)"
                     @clear="onLineItemClear(record)"
                   />
                 </template>
@@ -739,6 +739,7 @@ import {
   INBOUND_COST_PRICE_TIP,
 } from '@/utils/inboundLineColumns'
 import { normalizeInventoryPickerItem } from '@/utils/inventoryLineItemPicker'
+import { applyLineItemMultiPick } from '@/utils/lineItemMultiPick'
 import { warehouseOptionLabel } from '@/utils/inventoryFormLineDisplay'
 import {
   applyPickerItemToInboundLine,
@@ -1295,13 +1296,6 @@ function onVariantConfigConfirm(payload) {
     message.warning('未找到待配置的明细行')
     return
   }
-  const dupSku = form.lineItems.some(
-    (line) => line.id !== target.id && line.itemCode === resolved.productCode,
-  )
-  if (dupSku) {
-    message.warning(`产品编码「${resolved.productCode}」已在明细中`)
-    return
-  }
   applyResolvedSkuToInventoryLine(target, resolved)
   target.variantValues = { ...(variantValues || resolved.variantValues || {}) }
   target.variantSummary = lineVariantSummary(target)
@@ -1319,20 +1313,31 @@ function onItemsPicked(items) {
   pickerOpen.value = false
   nextTick(() => {
     try {
-      const before = form.lineItems.length
       const incoming = list
-        .filter((it) => it?.code)
-        .map((it) =>
-          buildInboundLineFromPickerItem(normalizeInventoryPickerItem(it), form.warehouse || ''),
-        )
+        .filter((it) => it?.code || it?.pickType === 'spu')
+        .map((it) => {
+          if (it?.pickType === 'spu') {
+            const draft = createInventorySpuLineDraft(it)
+            return enrichInboundLine(
+              createInboundLine({
+                ...draft,
+                qty: 1,
+                warehouse: form.warehouse || '',
+              }),
+            )
+          }
+          return buildInboundLineFromPickerItem(
+            normalizeInventoryPickerItem(it),
+            form.warehouse || '',
+          )
+        })
+        .filter(Boolean)
       if (!incoming.length) {
         message.warning('所选物品无效，请重新选择')
         return
       }
-      form.lineItems = mergeInboundLines(form.lineItems, incoming)
-      const added = form.lineItems.length - before
-      if (added > 0) message.success(`已添加 ${added} 条明细`)
-      else message.info('所选物品已在明细中')
+      form.lineItems.push(...incoming)
+      message.success(`已添加 ${incoming.length} 条明细`)
     } finally {
       addingItems.value = false
     }
@@ -1343,22 +1348,10 @@ function addBlankLine() {
   form.lineItems.push(createBlankInboundLine(form.warehouse || ''))
 }
 
-function onLineItemSelect(record, item) {
+function applyOneInboundPickerItem(record, item) {
   if (item?.pickType === 'spu') {
     const spuId = item.spuId || item.id
     if (!spuId) return
-    const dup = form.lineItems.some(
-      (line) =>
-        line.id !== record.id &&
-        isSpuLine(line) &&
-        line.spuId === spuId &&
-        !line.itemId &&
-        !line.productId,
-    )
-    if (dup) {
-      message.warning('该产品族已在明细中（待配置变体）')
-      return
-    }
     const draft = createInventorySpuLineDraft(item)
     Object.assign(
       record,
@@ -1374,12 +1367,33 @@ function onLineItemSelect(record, item) {
     return
   }
   if (!item?.code) return
-  const duplicate = form.lineItems.find((l) => l.id !== record.id && l.itemCode === item.code)
-  if (duplicate) {
-    message.warning('该物品已在明细中')
-    return
-  }
   Object.assign(record, applyPickerItemToInboundLine(record, item, form.warehouse || ''))
+}
+
+function createInboundLineFromPickerItem(item) {
+  if (item?.pickType === 'spu') {
+    const draft = createInventorySpuLineDraft(item)
+    return enrichInboundLine(
+      createInboundLine({
+        ...draft,
+        qty: 1,
+        warehouse: form.warehouse || '',
+      }),
+    )
+  }
+  if (!item?.code) return null
+  return buildInboundLineFromPickerItem(normalizeInventoryPickerItem(item), form.warehouse || '')
+}
+
+function onLineItemSelectMany(record, items) {
+  applyLineItemMultiPick({
+    record,
+    items,
+    lines: form.lineItems,
+    skipDuplicateByCode: false,
+    applyToRecord: applyOneInboundPickerItem,
+    createLine: createInboundLineFromPickerItem,
+  })
 }
 
 function onLineItemClear(record) {

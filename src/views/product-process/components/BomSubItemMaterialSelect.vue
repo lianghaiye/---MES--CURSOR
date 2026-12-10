@@ -1,39 +1,55 @@
 <template>
-  <a-auto-complete
-    v-model:value="nameDraft"
-    :options="displayOptions"
+  <a-select
+    :value="selectValue"
+    :mode="multiple ? 'multiple' : undefined"
+    show-search
     allow-clear
     size="small"
     :placeholder="placeholder"
     style="width: 100%"
     :filter-option="false"
+    :options="displayOptions"
     :dropdown-match-select-width="320"
     :get-popup-container="getPopupContainer"
+    :max-tag-count="multiple && dropdownOpen ? 0 : 1"
     @search="onSearch"
-    @select="onSelectOption"
-    @change="onChange"
     @dropdown-visible-change="onDropdownVisibleChange"
+    @change="onSelectChange"
   >
     <template #dropdownRender="{ menuNode: menu }">
       <div>
         <component :is="menu" />
         <a-divider style="margin: 4px 0" />
-        <div class="search-more-row" @mousedown.prevent @click="openPicker">搜索更多...</div>
+        <div class="footer-row">
+          <span class="search-more-row" @mousedown.prevent @click="openPicker">搜索更多...</span>
+          <a-button
+            v-if="multiple && dropdownOpen && draftKeys.length"
+            type="link"
+            size="small"
+            @mousedown.prevent
+            @click="commitDraft"
+          >
+            确定 ({{ draftKeys.length }})
+          </a-button>
+        </div>
       </div>
     </template>
-  </a-auto-complete>
+  </a-select>
 
   <SelectBomMaterialModal
     v-model:open="pickerOpen"
     :include-spu-templates="true"
-    :multiple="false"
+    :multiple="multiple"
     :spu-can-sell-only="false"
     @selected="onPicked"
   />
 </template>
 
 <script setup>
-import { computed, nextTick, ref, watch } from 'vue'
+/**
+ * BOM 子件行选料：多选拆行由父组件 select-many + 去重处理
+ */
+import { computed, ref } from 'vue'
 import { materialInfoState } from '@/store/materialInfoStore'
 import { filterBomPickableMaterials, getBomPickableMaterials } from '@/utils/bomMaterialPicker'
 import SelectBomMaterialModal from './SelectBomMaterialModal.vue'
@@ -42,23 +58,25 @@ const props = defineProps({
   value: { type: String, default: '' },
   fallbackName: { type: String, default: '' },
   placeholder: { type: String, default: '搜索编码/名称' },
+  /** 替代件等场景可关多选 */
+  multiple: { type: Boolean, default: true },
 })
 
-const emit = defineEmits(['select', 'clear', 'rename'])
+const emit = defineEmits(['select', 'select-many', 'clear', 'rename'])
 
 const pickerOpen = ref(false)
 const searchKeyword = ref('')
-const nameDraft = ref(props.fallbackName || '')
-const selecting = ref(false)
+const dropdownOpen = ref(false)
+const draftKeys = ref([])
 const DROPDOWN_LIMIT = 8
 
-watch(
-  () => props.fallbackName,
-  (val) => {
-    if (selecting.value) return
-    nameDraft.value = val || ''
-  },
-)
+const selectValue = computed(() => {
+  if (props.multiple) {
+    if (dropdownOpen.value) return draftKeys.value
+    return props.value ? [props.value] : []
+  }
+  return props.value || undefined
+})
 
 const displayOptions = computed(() => {
   void materialInfoState.materials
@@ -70,16 +88,16 @@ const displayOptions = computed(() => {
     label: `[${m.code}] ${m.name}`,
     material: m,
   }))
-  // 当前已选物料若不在列表中，置顶保留，便于对照
-  if (
-    props.value &&
-    !options.some((o) => o.value === props.value) &&
-    (props.fallbackName || props.value)
-  ) {
-    const hit = getBomPickableMaterials().find((m) => m.code === props.value)
+  const codesToKeep = new Set([
+    ...(props.multiple && dropdownOpen.value ? draftKeys.value : []),
+    ...(props.value ? [props.value] : []),
+  ])
+  for (const code of codesToKeep) {
+    if (!code || options.some((o) => o.value === code)) continue
+    const hit = getBomPickableMaterials().find((m) => m.code === code)
     options.unshift({
-      value: props.value,
-      label: hit ? `[${hit.code}] ${hit.name}` : props.fallbackName || props.value,
+      value: code,
+      label: hit ? `[${hit.code}] ${hit.name}` : props.fallbackName || code,
       material: hit || null,
     })
   }
@@ -90,41 +108,69 @@ function getPopupContainer() {
   return document.body
 }
 
+function resolveMaterials(codes) {
+  const all = getBomPickableMaterials()
+  const list = []
+  for (const code of codes || []) {
+    const hit = all.find((m) => m.code === code)
+    if (hit) list.push(hit)
+  }
+  return list
+}
+
+function emitMany(items) {
+  const list = (Array.isArray(items) ? items : items ? [items] : []).filter(Boolean)
+  if (!list.length) return
+  emit('select-many', list)
+  emit('select', list[0])
+}
+
 function onSearch(keyword) {
   searchKeyword.value = keyword ?? ''
 }
 
 function onDropdownVisibleChange(open) {
-  if (open) {
-    // 展开时先展示默认列表（与原先 Select 一致）；输入框仍保留当前名称可编辑
-    nextTick(() => {
-      searchKeyword.value = ''
-    })
-  } else {
-    searchKeyword.value = ''
-  }
-}
-
-function onSelectOption(code, option) {
-  selecting.value = true
-  const hit = option?.material || getBomPickableMaterials().find((m) => m.code === code) || null
-  if (hit) {
-    emit('select', hit)
-    nextTick(() => {
-      nameDraft.value = hit.name || ''
-      selecting.value = false
-    })
+  dropdownOpen.value = open
+  if (!props.multiple) {
+    if (!open) searchKeyword.value = ''
     return
   }
-  selecting.value = false
+  if (open) {
+    draftKeys.value = []
+    searchKeyword.value = ''
+    return
+  }
+  if (draftKeys.value.length) commitDraft()
+  searchKeyword.value = ''
 }
 
-function onChange(val) {
-  if (selecting.value) return
-  const next = val ?? ''
-  nameDraft.value = next
-  emit('rename', next)
-  if (!String(next).trim()) emit('clear')
+function onSelectChange(keys) {
+  if (!props.multiple) {
+    if (!keys) {
+      emit('clear')
+      emit('rename', '')
+      return
+    }
+    const code = Array.isArray(keys) ? keys[0] : keys
+    const items = resolveMaterials(code ? [code] : [])
+    if (items.length) emitMany(items)
+    return
+  }
+  if (!dropdownOpen.value) {
+    if (!keys || !keys.length) {
+      emit('clear')
+      emit('rename', '')
+    }
+    return
+  }
+  draftKeys.value = Array.isArray(keys) ? keys.filter(Boolean) : []
+}
+
+function commitDraft() {
+  const items = resolveMaterials(draftKeys.value)
+  draftKeys.value = []
+  dropdownOpen.value = false
+  emitMany(items)
 }
 
 function openPicker() {
@@ -132,21 +178,25 @@ function openPicker() {
 }
 
 function onPicked(items) {
-  const item = Array.isArray(items) ? items[0] : items
-  if (!item) return
-  selecting.value = true
-  emit('select', item)
-  nextTick(() => {
-    nameDraft.value = item.name || ''
-    selecting.value = false
-  })
+  const raw = Array.isArray(items) ? items : items ? [items] : []
+  if (!props.multiple) {
+    emitMany(raw.slice(0, 1))
+    return
+  }
+  emitMany(raw)
 }
 </script>
 
 <style lang="less" scoped>
+.footer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px 8px;
+}
+
 .search-more-row {
-  padding: 8px 12px;
-  text-align: center;
+  padding: 4px 8px;
   color: #1677ff;
   cursor: pointer;
   font-size: 13px;

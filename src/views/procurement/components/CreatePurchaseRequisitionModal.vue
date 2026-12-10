@@ -169,7 +169,7 @@
                     :value="record.productCode || record.inventoryCode"
                     :fallback-name="lineProductName(record)"
                     placeholder="搜索名称"
-                    @select="(item) => onLineItemSelect(record, item)"
+                    @select-many="(items) => onLineItemSelectMany(record, items)"
                     @clear="onLineItemClear(record)"
                   />
                 </template>
@@ -182,7 +182,7 @@
                     :value="record.productCode || record.inventoryCode"
                     :fallback-name="lineProductName(record)"
                     placeholder="搜索编码"
-                    @select="(item) => onLineItemSelect(record, item)"
+                    @select-many="(items) => onLineItemSelectMany(record, items)"
                     @clear="onLineItemClear(record)"
                   />
                   <span v-else>—</span>
@@ -410,6 +410,7 @@ import ConfigureSalesSpuVariantModal from '@/views/sales/components/ConfigureSal
 import PlanSupplierSelect from '@/views/planning/components/PlanSupplierSelect.vue'
 import InventoryLineTableFooter from '@/views/inventory/components/InventoryLineTableFooter.vue'
 import InventoryLineItemSelect from '@/views/inventory/components/InventoryLineItemSelect.vue'
+import { applyLineItemMultiPick } from '@/utils/lineItemMultiPick'
 import PurchaseRequisitionLineEditModal from './PurchaseRequisitionLineEditModal.vue'
 import FormCreateShell from '@/components/FormCreateShell.vue'
 import TableColumnSettingDrawer from '@/components/TableColumnSettingDrawer.vue'
@@ -653,18 +654,10 @@ function lineProductName(line) {
   return line.productName || line.inventoryName || ''
 }
 
-function onLineItemSelect(record, item) {
+function applyOnePurchaseReqPickerItem(record, item) {
   if (item?.pickType === 'spu' || item?.isSpuTemplate) {
     const spuId = item.spuId || item.id
     if (!spuId) return
-    const dup = form.lineItems.some(
-      (line) =>
-        line.id !== record.id && isSpuLine(line) && line.spuId === spuId && !lineItemCode(line),
-    )
-    if (dup) {
-      message.warning('该产品族已在明细中（待配置变体）')
-      return
-    }
     const draft = createSpuLineDraft(item)
     const preserved = {
       id: record.id,
@@ -688,11 +681,6 @@ function onLineItemSelect(record, item) {
   }
   const code = item?.code || ''
   if (!code) return
-  const duplicate = form.lineItems.find((l) => l.id !== record.id && lineItemCode(l) === code)
-  if (duplicate) {
-    message.warning('该物品已在明细中')
-    return
-  }
   const mapped = mapPickerToLineItem(item)
   const preserved = {
     id: record.id,
@@ -702,6 +690,37 @@ function onLineItemSelect(record, item) {
     remark: record.remark ?? mapped.remark,
   }
   Object.assign(record, { ...mapped, ...preserved })
+}
+
+function createPurchaseReqLineFromPickerItem(item) {
+  if (item?.pickType === 'spu' || item?.isSpuTemplate) {
+    const draft = createSpuLineDraft(item)
+    return createLineItem({
+      ...draft,
+      inventoryName: draft.productName,
+      inventoryCode: '',
+      planPurchaseQty: 1,
+      demandQty: 1,
+      stockQty: 0,
+      receivingWarehouse: form.receivingWarehouse || '',
+      salesOrderNo: form.salesOrderNo || '',
+      remark: '',
+    })
+  }
+  if (!item?.code) return null
+  return mapPickerToLineItem(item)
+}
+
+function onLineItemSelectMany(record, items) {
+  applyLineItemMultiPick({
+    record,
+    items,
+    lines: form.lineItems,
+    skipDuplicateByCode: false,
+    getLineCode: lineItemCode,
+    applyToRecord: applyOnePurchaseReqPickerItem,
+    createLine: createPurchaseReqLineFromPickerItem,
+  })
 }
 
 function onLineItemClear(record) {
@@ -808,13 +827,6 @@ function onVariantConfigConfirm(payload) {
     message.warning('未找到待配置的明细行')
     return
   }
-  const dupSku = form.lineItems.some(
-    (line) => line.id !== target.id && lineItemCode(line) === resolved.productCode,
-  )
-  if (dupSku) {
-    message.warning(`产品编码「${resolved.productCode}」已在明细中`)
-    return
-  }
   applyResolvedSkuToProcurementLine(target, resolved)
   target.variantValues = { ...(variantValues || resolved.variantValues || {}) }
   target.variantSummary = lineVariantSummary(target)
@@ -832,16 +844,16 @@ function onProductsSelected(rows) {
   productPickerOpen.value = false
   nextTick(() => {
     try {
-      const before = form.lineItems.length
-      list.forEach((payload) => {
-        const code = payload.code || ''
-        if (!code) return
-        if (form.lineItems.some((l) => lineItemCode(l) === code)) return
-        form.lineItems.push(mapPickerToLineItem(payload))
-      })
-      const added = form.lineItems.length - before
-      if (added > 0) message.success(`已添加 ${added} 条明细`)
-      else message.info('所选物品已在明细中')
+      const incoming = list
+        .filter((payload) => payload?.code)
+        .map((payload) => mapPickerToLineItem(payload))
+        .filter(Boolean)
+      if (!incoming.length) {
+        message.warning('所选物品无效，请重新选择')
+        return
+      }
+      form.lineItems.push(...incoming)
+      message.success(`已添加 ${incoming.length} 条明细`)
     } finally {
       addingItems.value = false
     }

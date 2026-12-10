@@ -132,32 +132,89 @@ function onAddSubItem(parentTreeId) {
   materialModalOpen.value = true
 }
 
-/** 行内选料：直接套用；无 material 时打开弹窗 */
+function filterBomPickMaterials(list, { excludeLineId } = {}) {
+  const existing = new Set()
+  for (const row of lineItems.value) {
+    if (excludeLineId && row.id === excludeLineId) continue
+    const c = String(row?.materialCode || '').trim()
+    if (c) existing.add(c)
+  }
+  let skipped = 0
+  const keep = []
+  for (const material of list) {
+    const code = String(material?.code || '').trim()
+    if (code && existing.has(code)) {
+      skipped += 1
+      continue
+    }
+    if (code) existing.add(code)
+    keep.push(material)
+  }
+  return { keep, skipped }
+}
+
+/** 行内选料：多选拆行；无 material 时打开弹窗 */
 function onMaterialChange(payload) {
   if (props.readonly) return
   const lineId = payload?.lineId
-  const material = payload?.material
   if (!lineId) return
-  if (material) {
-    const result = applyMaterialToLine(flatNodes.value, lineItems.value, lineId, material)
-    flatNodes.value = result.flatNodes
-    lineItems.value = result.lineItems
+  const raw = payload?.materials?.length
+    ? payload.materials
+    : payload?.material
+      ? [payload.material]
+      : []
+  const list = raw.filter(Boolean)
+  if (!list.length) {
+    const line = lineItems.value.find((l) => l.id === lineId)
+    pendingParentId.value =
+      line?.parentTreeId || selectedNodeId.value || getRootTreeId(flatNodes.value) || ROOT_ID
+    materialModalOpen.value = true
     return
   }
-  const line = lineItems.value.find((l) => l.id === lineId)
-  pendingParentId.value =
-    line?.parentTreeId || selectedNodeId.value || getRootTreeId(flatNodes.value) || ROOT_ID
-  materialModalOpen.value = true
+
+  const { keep, skipped } = filterBomPickMaterials(list, { excludeLineId: lineId })
+  if (skipped > 0) {
+    message.warning(`已跳过 ${skipped} 个已在明细中的物料`)
+  }
+  if (!keep.length) return
+
+  let nodes = flatNodes.value
+  let lines = lineItems.value
+  let currentLineId = lineId
+  keep.forEach((item, idx) => {
+    if (idx > 0) {
+      const beforeIds = new Set(lines.map((l) => l.id))
+      const inserted = insertEmptySiblingAfter(lines, nodes, currentLineId)
+      lines = inserted.lineItems
+      nodes = inserted.flatNodes
+      currentLineId = lines.find((l) => !beforeIds.has(l.id))?.id || currentLineId
+    }
+    const result = applyMaterialToLine(nodes, lines, currentLineId, item)
+    nodes = result.flatNodes
+    lines = result.lineItems
+  })
+  flatNodes.value = nodes
+  lineItems.value = lines
+  if (keep.length > 1) message.success(`已添加 ${keep.length} 个子项`)
 }
 
 function onMaterialSelected(materials) {
   const list = Array.isArray(materials) ? materials : materials ? [materials] : []
   if (!list.length) return
   ensureRoot()
+  const { keep, skipped } = filterBomPickMaterials(list)
+  if (skipped > 0) {
+    message.warning(`已跳过 ${skipped} 个已在明细中的物料`)
+  }
+  if (!keep.length) {
+    materialModalOpen.value = false
+    pendingParentId.value = ''
+    return
+  }
   const parentId = pendingParentId.value || getRootTreeId(flatNodes.value) || ROOT_ID
   let nodes = flatNodes.value
   let lines = lineItems.value
-  list.forEach((material) => {
+  keep.forEach((material) => {
     const empty = createEmptySubLine(parentId)
     lines = [...lines, empty]
     const result = applyMaterialToLine(nodes, lines, empty.id, material)
@@ -168,6 +225,7 @@ function onMaterialSelected(materials) {
   lineItems.value = lines
   pendingParentId.value = ''
   materialModalOpen.value = false
+  if (keep.length > 1) message.success(`已添加 ${keep.length} 个子项`)
 }
 
 function onItemNameChange({ lineId, itemName }) {

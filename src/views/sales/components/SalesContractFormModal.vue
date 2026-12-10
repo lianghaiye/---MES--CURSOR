@@ -1264,17 +1264,17 @@ function onProductsSelected(rows) {
     message.warning('请选择产品 SKU（合同明细暂不支持直接加产品族）')
     return
   }
-  let added = 0
-  list.forEach((payload) => {
-    const code = payload.code || ''
-    if (!code) return
-    if (form.lineItems.some((line) => line.productCode === code)) return
-    form.lineItems.push(mapPickerToContractLine(payload))
-    added += 1
-  })
+  const incoming = list
+    .filter((payload) => payload?.code)
+    .map((payload) => mapPickerToContractLine(payload))
+    .filter(Boolean)
   productPickerOpen.value = false
-  if (added) message.success(`已添加 ${added} 条明细`)
-  else message.info('所选产品已在明细中')
+  if (!incoming.length) {
+    message.warning('所选产品无效，请重新选择')
+    return
+  }
+  form.lineItems.push(...incoming)
+  message.success(`已添加 ${incoming.length} 条明细`)
 }
 
 function openLongTextEdit(record, fieldKey) {
