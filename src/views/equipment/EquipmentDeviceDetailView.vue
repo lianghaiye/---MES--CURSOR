@@ -81,7 +81,7 @@ const basicFields = computed(() => {
     { key: 'category', label: '设备类别', value: display(row.category) },
     { key: 'serialNo', label: '设备序列号', value: display(row.serialNo) },
     { key: 'model', label: '规格型号', value: display(row.model) },
-    { key: 'workshop', label: '所属车间', value: display(row.workshop) },
+    { key: 'workshop', label: '所属工作中心', value: display(row.workshop) },
     { key: 'location', label: '安装位置', value: display(row.location) },
     { key: 'status', label: '设备状态', value: display(row.status) },
     { key: 'responsible', label: '责任人', value: display(row.responsible) },

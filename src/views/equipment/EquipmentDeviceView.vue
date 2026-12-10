@@ -243,7 +243,7 @@ const baseColumns = [
   { title: '设备类别', key: 'category', width: 110 },
   { title: '设备序列号', dataIndex: 'serialNo', width: 140, ellipsis: true },
   { title: '规格型号', dataIndex: 'model', width: 110 },
-  { title: '车间', dataIndex: 'workshop', width: 100 },
+  { title: '工作中心', dataIndex: 'workshop', width: 110 },
   { title: '位置', dataIndex: 'location', width: 100 },
   { title: '责任人', dataIndex: 'responsible', width: 90 },
   { title: '投用日期', dataIndex: 'installDate', width: 110 },

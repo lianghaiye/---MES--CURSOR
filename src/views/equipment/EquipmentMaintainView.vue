@@ -355,7 +355,7 @@ const baseColumns = [
   { title: '设备编码', dataIndex: 'deviceCode', width: 120 },
   { title: '设备类别', dataIndex: 'deviceCategory', width: 110, ellipsis: true },
   { title: '规格型号', dataIndex: 'deviceModel', width: 110, ellipsis: true },
-  { title: '车间', dataIndex: 'deviceWorkshop', width: 100, ellipsis: true },
+  { title: '工作中心', dataIndex: 'deviceWorkshop', width: 110, ellipsis: true },
   { title: '保养类型', dataIndex: 'maintainType', width: 100 },
   { title: '方案', dataIndex: 'planName', width: 140, ellipsis: true },
   { title: '异常处置', key: 'disposition', width: 140, ellipsis: true },

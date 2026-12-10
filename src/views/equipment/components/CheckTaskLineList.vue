@@ -423,7 +423,7 @@ const baseColumns = [
   { title: '设备类别', dataIndex: 'deviceCategory', width: 110, ellipsis: true },
   { title: '规格型号', dataIndex: 'deviceModel', width: 110, ellipsis: true },
   { title: '设备状态', key: 'deviceStatus', width: 96 },
-  { title: '车间', dataIndex: 'deviceWorkshop', width: 100, ellipsis: true },
+  { title: '工作中心', dataIndex: 'deviceWorkshop', width: 110, ellipsis: true },
   { title: '异常处置', key: 'disposition', width: 140, ellipsis: true },
   { title: '维修工单号', key: 'repairOrderNo', width: 140 },
   { title: '任务来源', key: 'taskSource', dataIndex: 'taskSource', width: 96 },

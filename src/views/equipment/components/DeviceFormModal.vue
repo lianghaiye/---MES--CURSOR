@@ -53,8 +53,15 @@
           </a-form-item>
         </a-col>
         <a-col :span="12">
-          <a-form-item label="所属车间" name="workshop">
-            <a-input v-model:value="form.workshop" allow-clear placeholder="如：机加车间" />
+          <a-form-item label="所属工作中心" name="workshop">
+            <a-select
+              v-model:value="form.workshop"
+              allow-clear
+              show-search
+              placeholder="请选择所属工作中心"
+              :options="workCenterOpts"
+              option-filter-prop="label"
+            />
           </a-form-item>
         </a-col>
         <a-col :span="12">
@@ -114,6 +121,7 @@ import {
   listCategorySelectOptions,
   updateDevice,
 } from '@/store/equipmentStore'
+import { getWorkCenterSelectOptions } from '@/store/workCenterStore'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -126,6 +134,7 @@ const saving = ref(false)
 const form = reactive(emptyForm())
 
 const categoryOptions = computed(() => listCategorySelectOptions())
+const workCenterOpts = computed(() => getWorkCenterSelectOptions())
 
 const installDateValue = computed({
   get: () => form.installDate || undefined,
