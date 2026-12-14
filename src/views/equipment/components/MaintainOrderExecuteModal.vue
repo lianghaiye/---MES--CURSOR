@@ -57,16 +57,38 @@
         </a-col>
         <a-col :span="24">
           <div class="fault-box">
-            <a-checkbox v-model:checked="createRepair">发现故障，转维修工单</a-checkbox>
-            <div class="fault-hint">默认不转维修；仅保养中发现故障时勾选</div>
-            <a-textarea
-              v-if="createRepair"
-              v-model:value="faultDesc"
-              :rows="2"
-              size="small"
-              placeholder="请描述故障现象（必填）"
-              style="margin-top: 8px; width: 100%"
-            />
+            <div class="fault-title">保养结果</div>
+            <a-radio-group v-model:value="resultMode" size="small" class="result-mode">
+              <a-radio value="ok">保养完成</a-radio>
+              <a-radio value="abnormal">发现异常</a-radio>
+            </a-radio-group>
+            <div v-if="resultMode === 'abnormal'" class="abnormal-box">
+              <div class="fault-hint">请选择异常处置（可不转维修）</div>
+              <a-radio-group
+                v-model:value="abnormalDisposition"
+                size="small"
+                class="disposition-group"
+              >
+                <a-radio
+                  v-for="opt in MAINTAIN_ABNORMAL_DISPOSITION_OPTIONS"
+                  :key="opt.value"
+                  :value="opt.value"
+                >
+                  {{ opt.label }}
+                </a-radio>
+              </a-radio-group>
+              <a-textarea
+                v-model:value="faultDesc"
+                :rows="2"
+                size="small"
+                :placeholder="
+                  abnormalDisposition === MAINTAIN_ABNORMAL_DISPOSITION.REPAIR
+                    ? '请描述异常现象（转维修必填）'
+                    : '请描述异常现象（选填）'
+                "
+                style="margin-top: 8px; width: 100%"
+              />
+            </div>
           </div>
         </a-col>
       </a-row>
@@ -79,7 +101,11 @@ import { reactive, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
 import { getEmployeeGroupById } from '@/store/employeeGroupStore'
 import { executeMaintainOrder } from '@/store/equipmentStore'
-import { SCHEDULE_ASSIGN_TYPE } from '@/mock/equipmentSeed'
+import {
+  MAINTAIN_ABNORMAL_DISPOSITION,
+  MAINTAIN_ABNORMAL_DISPOSITION_OPTIONS,
+  SCHEDULE_ASSIGN_TYPE,
+} from '@/mock/equipmentSeed'
 import WorkOrderOwnerSelect from '@/views/production/components/WorkOrderOwnerSelect.vue'
 
 const props = defineProps({
@@ -91,7 +117,8 @@ const emit = defineEmits(['update:open', 'saved'])
 const saving = ref(false)
 const executor = ref([])
 const remark = ref('')
-const createRepair = ref(false)
+const resultMode = ref('ok')
+const abnormalDisposition = ref(MAINTAIN_ABNORMAL_DISPOSITION.HANDLED)
 const faultDesc = ref('')
 const items = ref([])
 const doneMap = reactive({})
@@ -123,7 +150,8 @@ watch(
     if (!open || !props.order) return
     executor.value = defaultExecutors(props.order)
     remark.value = props.order.remark || ''
-    createRepair.value = false
+    resultMode.value = 'ok'
+    abnormalDisposition.value = MAINTAIN_ABNORMAL_DISPOSITION.HANDLED
     faultDesc.value = ''
     items.value = (props.order.items || []).map((it) => ({ ...it }))
     Object.keys(doneMap).forEach((k) => delete doneMap[k])
@@ -139,8 +167,17 @@ async function handleSubmit() {
     message.warning('请选择执行人')
     return
   }
-  if (createRepair.value && !String(faultDesc.value || '').trim()) {
-    message.warning('转维修时请填写故障描述')
+  const hasAbnormal = resultMode.value === 'abnormal'
+  if (hasAbnormal && !abnormalDisposition.value) {
+    message.warning('请选择异常处置方式')
+    return
+  }
+  if (
+    hasAbnormal &&
+    abnormalDisposition.value === MAINTAIN_ABNORMAL_DISPOSITION.REPAIR &&
+    !String(faultDesc.value || '').trim()
+  ) {
+    message.warning('转维修时请填写异常描述')
     return
   }
   saving.value = true
@@ -149,7 +186,8 @@ async function handleSubmit() {
       executor: names.join('、'),
       remark: remark.value,
       doneMap: { ...doneMap },
-      createRepair: createRepair.value,
+      hasAbnormal,
+      abnormalDisposition: hasAbnormal ? abnormalDisposition.value : '',
       faultDesc: faultDesc.value,
     })
     if (!res.ok) {
@@ -179,7 +217,6 @@ async function handleSubmit() {
   margin-bottom: 8px;
   font-size: 14px;
   font-weight: 600;
-  color: #1f2329;
 }
 .info-label {
   color: #4e5969;
@@ -189,23 +226,37 @@ async function handleSubmit() {
 }
 .items-title {
   margin-bottom: 8px;
-  font-size: 14px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.item-row {
+  margin-bottom: 6px;
+}
+.fault-box {
+  width: 100%;
+  padding: 10px 12px;
+  background: #fafafa;
+  border: 1px dashed #e5e6eb;
+  border-radius: 8px;
+}
+.fault-title {
+  margin-bottom: 8px;
+  font-size: 13px;
   font-weight: 600;
   color: #1f2329;
 }
-.item-row {
-  margin-bottom: 8px;
+.result-mode,
+.disposition-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
 }
-.fault-box {
-  margin-top: 4px;
-  padding: 10px 12px;
-  background: #fff7e6;
-  border: 1px solid #ffd591;
-  border-radius: 6px;
+.abnormal-box {
+  margin-top: 10px;
 }
 .fault-hint {
-  margin-top: 4px;
+  margin-bottom: 8px;
   font-size: 12px;
-  color: #8c8c8c;
+  color: #86909c;
 }
 </style>

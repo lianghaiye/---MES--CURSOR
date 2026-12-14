@@ -143,7 +143,9 @@
             </a-button>
           </template>
           <template v-else-if="column.key === 'lineStatus'">
-            <a-tag :color="lineStatusColor(record.lineStatus)">{{ record.lineStatus || '—' }}</a-tag>
+            <a-tag :color="lineStatusColor(record.lineStatus)">
+              {{ displayMaintainLineExecStatus(record.lineStatus) }}
+            </a-tag>
           </template>
           <template v-else-if="column.key === 'sheetConclusion'">
             <template v-if="conclusionText(record) === '—'">—</template>
@@ -274,16 +276,20 @@ import { useTabs } from '@/composables/useTabs'
 import {
   EQUIPMENT_ORDER_STATUS,
   EQUIPMENT_ORDER_STATUS_FILTER_OPTIONS,
+  MAINTAIN_CONCLUSION,
   MAINTAIN_CONCLUSION_FILTER_OPTIONS,
+  CHECK_LINE_EXEC_STATUS,
   MAINTAIN_ORDER_STATUS,
   MAINTAIN_TYPE_OPTIONS,
   SCHEDULE_KIND,
   displayEquipmentOrderStatus,
+  displayMaintainLineExecStatus,
 } from '@/mock/equipmentSeed'
 import {
   createRepairFromMaintainLine,
   equipmentState,
   filterMaintainOrderLines,
+  resolveMaintainLineConclusion,
   voidMaintainOrder,
   voidMaintainOrderLine,
 } from '@/store/equipmentStore'
@@ -337,11 +343,11 @@ const scheduleOpen = ref(false)
 const pagination = reactive({ current: 1, pageSize: 10 })
 
 const orderStatusOpts = EQUIPMENT_ORDER_STATUS_FILTER_OPTIONS
+/** 执行状态筛选项不含「异常」（异常属于保养结论） */
 const lineStatusOpts = [
-  { label: MAINTAIN_ORDER_STATUS.PENDING, value: MAINTAIN_ORDER_STATUS.PENDING },
-  { label: MAINTAIN_ORDER_STATUS.DONE, value: MAINTAIN_ORDER_STATUS.DONE },
-  { label: MAINTAIN_ORDER_STATUS.ABNORMAL, value: MAINTAIN_ORDER_STATUS.ABNORMAL },
-  { label: MAINTAIN_ORDER_STATUS.VOIDED, value: MAINTAIN_ORDER_STATUS.VOIDED },
+  { label: CHECK_LINE_EXEC_STATUS.PENDING, value: MAINTAIN_ORDER_STATUS.PENDING },
+  { label: CHECK_LINE_EXEC_STATUS.DONE, value: MAINTAIN_ORDER_STATUS.DONE },
+  { label: CHECK_LINE_EXEC_STATUS.VOIDED, value: MAINTAIN_ORDER_STATUS.VOIDED },
 ]
 const conclusionOpts = MAINTAIN_CONCLUSION_FILTER_OPTIONS
 
@@ -361,7 +367,7 @@ const baseColumns = [
   { title: '计划日期', key: 'planDate', dataIndex: 'planDate', width: 110 },
   { title: '派工', key: 'assignText', dataIndex: 'assignText', width: 110, ellipsis: true },
   { title: '执行状态', key: 'lineStatus', width: 96 },
-  { title: '保养结论', key: 'sheetConclusion', width: 96 },
+  { title: '保养结论', key: 'sheetConclusion', width: 130 },
   { title: '设备名称', dataIndex: 'deviceName', width: 130, ellipsis: true },
   { title: '设备编码', dataIndex: 'deviceCode', width: 120 },
   { title: '设备类别', dataIndex: 'deviceCategory', width: 110, ellipsis: true },
@@ -469,24 +475,26 @@ function cell(record, column) {
 }
 
 function conclusionText(record) {
-  if (record.lineStatus === MAINTAIN_ORDER_STATUS.PENDING) return '—'
-  if (record.lineStatus === MAINTAIN_ORDER_STATUS.VOIDED) return '作废'
-  if (record.lineStatus === MAINTAIN_ORDER_STATUS.ABNORMAL) return '异常'
-  if (record.lineStatus === MAINTAIN_ORDER_STATUS.DONE) return '已完成'
-  return '—'
+  return resolveMaintainLineConclusion(record) || '—'
 }
 
 function conclusionColor(record) {
   const c = conclusionText(record)
-  if (c === '异常') return 'error'
-  if (c === '已完成') return 'success'
+  if (c === MAINTAIN_CONCLUSION.ABNORMAL_REPAIR) return 'error'
+  if (c === MAINTAIN_CONCLUSION.ABNORMAL_HANDLED) return 'orange'
+  if (c === MAINTAIN_CONCLUSION.ABNORMAL_WATCH) return 'gold'
+  if (c === MAINTAIN_CONCLUSION.DONE) return 'success'
   return 'default'
 }
 
 function dispositionText(record) {
   if (record.lineStatus === MAINTAIN_ORDER_STATUS.PENDING) return '—'
-  if (record.disposition === 'repair' || repairNoOf(record) !== '—') return '生成维修工单'
-  if (record.lineStatus === MAINTAIN_ORDER_STATUS.ABNORMAL) return '异常（未转维修）'
+  const c = conclusionText(record)
+  if (c === MAINTAIN_CONCLUSION.ABNORMAL_REPAIR || repairNoOf(record) !== '—') {
+    return '生成维修工单'
+  }
+  if (c === MAINTAIN_CONCLUSION.ABNORMAL_WATCH) return '观察跟进'
+  if (c === MAINTAIN_CONCLUSION.ABNORMAL_HANDLED) return '已现场处理'
   return '—'
 }
 
@@ -506,10 +514,10 @@ function orderStatusColor(status) {
 }
 
 function lineStatusColor(status) {
-  if (status === MAINTAIN_ORDER_STATUS.VOIDED) return 'default'
-  if (status === MAINTAIN_ORDER_STATUS.DONE) return 'success'
-  if (status === MAINTAIN_ORDER_STATUS.ABNORMAL) return 'error'
-  if (status === MAINTAIN_ORDER_STATUS.OVERDUE) return 'warning'
+  const exec = displayMaintainLineExecStatus(status)
+  if (exec === CHECK_LINE_EXEC_STATUS.VOIDED) return 'default'
+  if (exec === CHECK_LINE_EXEC_STATUS.DONE) return 'success'
+  if (exec === MAINTAIN_ORDER_STATUS.OVERDUE) return 'warning'
   return 'processing'
 }
 

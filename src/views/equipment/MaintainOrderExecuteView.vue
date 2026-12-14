@@ -159,16 +159,45 @@
         </div>
 
         <div class="fault-box">
-          <a-checkbox v-model:checked="createRepair">发现故障，转维修工单</a-checkbox>
-          <div class="fault-hint">默认不转维修；仅保养中发现故障时勾选</div>
-          <a-textarea
-            v-if="createRepair"
-            v-model:value="faultDesc"
-            :rows="2"
+          <div class="fault-title">保养结果</div>
+          <a-radio-group
+            v-model:value="resultMode"
+            :disabled="alreadyDone"
             size="small"
-            placeholder="请描述故障现象（必填）"
-            class="fault-desc"
-          />
+            class="result-mode"
+          >
+            <a-radio value="ok">保养完成</a-radio>
+            <a-radio value="abnormal">发现异常</a-radio>
+          </a-radio-group>
+          <div v-if="resultMode === 'abnormal'" class="abnormal-box">
+            <div class="fault-hint">请选择异常处置（可不转维修）</div>
+            <a-radio-group
+              v-model:value="abnormalDisposition"
+              :disabled="alreadyDone"
+              size="small"
+              class="disposition-group"
+            >
+              <a-radio
+                v-for="opt in MAINTAIN_ABNORMAL_DISPOSITION_OPTIONS"
+                :key="opt.value"
+                :value="opt.value"
+              >
+                {{ opt.label }}
+              </a-radio>
+            </a-radio-group>
+            <a-textarea
+              v-model:value="faultDesc"
+              :rows="2"
+              size="small"
+              :disabled="alreadyDone"
+              :placeholder="
+                abnormalDisposition === MAINTAIN_ABNORMAL_DISPOSITION.REPAIR
+                  ? '请描述异常现象（转维修必填）'
+                  : '请描述异常现象（选填）'
+              "
+              class="fault-desc"
+            />
+          </div>
         </div>
       </div>
     </template>
@@ -185,7 +214,12 @@ import { useRoute } from 'vue-router'
 import { message } from 'ant-design-vue'
 import FormCreateShell from '@/components/FormCreateShell.vue'
 import { useFormCreatePage } from '@/composables/useFormCreatePage'
-import { MAINTAIN_ORDER_STATUS, SCHEDULE_ASSIGN_TYPE } from '@/mock/equipmentSeed'
+import {
+  MAINTAIN_ABNORMAL_DISPOSITION,
+  MAINTAIN_ABNORMAL_DISPOSITION_OPTIONS,
+  MAINTAIN_ORDER_STATUS,
+  SCHEDULE_ASSIGN_TYPE,
+} from '@/mock/equipmentSeed'
 import { getEmployeeGroupById } from '@/store/employeeGroupStore'
 import {
   getEquipmentMetricFieldById,
@@ -208,7 +242,8 @@ const saving = ref(false)
 const line = ref(null)
 const executors = ref([])
 const remark = ref('')
-const createRepair = ref(false)
+const resultMode = ref('ok')
+const abnormalDisposition = ref(MAINTAIN_ABNORMAL_DISPOSITION.HANDLED)
 const faultDesc = ref('')
 const items = ref([])
 const doneMap = reactive({})
@@ -339,8 +374,16 @@ function loadLine() {
     }
     executors.value = defaultExecutors(line.value)
     remark.value = meta.remark || ''
-    createRepair.value = false
-    faultDesc.value = ''
+    if (meta.status === MAINTAIN_ORDER_STATUS.ABNORMAL) {
+      resultMode.value = 'abnormal'
+      abnormalDisposition.value =
+        meta.disposition || MAINTAIN_ABNORMAL_DISPOSITION.HANDLED
+      faultDesc.value = meta.abnormalDesc || ''
+    } else {
+      resultMode.value = 'ok'
+      abnormalDisposition.value = MAINTAIN_ABNORMAL_DISPOSITION.HANDLED
+      faultDesc.value = ''
+    }
     items.value = (meta.items || []).map((it) => ({ ...it }))
     Object.keys(doneMap).forEach((k) => delete doneMap[k])
     items.value.forEach((it) => {
@@ -364,8 +407,17 @@ async function handleSubmit() {
     message.warning('请选择执行人')
     return
   }
-  if (createRepair.value && !String(faultDesc.value || '').trim()) {
-    message.warning('转维修时请填写故障描述')
+  const hasAbnormal = resultMode.value === 'abnormal'
+  if (hasAbnormal && !abnormalDisposition.value) {
+    message.warning('请选择异常处置方式')
+    return
+  }
+  if (
+    hasAbnormal &&
+    abnormalDisposition.value === MAINTAIN_ABNORMAL_DISPOSITION.REPAIR &&
+    !String(faultDesc.value || '').trim()
+  ) {
+    message.warning('转维修时请填写异常描述')
     return
   }
   saving.value = true
@@ -374,7 +426,8 @@ async function handleSubmit() {
       executor: names.join('、'),
       remark: remark.value,
       doneMap: { ...doneMap },
-      createRepair: createRepair.value,
+      hasAbnormal,
+      abnormalDisposition: hasAbnormal ? abnormalDisposition.value : '',
       faultDesc: faultDesc.value,
     })
     if (!res.ok) {
@@ -556,17 +609,32 @@ async function handleSubmit() {
   font-size: 13px;
   color: #4e5969;
 }
+.fault-title {
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1f2329;
+}
+.result-mode,
+.disposition-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.abnormal-box {
+  margin-top: 10px;
+}
 .fault-box {
   margin-top: 16px;
   padding: 10px 12px;
-  background: #fff7e6;
-  border: 1px solid #ffd591;
-  border-radius: 6px;
+  background: #fafafa;
+  border: 1px dashed #e5e6eb;
+  border-radius: 8px;
 }
 .fault-hint {
-  margin-top: 4px;
+  margin-bottom: 8px;
   font-size: 12px;
-  color: #8c8c8c;
+  color: #86909c;
 }
 .fault-desc {
   margin-top: 8px;

@@ -76,7 +76,15 @@
         >
           <div class="line-summary">
             <a-space :size="8" wrap>
-              <a-tag :color="lineStatusColor(line.status)">{{ displayLineStatus(line.status) }}</a-tag>
+              <a-tag :color="lineStatusColor(line.status)">
+                {{ displayMaintainLineExecStatus(line.status) }}
+              </a-tag>
+              <a-tag
+                v-if="maintainConclusionOf(line) && maintainConclusionOf(line) !== '—'"
+                :color="maintainConclusionTagColor(line)"
+              >
+                结论：{{ maintainConclusionOf(line) }}
+              </a-tag>
               <span class="muted">方案：{{ display(line.planName) }}</span>
               <span class="muted">保养类型：{{ display(line.maintainType) }}</span>
               <span class="muted">执行人：{{ display(line.executor) }}</span>
@@ -144,14 +152,18 @@ import { ArrowLeftOutlined } from '@ant-design/icons-vue'
 import DetailSectionCard from '@/components/DetailSectionCard.vue'
 import { useTabs } from '@/composables/useTabs'
 import {
+  CHECK_LINE_EXEC_STATUS,
   EQUIPMENT_ORDER_STATUS,
+  MAINTAIN_CONCLUSION,
   MAINTAIN_ORDER_STATUS,
   SCHEDULE_ASSIGN_TYPE,
   displayEquipmentOrderStatus,
+  displayMaintainLineExecStatus,
 } from '@/mock/equipmentSeed'
 import {
   equipmentState,
   getMaintainOrderById,
+  resolveMaintainLineConclusion,
   voidMaintainOrder,
 } from '@/store/equipmentStore'
 import EquipmentOrderHeaderEditModal from './components/EquipmentOrderHeaderEditModal.vue'
@@ -220,12 +232,18 @@ function lineItems(line) {
   return Array.isArray(line.items) ? line.items : []
 }
 
-function displayLineStatus(status) {
-  if (!status || status === MAINTAIN_ORDER_STATUS.PENDING) return '待执行'
-  if (status === MAINTAIN_ORDER_STATUS.DONE || status === MAINTAIN_ORDER_STATUS.ABNORMAL) {
-    return '已完成'
-  }
-  return status
+function maintainConclusionOf(line) {
+  const c = resolveMaintainLineConclusion(line)
+  return c || '—'
+}
+
+function maintainConclusionTagColor(line) {
+  const c = maintainConclusionOf(line)
+  if (c === MAINTAIN_CONCLUSION.ABNORMAL_REPAIR) return 'error'
+  if (c === MAINTAIN_CONCLUSION.ABNORMAL_HANDLED) return 'orange'
+  if (c === MAINTAIN_CONCLUSION.ABNORMAL_WATCH) return 'gold'
+  if (c === MAINTAIN_CONCLUSION.DONE) return 'success'
+  return 'default'
 }
 
 function orderStatusColor(status) {
@@ -237,9 +255,10 @@ function orderStatusColor(status) {
 }
 
 function lineStatusColor(status) {
-  if (status === MAINTAIN_ORDER_STATUS.DONE) return 'success'
-  if (status === MAINTAIN_ORDER_STATUS.ABNORMAL) return 'error'
-  if (status === MAINTAIN_ORDER_STATUS.OVERDUE) return 'warning'
+  const exec = displayMaintainLineExecStatus(status)
+  if (exec === CHECK_LINE_EXEC_STATUS.VOIDED) return 'default'
+  if (exec === CHECK_LINE_EXEC_STATUS.DONE) return 'success'
+  if (exec === MAINTAIN_ORDER_STATUS.OVERDUE) return 'warning'
   return 'processing'
 }
 

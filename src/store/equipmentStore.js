@@ -28,6 +28,8 @@ import {
   CHECK_ITEM_CONCLUSION,
   CHECK_SHEET_CONCLUSION,
   MAINTAIN_ORDER_STATUS,
+  MAINTAIN_CONCLUSION,
+  MAINTAIN_ABNORMAL_DISPOSITION,
   EQUIPMENT_ORDER_STATUS,
   CHECK_ORDER_SOURCE,
   REPAIR_STATUS,
@@ -2331,10 +2333,29 @@ export function listMaintainOrderLines(orderId) {
 /** 保养明细结论（与列表「保养结论」列一致） */
 export function resolveMaintainLineConclusion(row = {}) {
   const st = row.lineStatus || row.status
-  if (!st || st === MAINTAIN_ORDER_STATUS.PENDING) return ''
-  if (st === MAINTAIN_ORDER_STATUS.VOIDED) return '作废'
-  if (st === MAINTAIN_ORDER_STATUS.ABNORMAL) return '异常'
-  if (st === MAINTAIN_ORDER_STATUS.DONE) return '已完成'
+  if (!st || st === MAINTAIN_ORDER_STATUS.PENDING || st === MAINTAIN_ORDER_STATUS.VOIDED) {
+    return ''
+  }
+  if (st === MAINTAIN_ORDER_STATUS.DONE) return MAINTAIN_CONCLUSION.DONE
+  if (st === MAINTAIN_ORDER_STATUS.ABNORMAL) {
+    const lineId = row.id
+    const linkedRepair =
+      lineId &&
+      (equipmentState.repairOrders || []).some(
+        (r) => r.checkLineId === lineId || r.id === row.repairOrderId,
+      )
+    const transferred =
+      row.disposition === MAINTAIN_ABNORMAL_DISPOSITION.REPAIR ||
+      !!row.repairOrderId ||
+      !!String(row.repairOrderNo || '').trim() ||
+      linkedRepair
+    if (transferred) return MAINTAIN_CONCLUSION.ABNORMAL_REPAIR
+    if (row.disposition === MAINTAIN_ABNORMAL_DISPOSITION.WATCH) {
+      return MAINTAIN_CONCLUSION.ABNORMAL_WATCH
+    }
+    // handled / 旧数据无 disposition → 现场处理
+    return MAINTAIN_CONCLUSION.ABNORMAL_HANDLED
+  }
   return ''
 }
 
@@ -2343,9 +2364,22 @@ export function filterMaintainOrderLines(filters = {}) {
   const keyword = String(filters.keyword || '').trim()
   const conclusion = String(filters.sheetConclusion || filters.conclusion || '').trim()
   const deviceId = String(filters.deviceId || '').trim()
+  const lineStatus = String(filters.lineStatus || '').trim()
   return listMaintainOrderLines().filter((row) => {
     if (filters.status && row.orderStatus !== filters.status) return false
-    if (filters.lineStatus && row.lineStatus !== filters.lineStatus) return false
+    if (lineStatus) {
+      // 「已完成」执行态包含底层异常行（异常只体现在结论）
+      if (lineStatus === MAINTAIN_ORDER_STATUS.DONE || lineStatus === '已完成') {
+        if (
+          row.lineStatus !== MAINTAIN_ORDER_STATUS.DONE &&
+          row.lineStatus !== MAINTAIN_ORDER_STATUS.ABNORMAL
+        ) {
+          return false
+        }
+      } else if (row.lineStatus !== lineStatus) {
+        return false
+      }
+    }
     if (filters.maintainType && row.maintainType !== filters.maintainType) return false
     if (filters.planDate && row.planDate !== filters.planDate) return false
     if (deviceId && String(row.deviceId || '') !== deviceId) return false
@@ -2478,7 +2512,11 @@ export function addMaintainOrder(payload = {}, operator = 'admin1') {
 
 /**
  * 执行保养明细行（入参为行 id；兼容误传工单头且仅 1 行）
- * payload.createRepair 默认 false：发现故障时可选转维修
+ * payload：
+ * - hasAbnormal：是否发现异常
+ * - abnormalDisposition：handled | watch | repair（hasAbnormal 时必填）
+ * - createRepair：兼容旧入参，等价于 hasAbnormal + disposition=repair
+ * - faultDesc：转维修时必填
  */
 export function executeMaintainOrder(id, payload = {}, operator = 'admin1') {
   let lineMeta = getMaintainOrderLineById(id)
@@ -2506,34 +2544,51 @@ export function executeMaintainOrder(id, payload = {}, operator = 'admin1') {
   line.executedAt = nowText()
   line.remark = payload.remark || line.remark
 
-  const createRepair = !!payload.createRepair
+  const createRepairFlag = !!payload.createRepair
+  let disposition = String(payload.abnormalDisposition || payload.disposition || '').trim()
+  const hasAbnormal = !!payload.hasAbnormal || createRepairFlag || !!disposition
+  if (createRepairFlag) disposition = MAINTAIN_ABNORMAL_DISPOSITION.REPAIR
   const faultDesc = String(payload.faultDesc || '').trim()
   let repair = null
-  if (createRepair) {
-    if (!faultDesc) {
-      return { ok: false, message: '转维修时请填写故障描述' }
-    }
-    const res = addRepairOrder(
-      {
-        deviceId: line.deviceId,
-        source: '保养异常',
-        sourceOrderNo: order.orderNo || '',
-        faultDesc: `保养 ${order.orderNo || ''} / ${line.deviceCode || ''}：${faultDesc}`,
-        reporter: line.executor,
-        checkLineId: line.id,
-        checkOrderId: order.id,
-      },
-      operator,
-    )
-    if (!res.ok) return res
-    repair = res.order
-    line.status = MAINTAIN_ORDER_STATUS.ABNORMAL
-    line.disposition = 'repair'
-    line.repairOrderId = repair.id
-    line.repairOrderNo = repair.orderNo
-  } else {
+
+  if (!hasAbnormal) {
     line.status = MAINTAIN_ORDER_STATUS.DONE
     line.disposition = ''
+    line.abnormalDesc = ''
+    line.repairOrderId = ''
+    line.repairOrderNo = ''
+  } else {
+    const valid = Object.values(MAINTAIN_ABNORMAL_DISPOSITION)
+    if (!valid.includes(disposition)) {
+      return { ok: false, message: '请选择异常处置方式' }
+    }
+    if (disposition === MAINTAIN_ABNORMAL_DISPOSITION.REPAIR) {
+      if (!faultDesc) {
+        return { ok: false, message: '转维修时请填写异常描述' }
+      }
+      const res = addRepairOrder(
+        {
+          deviceId: line.deviceId,
+          source: '保养异常',
+          sourceOrderNo: order.orderNo || '',
+          faultDesc: `保养 ${order.orderNo || ''} / ${line.deviceCode || ''}：${faultDesc}`,
+          reporter: line.executor,
+          checkLineId: line.id,
+          checkOrderId: order.id,
+        },
+        operator,
+      )
+      if (!res.ok) return res
+      repair = res.order
+      line.repairOrderId = repair.id
+      line.repairOrderNo = repair.orderNo
+    } else {
+      line.repairOrderId = ''
+      line.repairOrderNo = ''
+    }
+    line.status = MAINTAIN_ORDER_STATUS.ABNORMAL
+    line.disposition = disposition
+    line.abnormalDesc = faultDesc
   }
   syncMaintainOrderHeader(order)
   return {
@@ -2557,7 +2612,7 @@ export function createRepairFromMaintainLine(lineId, operator = 'admin1') {
     if (line && !line.repairOrderNo) {
       line.repairOrderId = existed.id
       line.repairOrderNo = existed.orderNo
-      line.disposition = 'repair'
+      line.disposition = MAINTAIN_ABNORMAL_DISPOSITION.REPAIR
     }
     return { ok: true, order: existed, existed: true }
   }
@@ -2580,7 +2635,7 @@ export function createRepairFromMaintainLine(lineId, operator = 'admin1') {
     if (line) {
       line.repairOrderId = res.order.id
       line.repairOrderNo = res.order.orderNo
-      line.disposition = 'repair'
+      line.disposition = MAINTAIN_ABNORMAL_DISPOSITION.REPAIR
     }
   }
   return res

@@ -379,11 +379,33 @@ export const EQUIPMENT_ORDER_STATUS_FILTER_OPTIONS = [
   { label: EQUIPMENT_ORDER_STATUS.VOIDED, value: EQUIPMENT_ORDER_STATUS.VOIDED },
 ]
 
+/** 保养结论（列表/筛选文案） */
+export const MAINTAIN_CONCLUSION = {
+  DONE: '保养完成',
+  ABNORMAL_HANDLED: '异常-已现场处理',
+  ABNORMAL_WATCH: '异常-观察跟进',
+  ABNORMAL_REPAIR: '异常-转维修',
+}
+
+/** 保养异常处置（落库 disposition；与结论对应） */
+export const MAINTAIN_ABNORMAL_DISPOSITION = {
+  HANDLED: 'handled',
+  WATCH: 'watch',
+  REPAIR: 'repair',
+}
+
+export const MAINTAIN_ABNORMAL_DISPOSITION_OPTIONS = [
+  { label: MAINTAIN_CONCLUSION.ABNORMAL_HANDLED, value: MAINTAIN_ABNORMAL_DISPOSITION.HANDLED },
+  { label: MAINTAIN_CONCLUSION.ABNORMAL_WATCH, value: MAINTAIN_ABNORMAL_DISPOSITION.WATCH },
+  { label: MAINTAIN_CONCLUSION.ABNORMAL_REPAIR, value: MAINTAIN_ABNORMAL_DISPOSITION.REPAIR },
+]
+
 /** 保养结论筛选项 */
 export const MAINTAIN_CONCLUSION_FILTER_OPTIONS = [
-  { label: '已完成', value: '已完成' },
-  { label: '异常', value: '异常' },
-  { label: '作废', value: '作废' },
+  { label: MAINTAIN_CONCLUSION.DONE, value: MAINTAIN_CONCLUSION.DONE },
+  { label: MAINTAIN_CONCLUSION.ABNORMAL_HANDLED, value: MAINTAIN_CONCLUSION.ABNORMAL_HANDLED },
+  { label: MAINTAIN_CONCLUSION.ABNORMAL_WATCH, value: MAINTAIN_CONCLUSION.ABNORMAL_WATCH },
+  { label: MAINTAIN_CONCLUSION.ABNORMAL_REPAIR, value: MAINTAIN_CONCLUSION.ABNORMAL_REPAIR },
 ]
 
 /** 列表用：明细执行状态 */
@@ -460,6 +482,20 @@ export function displayCheckLineExecStatus(status) {
   ) {
     return CHECK_LINE_EXEC_STATUS.VOIDED
   }
+  return CHECK_LINE_EXEC_STATUS.DONE
+}
+
+/**
+ * 保养明细「执行状态」展示：异常归结论，执行态仅待执行/已完成/作废/已逾期
+ * （底层仍可存 ABNORMAL，供结论与转报修判断）
+ */
+export function displayMaintainLineExecStatus(status) {
+  if (!status || status === MAINTAIN_ORDER_STATUS.PENDING) return CHECK_LINE_EXEC_STATUS.PENDING
+  if (status === MAINTAIN_ORDER_STATUS.VOIDED || status === '作废') {
+    return CHECK_LINE_EXEC_STATUS.VOIDED
+  }
+  if (status === MAINTAIN_ORDER_STATUS.OVERDUE) return MAINTAIN_ORDER_STATUS.OVERDUE
+  // 已完成 / 异常 → 执行态均为已完成
   return CHECK_LINE_EXEC_STATUS.DONE
 }
 
@@ -1317,6 +1353,7 @@ function buildMaintainOrder({ id, planDate, device, lineStatus, executor = '李�
         status === MAINTAIN_ORDER_STATUS.DONE || status === MAINTAIN_ORDER_STATUS.ABNORMAL
           ? `${planDate} 11:00:00`
           : '',
+      disposition: status === MAINTAIN_ORDER_STATUS.ABNORMAL ? 'handled' : '',
       remark: '',
     },
   ]
