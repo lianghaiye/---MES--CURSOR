@@ -114,6 +114,7 @@ const basicFields = computed(() => {
     { key: 'name', label: '备件名称', value: display(row.name) },
     { key: 'category', label: '备件类型', value: display(row.category) },
     { key: 'spec', label: '规格型号', value: display(row.spec) },
+    { key: 'material', label: '材质', value: display(row.material) },
     { key: 'unit', label: '单位', value: display(row.unit) },
     {
       key: 'defaultWarehouse',

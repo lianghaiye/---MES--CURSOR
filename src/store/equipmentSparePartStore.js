@@ -12,7 +12,7 @@ import {
 } from '@/mock/equipmentSpareParts'
 
 const SEED_KEY = 'i_doms_equipment_spare_parts_v'
-const SEED_VERSION = '4'
+const SEED_VERSION = '5'
 const DATA_KEY = 'i_doms_equipment_spare_parts_data_v1'
 
 function nowText() {
@@ -75,7 +75,7 @@ export function listEquipmentSpareParts(filters = {}) {
       if (spec && !(row.spec || '').includes(spec)) return false
       if (keyword) {
         const hay =
-          `${row.code || ''} ${row.name || ''} ${row.spec || ''} ${row.category || ''}`.toLowerCase()
+          `${row.code || ''} ${row.name || ''} ${row.spec || ''} ${row.material || ''} ${row.category || ''}`.toLowerCase()
         if (!hay.includes(keyword)) return false
       }
       return true
@@ -164,6 +164,7 @@ export function addEquipmentSparePart(payload = {}, operator = 'admin1') {
     code,
     name,
     spec: String(payload.spec || '').trim(),
+    material: String(payload.material || '').trim(),
     unit,
     categoryId: String(payload.categoryId || '').trim(),
     category: String(payload.category || payload.categoryName || '').trim(),
@@ -228,6 +229,7 @@ export function updateEquipmentSparePart(id, payload = {}, operator = 'admin1') 
     ...prev,
     name,
     spec: payload.spec != null ? String(payload.spec).trim() : prev.spec,
+    material: payload.material != null ? String(payload.material).trim() : prev.material || '',
     unit,
     categoryId:
       payload.categoryId != null ? String(payload.categoryId).trim() : prev.categoryId || '',

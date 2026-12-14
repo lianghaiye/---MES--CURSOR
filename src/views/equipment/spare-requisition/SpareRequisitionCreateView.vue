@@ -37,22 +37,22 @@
               />
             </a-form-item>
           </a-col>
-          <a-col :span="8">
+          <a-col :span="12">
             <a-form-item label="关联设备">
               <EquipmentDeviceMultiSelect
                 v-model="form.equipmentIds"
-                compact
+                trigger="button"
+                button-text="选择设备"
                 picker-title="选择关联设备"
-                placeholder="搜索编码/名称，可多选"
               />
             </a-form-item>
           </a-col>
-          <a-col :span="8">
+          <a-col :span="12">
             <a-form-item label="关联工单">
               <EquipmentOrderMultiSelect
                 v-model="form.relatedOrderKeys"
-                compact
-                placeholder="搜索维修/保养工单，可多选"
+                trigger="button"
+                button-text="选择工单"
               />
             </a-form-item>
           </a-col>

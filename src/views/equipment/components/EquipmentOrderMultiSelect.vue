@@ -1,6 +1,17 @@
 <template>
-  <div class="eq-order-multi" :class="{ 'is-compact': compact }">
+  <div class="eq-order-multi" :class="{ 'is-compact': compact, 'is-button': isButton }">
+    <template v-if="isButton">
+      <div class="trigger-row">
+        <a-button size="small" :disabled="disabled" @click="openPicker">
+          {{ buttonText }}
+        </a-button>
+        <span v-if="selectedOptions.length" class="selected-count">
+          已选 {{ selectedOptions.length }} 单
+        </span>
+      </div>
+    </template>
     <a-select
+      v-else
       :value="modelValue"
       mode="multiple"
       show-search
@@ -55,8 +66,9 @@ export default { name: 'EquipmentOrderMultiSelect' }
 
 <script setup>
 /**
- * 关联工单多选：维修+保养，下拉边搜边选 + 「选择更多」
- * 已选结果展示在选择器下方（小标签，可点叉删除）
+ * 关联工单多选：维修+保养
+ * - select：下拉边搜边选 + 「选择更多」
+ * - button：按钮打开选择弹窗；已选以标签展示
  */
 import { computed, ref } from 'vue'
 import {
@@ -74,6 +86,9 @@ const props = defineProps({
   size: { type: String, default: 'small' },
   disabled: { type: Boolean, default: false },
   compact: { type: Boolean, default: false },
+  /** select=下拉；button=按钮打开弹窗 */
+  trigger: { type: String, default: 'select' },
+  buttonText: { type: String, default: '选择工单' },
   maxTagCount: { type: [Number, String], default: 2 },
 })
 
@@ -81,6 +96,8 @@ const emit = defineEmits(['update:modelValue', 'change'])
 
 const pickerOpen = ref(false)
 const searchKeyword = ref('')
+
+const isButton = computed(() => props.trigger === 'button')
 
 const allOptions = computed(() => listEquipmentOrderOptions())
 
@@ -156,6 +173,19 @@ function onPickedFromModal(keys) {
   width: 100%;
 }
 
+.trigger-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+}
+
+.selected-count {
+  font-size: 12px;
+  color: #86909c;
+  white-space: nowrap;
+}
+
 .eq-order-multi-select {
   width: 100%;
 
@@ -188,6 +218,10 @@ function onPickedFromModal(keys) {
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 6px;
+}
+
+.is-button .selected-tags {
+  margin-top: 8px;
 }
 
 .selected-tag {

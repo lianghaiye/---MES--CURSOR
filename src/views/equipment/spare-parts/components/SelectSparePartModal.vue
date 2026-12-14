@@ -16,7 +16,7 @@
               v-model:value="filters.keyword"
               allow-clear
               size="small"
-              placeholder="编码 / 名称 / 规格"
+              placeholder="编码 / 名称 / 规格 / 材质"
               @press-enter="handleSearch"
             />
           </a-form-item>
@@ -129,6 +129,8 @@ import { listSpareCategorySelectOptions } from '@/store/equipmentSpareCategorySt
 const props = defineProps({
   open: { type: Boolean, default: false },
   selectedIds: { type: Array, default: () => [] },
+  /** false = 单选（维修消耗等） */
+  multiple: { type: Boolean, default: true },
 })
 
 const emit = defineEmits(['update:open', 'confirm'])
@@ -148,6 +150,7 @@ const columns = [
   { title: '备件编码', dataIndex: 'code', width: 110 },
   { title: '备件名称', dataIndex: 'name', ellipsis: true },
   { title: '规格型号', dataIndex: 'spec', width: 120, ellipsis: true },
+  { title: '材质', dataIndex: 'material', width: 100, ellipsis: true },
   { title: '单位', dataIndex: 'unit', width: 72 },
   { title: '分类', dataIndex: 'category', width: 120 },
 ]
@@ -161,7 +164,7 @@ const filteredList = computed(() => {
   return listEquipmentSpareParts({ status: '启用' }).filter((p) => {
     if (categoryId && p.categoryId !== categoryId) return false
     if (!kw) return true
-    return `${p.code || ''} ${p.name || ''} ${p.spec || ''} ${p.category || ''}`
+    return `${p.code || ''} ${p.name || ''} ${p.spec || ''} ${p.material || ''} ${p.category || ''}`
       .toLowerCase()
       .includes(kw)
   })
@@ -173,6 +176,10 @@ const pagedList = computed(() => {
 })
 
 function syncSelectionFromKeys(keys, rows = []) {
+  let nextKeys = (keys || []).filter(Boolean)
+  if (!props.multiple && nextKeys.length > 1) {
+    nextKeys = [nextKeys[nextKeys.length - 1]]
+  }
   const map = new Map()
   selectedRows.value.forEach((r) => {
     if (r?.id) map.set(r.id, r)
@@ -180,17 +187,18 @@ function syncSelectionFromKeys(keys, rows = []) {
   ;(rows || []).forEach((r) => {
     if (r?.id) map.set(r.id, r)
   })
-  keys.forEach((id) => {
+  nextKeys.forEach((id) => {
     if (!map.has(id)) {
       const hit = getEquipmentSparePartById(id)
       if (hit) map.set(id, hit)
     }
   })
-  selectedRowKeys.value = keys.filter(Boolean)
-  selectedRows.value = keys.map((id) => map.get(id)).filter(Boolean)
+  selectedRowKeys.value = nextKeys
+  selectedRows.value = nextKeys.map((id) => map.get(id)).filter(Boolean)
 }
 
 const rowSelection = computed(() => ({
+  type: props.multiple ? 'checkbox' : 'radio',
   selectedRowKeys: selectedRowKeys.value,
   preserveSelectedRowKeys: true,
   onChange: (keys, rows) => syncSelectionFromKeys(keys, rows),
@@ -198,6 +206,10 @@ const rowSelection = computed(() => ({
 
 function toggleRow(record) {
   const key = record.id
+  if (!props.multiple) {
+    syncSelectionFromKeys([key], [record])
+    return
+  }
   if (selectedRowKeys.value.includes(key)) {
     syncSelectionFromKeys(
       selectedRowKeys.value.filter((k) => k !== key),
@@ -213,7 +225,14 @@ function customRow(record) {
     style: { cursor: 'pointer' },
     onClick: (e) => {
       const target = e.target
-      if (target?.closest?.('.ant-checkbox-wrapper') || target?.closest?.('.ant-checkbox')) return
+      if (
+        target?.closest?.('.ant-checkbox-wrapper') ||
+        target?.closest?.('.ant-checkbox') ||
+        target?.closest?.('.ant-radio-wrapper') ||
+        target?.closest?.('.ant-radio')
+      ) {
+        return
+      }
       toggleRow(record)
     },
   }

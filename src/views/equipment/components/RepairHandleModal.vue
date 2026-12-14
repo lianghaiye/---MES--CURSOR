@@ -34,36 +34,54 @@
           <a-row :gutter="[12, 8]" style="width: 100%">
             <a-col :span="24">
               <a-form-item label="处理结果" required class="remark-item">
+                <div class="result-presets">
+                  <a-checkable-tag
+                    v-for="item in REPAIR_RESULT_PRESETS"
+                    :key="item"
+                    :checked="isResultPresetActive(item)"
+                    @change="() => applyResultPreset(item)"
+                  >
+                    {{ item }}
+                  </a-checkable-tag>
+                </div>
                 <a-textarea
                   v-model:value="result"
                   :rows="3"
                   size="small"
-                  placeholder="更换部件/调整参数等"
+                  placeholder="可点选上方常见处理情况，或自行填写"
                 />
               </a-form-item>
             </a-col>
             <a-col :span="24">
               <a-form-item label="备件消耗" class="remark-item">
                 <div class="spare-lines">
-                  <div v-for="(row, idx) in spareUsages" :key="row._key" class="spare-line">
-                    <SparePartSelect
-                      v-model="row.ids"
-                      size="small"
-                      class="spare-pick"
-                      :mode-single="true"
-                      placeholder="选择备件"
-                    />
-                    <a-input-number
-                      v-model:value="row.qty"
-                      size="small"
-                      class="spare-qty"
-                      :min="0"
-                      :precision="2"
-                      placeholder="用量"
-                    />
-                    <a-button type="link" size="small" danger @click="removeSpareRow(idx)">
-                      删除
-                    </a-button>
+                  <div v-for="(row, idx) in spareUsages" :key="row._key" class="spare-block">
+                    <div class="spare-line">
+                      <SparePartSelect
+                        v-model="row.ids"
+                        size="small"
+                        class="spare-pick"
+                        :mode-single="true"
+                        :show-more="true"
+                        placeholder="选择备件"
+                      />
+                      <a-input-number
+                        v-model:value="row.qty"
+                        size="small"
+                        class="spare-qty"
+                        :min="0"
+                        :precision="2"
+                        placeholder="用量"
+                      />
+                      <span class="spare-unit">{{ spareUnitOf(row) }}</span>
+                      <a-button type="link" size="small" danger @click="removeSpareRow(idx)">
+                        删除
+                      </a-button>
+                    </div>
+                    <div v-if="spareMetaOf(row)" class="spare-meta">
+                      <span>规格型号：{{ spareMetaOf(row).spec }}</span>
+                      <span>材质：{{ spareMetaOf(row).material }}</span>
+                    </div>
                   </div>
                   <a-button type="dashed" size="small" block @click="addSpareRow">
                     + 添加备件
@@ -105,6 +123,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
+import { REPAIR_RESULT_PRESETS } from '@/constants/equipmentRepairPresets'
 import { acceptRepairOrder, dispatchRepairOrder, finishRepairOrder } from '@/store/equipmentStore'
 import {
   getEquipmentSparePartById,
@@ -126,6 +145,26 @@ const result = ref('')
 const spareUsages = ref([])
 const remark = ref('')
 const generateRecheck = ref(true)
+
+function splitResultParts(text) {
+  return String(text || '')
+    .split(/[；;]+/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+}
+
+function isResultPresetActive(item) {
+  return splitResultParts(result.value).includes(item)
+}
+
+/** 点选：未选则追加；已选则移除；仍可在文本框手改 */
+function applyResultPreset(item) {
+  const parts = splitResultParts(result.value)
+  const idx = parts.indexOf(item)
+  if (idx >= 0) parts.splice(idx, 1)
+  else parts.push(item)
+  result.value = parts.join('；')
+}
 
 function splitNames(text) {
   return String(text || '')
@@ -149,6 +188,30 @@ function addSpareRow() {
 
 function removeSpareRow(idx) {
   spareUsages.value.splice(idx, 1)
+}
+
+function sparePartOf(row) {
+  const id = Array.isArray(row?.ids) ? row.ids[0] : ''
+  return id ? getEquipmentSparePartById(id) : null
+}
+
+function spareUnitOf(row) {
+  const part = sparePartOf(row)
+  const unit = String(part?.unit || '').trim()
+  return unit || '—'
+}
+
+function spareMetaOf(row) {
+  const part = sparePartOf(row)
+  if (!part) return null
+  const display = (v) => {
+    const s = String(v || '').trim()
+    return s || '—'
+  }
+  return {
+    spec: display(part.spec),
+    material: display(part.material),
+  }
 }
 
 const title = computed(() => {
@@ -190,7 +253,15 @@ function buildSparePayload() {
       const part = getEquipmentSparePartById(id)
       const name = part?.name || resolveSpareDisplayText([id], '') || id
       const qty = row.qty != null && row.qty !== '' ? Number(row.qty) : null
-      return { sparePartId: id, name, qty: Number.isFinite(qty) ? qty : null }
+      return {
+        sparePartId: id,
+        name,
+        code: part?.code || '',
+        spec: part?.spec || '',
+        material: part?.material || '',
+        unit: part?.unit || '',
+        qty: Number.isFinite(qty) ? qty : null,
+      }
     })
     .filter(Boolean)
   const snap = rows
@@ -264,11 +335,36 @@ async function handleOk() {
   color: rgba(0, 0, 0, 0.65);
   font-size: 13px;
 }
+.result-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+  width: 100%;
+}
+.result-presets :deep(.ant-tag) {
+  margin-inline-end: 0;
+  cursor: pointer;
+  user-select: none;
+  background: #fff;
+  border: 1px dashed #d9d9d9;
+  color: rgba(0, 0, 0, 0.88);
+}
+.result-presets :deep(.ant-tag-checkable-checked) {
+  background: #1677ff;
+  border: 1px solid #1677ff;
+  color: #fff;
+}
 .spare-lines {
   width: 100%;
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+.spare-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 .spare-line {
   display: flex;
@@ -280,7 +376,22 @@ async function handleOk() {
   min-width: 0;
 }
 .spare-qty {
-  width: 120px;
+  width: 100px;
+}
+.spare-unit {
+  min-width: 28px;
+  color: #4e5969;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+.spare-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  padding-left: 2px;
+  font-size: 12px;
+  color: #4e5969;
+  line-height: 20px;
 }
 .recheck-hint {
   margin-top: 6px;

@@ -237,6 +237,7 @@ const baseColumns = [
   { title: '备件名称', dataIndex: 'name', width: 140 },
   { title: '备件类型', dataIndex: 'category', width: 120 },
   { title: '规格型号', dataIndex: 'spec', width: 120, ellipsis: true },
+  { title: '材质', dataIndex: 'material', width: 100, ellipsis: true },
   { title: '单位', dataIndex: 'unit', width: 72 },
   { title: '默认仓库', dataIndex: 'defaultWarehouseName', width: 120, ellipsis: true },
   { title: '仓库现存量', key: 'warehouseStockQty', width: 110, align: 'right' },
@@ -250,7 +251,7 @@ const baseColumns = [
 ]
 
 const { columnSettings, columnDrawerOpen, displayColumns, tableScrollX, defaultColumnSettings } =
-  useTableColumnSettings('equipment-spare-part-cols-v4', baseColumns, { minScrollX: 1600 })
+  useTableColumnSettings('equipment-spare-part-cols-v5', baseColumns, { minScrollX: 1700 })
 
 const list = computed(() => {
   void tick.value

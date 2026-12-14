@@ -29,6 +29,7 @@
     v-if="showMore"
     v-model:open="pickerOpen"
     :selected-ids="extraIds"
+    :multiple="!modeSingle"
     @confirm="onPickedFromModal"
   />
 </template>
@@ -84,28 +85,42 @@ const allOptions = computed(() => {
   return listEnabledSparePartOptions(extraIds.value)
 })
 
+function matchSpareOption(opt, kw) {
+  if (!kw) return true
+  const part = opt.part || getEquipmentSparePartById(opt.value) || {}
+  const hay = [
+    opt.label,
+    part.code,
+    part.name,
+    part.spec,
+    part.material,
+    part.category,
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase()
+  return hay.includes(kw)
+}
+
 const displayOptions = computed(() => {
-  if (!props.showMore) {
-    return allOptions.value
-  }
   const kw = searchKeyword.value.trim().toLowerCase()
-  let list = allOptions.value
-  if (kw) {
-    list = list.filter((opt) => String(opt.label || '').toLowerCase().includes(kw))
+  let list = allOptions.value.filter((opt) => matchSpareOption(opt, kw))
+  // 「选择更多」模式：无关键字时只展示前若干条，有关键字放宽到 SEARCH_LIMIT
+  if (props.showMore) {
+    list = kw ? list.slice(0, SEARCH_LIMIT) : list.slice(0, QUICK_LIMIT)
   }
-  const sliced = kw ? list.slice(0, SEARCH_LIMIT) : list.slice(0, QUICK_LIMIT)
   const ensure = []
   extraIds.value.forEach((id) => {
-    if (sliced.some((opt) => opt.value === id)) return
+    if (list.some((opt) => opt.value === id)) return
     const hit = allOptions.value.find((opt) => opt.value === id)
     if (hit) {
       ensure.push(hit)
       return
     }
     const part = getEquipmentSparePartById(id)
-    if (part) ensure.push({ value: part.id, label: formatSparePartLabel(part) })
+    if (part) ensure.push({ value: part.id, label: formatSparePartLabel(part), part })
   })
-  return [...ensure, ...sliced]
+  return [...ensure, ...list]
 })
 
 function onSearch(keyword) {
