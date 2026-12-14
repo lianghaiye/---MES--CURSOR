@@ -38,8 +38,8 @@
                   <a-checkable-tag
                     v-for="item in REPAIR_RESULT_PRESETS"
                     :key="item"
-                    :checked="isResultPresetActive(item)"
-                    @change="() => applyResultPreset(item)"
+                    :checked="selectedResultPresets.includes(item)"
+                    @change="(checked) => toggleResultPreset(item, checked)"
                   >
                     {{ item }}
                   </a-checkable-tag>
@@ -142,9 +142,13 @@ const emit = defineEmits(['update:open', 'saved'])
 const saving = ref(false)
 const handlers = ref([])
 const result = ref('')
+/** 完工点选的常见处理项（与自由填写的处理结果分开存） */
+const selectedResultPresets = ref([])
 const spareUsages = ref([])
 const remark = ref('')
 const generateRecheck = ref(true)
+
+const presetSet = new Set(REPAIR_RESULT_PRESETS)
 
 function splitResultParts(text) {
   return String(text || '')
@@ -153,17 +157,34 @@ function splitResultParts(text) {
     .filter(Boolean)
 }
 
-function isResultPresetActive(item) {
-  return splitResultParts(result.value).includes(item)
+/** 兼容旧数据：从 result 文本里拆出曾拼入的快捷项 */
+function hydrateResultPresets(order) {
+  const saved = Array.isArray(order?.resultPresets)
+    ? order.resultPresets.map((s) => String(s || '').trim()).filter((s) => presetSet.has(s))
+    : []
+  if (saved.length) return saved
+  return splitResultParts(order?.result).filter((p) => presetSet.has(p))
 }
 
-/** 点选：未选则追加；已选则移除；仍可在文本框手改 */
-function applyResultPreset(item) {
-  const parts = splitResultParts(result.value)
-  const idx = parts.indexOf(item)
-  if (idx >= 0) parts.splice(idx, 1)
-  else parts.push(item)
-  result.value = parts.join('；')
+function freeResultText(order, presets) {
+  const raw = String(order?.result || '').trim()
+  if (!raw) return ''
+  if (Array.isArray(order?.resultPresets) && order.resultPresets.length) return raw
+  const presetHit = new Set(presets)
+  return splitResultParts(raw)
+    .filter((p) => !presetHit.has(p))
+    .join('；')
+}
+
+function toggleResultPreset(item, checked) {
+  const list = selectedResultPresets.value.slice()
+  const idx = list.indexOf(item)
+  if (checked) {
+    if (idx < 0) list.push(item)
+  } else if (idx >= 0) {
+    list.splice(idx, 1)
+  }
+  selectedResultPresets.value = list
 }
 
 function splitNames(text) {
@@ -230,7 +251,9 @@ watch(
   ([open]) => {
     if (!open) return
     handlers.value = splitNames(props.order?.handler)
-    result.value = props.order?.result || ''
+    const presets = hydrateResultPresets(props.order)
+    selectedResultPresets.value = presets
+    result.value = freeResultText(props.order, presets)
     remark.value = props.order?.remark || ''
     generateRecheck.value = canRecheck.value
     const usages = Array.isArray(props.order?.spareUsages) ? props.order.spareUsages : []
@@ -283,6 +306,14 @@ async function handleOk() {
       }
       res = dispatchRepairOrder(props.order.id, names.join('、'))
     } else if (props.mode === 'finish') {
+      const presets = (selectedResultPresets.value || [])
+        .map((s) => String(s || '').trim())
+        .filter((s) => presetSet.has(s))
+      const resultText = String(result.value || '').trim()
+      if (!presets.length && !resultText) {
+        message.warning('请点选处理结果项或填写处理结果')
+        return
+      }
       const bad = (spareUsages.value || []).find((row) => {
         const id = Array.isArray(row.ids) ? row.ids[0] : ''
         if (!id) return false
@@ -294,7 +325,8 @@ async function handleOk() {
       }
       const spare = buildSparePayload()
       res = finishRepairOrder(props.order.id, {
-        result: result.value,
+        resultPresets: presets,
+        result: resultText,
         spareUsages: spare.spareUsages,
         spareParts: spare.spareParts,
         remark: remark.value,

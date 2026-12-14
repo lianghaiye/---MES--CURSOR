@@ -72,7 +72,7 @@ import { appendEquipmentTemplateOperationLog } from '@/utils/equipmentTemplateOp
 const STORAGE_KEY = 'i_doms_equipment_v1'
 const SEED_VERSION_KEY = 'i_doms_equipment_seed_v'
 /** v19：巡检站点「必填检查项」+ 打卡型执行 */
-const CURRENT_SEED_VERSION = '22'
+const CURRENT_SEED_VERSION = '24'
 
 function nowText() {
   return dayjs().format('YYYY-MM-DD HH:mm:ss')
@@ -2742,6 +2742,7 @@ export function addRepairOrder(payload = {}, operator = 'admin1') {
     reporter: payload.reporter || operator,
     handler: '',
     result: '',
+    resultPresets: [],
     sparePartIds: [],
     spareUsages: [],
     sparePartsExtra: '',
@@ -2774,6 +2775,11 @@ export function updateRepairOrder(id, payload = {}, operator = 'admin1') {
   const nextStatus = payload.status || order.status
   if (payload.handler != null) order.handler = payload.handler
   if (payload.result != null) order.result = payload.result
+  if (payload.resultPresets != null) {
+    order.resultPresets = Array.isArray(payload.resultPresets)
+      ? payload.resultPresets.map((s) => String(s || '').trim()).filter(Boolean)
+      : []
+  }
   if (payload.sparePartIds != null) {
     order.sparePartIds = Array.isArray(payload.sparePartIds)
       ? payload.sparePartIds.filter(Boolean)
@@ -2826,7 +2832,13 @@ export function dispatchRepairOrder(id, handler, operator = 'admin1') {
 }
 
 export function finishRepairOrder(id, payload = {}, operator = 'admin1') {
-  if (!String(payload.result || '').trim()) return { ok: false, message: '请填写处理结果' }
+  const resultPresets = Array.isArray(payload.resultPresets)
+    ? payload.resultPresets.map((s) => String(s || '').trim()).filter(Boolean)
+    : []
+  const result = String(payload.result || '').trim()
+  if (!resultPresets.length && !result) {
+    return { ok: false, message: '请点选处理结果项或填写处理结果' }
+  }
   const spareUsages = Array.isArray(payload.spareUsages)
     ? payload.spareUsages
         .map((u) => ({
@@ -2839,7 +2851,8 @@ export function finishRepairOrder(id, payload = {}, operator = 'admin1') {
   return updateRepairOrder(
     id,
     {
-      result: payload.result,
+      resultPresets,
+      result,
       // 备件：逐行 id + 用量（不扣库存）
       spareUsages,
       sparePartIds: spareUsages.map((u) => u.sparePartId),

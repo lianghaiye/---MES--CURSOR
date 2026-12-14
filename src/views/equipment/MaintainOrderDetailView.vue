@@ -89,7 +89,17 @@
               <span class="muted">保养类型：{{ display(line.maintainType) }}</span>
               <span class="muted">执行人：{{ display(line.executor) }}</span>
               <span class="muted">执行时间：{{ display(line.executedAt) }}</span>
+              <span v-if="line.repairOrderNo" class="muted">
+                维修单：{{ line.repairOrderNo }}
+              </span>
             </a-space>
+            <div
+              v-if="isAbnormalConclusion(line)"
+              class="abnormal-desc-row"
+            >
+              <span class="field-label">异常描述</span>
+              <span class="field-value result-text">{{ display(line.abnormalDesc) }}</span>
+            </div>
           </div>
 
           <div v-if="lineItems(line).length" class="inspect-fields-grid">
@@ -235,6 +245,15 @@ function lineItems(line) {
 function maintainConclusionOf(line) {
   const c = resolveMaintainLineConclusion(line)
   return c || '—'
+}
+
+function isAbnormalConclusion(line) {
+  const c = maintainConclusionOf(line)
+  return (
+    c === MAINTAIN_CONCLUSION.ABNORMAL_HANDLED ||
+    c === MAINTAIN_CONCLUSION.ABNORMAL_WATCH ||
+    c === MAINTAIN_CONCLUSION.ABNORMAL_REPAIR
+  )
 }
 
 function maintainConclusionTagColor(line) {
@@ -425,6 +444,30 @@ watch(
 
 .line-summary {
   margin-bottom: 12px;
+}
+
+.abnormal-desc-row {
+  display: flex;
+  align-items: flex-start;
+  margin-top: 10px;
+  padding: 10px 12px;
+  background: #fffbe6;
+  border: 1px solid #ffe58f;
+  border-radius: 8px;
+
+  .field-label {
+    flex: 0 0 72px;
+    width: 72px;
+    text-align: left;
+    padding-right: 8px;
+  }
+
+  .field-value.result-text {
+    overflow: visible;
+    text-overflow: unset;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
 }
 
 .muted {

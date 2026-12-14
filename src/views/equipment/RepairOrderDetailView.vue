@@ -108,12 +108,27 @@
           <div class="basic-section">
             <div class="info-grid">
               <div class="info-item info-item-full">
+                <span class="field-label">处理结果项</span>
+                <div class="field-value result-value">
+                  <div v-if="selectedResultPresets.length" class="result-presets">
+                    <span
+                      v-for="item in selectedResultPresets"
+                      :key="item"
+                      class="result-preset on"
+                    >
+                      {{ item }}
+                    </span>
+                  </div>
+                  <span v-else>—</span>
+                </div>
+              </div>
+              <div class="info-item info-item-full">
                 <span class="field-label">处理结果</span>
-                <span class="field-value">{{ order.result || '—' }}</span>
+                <span class="field-value result-text">{{ displayResultText || '—' }}</span>
               </div>
               <div class="info-item info-item-full">
                 <span class="field-label">备注</span>
-                <span class="field-value">{{ order.remark || '—' }}</span>
+                <span class="field-value result-text">{{ order.remark || '—' }}</span>
               </div>
             </div>
           </div>
@@ -167,6 +182,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeftOutlined } from '@ant-design/icons-vue'
 import DetailSectionCard from '@/components/DetailSectionCard.vue'
 import { useTabs } from '@/composables/useTabs'
+import { REPAIR_RESULT_PRESETS } from '@/constants/equipmentRepairPresets'
 import { REPAIR_STATUS } from '@/mock/equipmentSeed'
 import { equipmentState, getRepairOrderById, getRepairOrderByNo } from '@/store/equipmentStore'
 import { getEquipmentSparePartById } from '@/store/equipmentSparePartStore'
@@ -225,6 +241,41 @@ const spareDisplay = computed(() => {
       .join('；')
   }
   return o.spareParts || ''
+})
+
+const presetSet = new Set(REPAIR_RESULT_PRESETS)
+
+function splitResultParts(text) {
+  return String(text || '')
+    .split(/[；;]+/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+}
+
+/** 完工时点选的蓝色标签；兼容旧数据从 result 文本反解 */
+const selectedResultPresets = computed(() => {
+  const o = order.value
+  if (!o) return []
+  const saved = Array.isArray(o.resultPresets)
+    ? o.resultPresets.map((s) => String(s || '').trim()).filter((s) => presetSet.has(s))
+    : []
+  if (saved.length) return saved
+  return splitResultParts(o.result).filter((p) => presetSet.has(p))
+})
+
+/** 自由填写的处理结果（不含已点选的快捷项文案） */
+const displayResultText = computed(() => {
+  const o = order.value
+  if (!o) return ''
+  const raw = String(o.result || '').trim()
+  if (!raw) return ''
+  if (Array.isArray(o.resultPresets) && o.resultPresets.length) return raw
+  const presets = selectedResultPresets.value
+  if (!presets.length) return raw
+  const hit = new Set(presets)
+  return splitResultParts(raw)
+    .filter((p) => !hit.has(p))
+    .join('；')
 })
 
 function statusColor(status) {
@@ -339,6 +390,33 @@ watch(
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.field-value.result-value {
+  overflow: visible;
+  text-overflow: unset;
+  white-space: normal;
+}
+.field-value.result-text {
+  overflow: visible;
+  text-overflow: unset;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.result-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.result-preset.on {
+  display: inline-block;
+  padding: 2px 10px;
+  font-size: 12px;
+  line-height: 22px;
+  color: #fff;
+  background: #1677ff;
+  border: 1px solid #1677ff;
+  border-radius: 4px;
+  font-weight: 500;
 }
 .meta-bar {
   display: flex;

@@ -1354,6 +1354,10 @@ function buildMaintainOrder({ id, planDate, device, lineStatus, executor = '李�
           ? `${planDate} 11:00:00`
           : '',
       disposition: status === MAINTAIN_ORDER_STATUS.ABNORMAL ? 'handled' : '',
+      abnormalDesc:
+        status === MAINTAIN_ORDER_STATUS.ABNORMAL
+          ? '导轨轻微异响，已现场紧固并清洁；切削液略浑浊已更换'
+          : '',
       remark: '',
     },
   ]
@@ -1723,7 +1727,11 @@ export function createRepairOrderSeed(devices = []) {
       reporter: '系统管理员',
       handler: status === REPAIR_STATUS.PENDING ? '' : '维修班',
       result:
-        status === REPAIR_STATUS.CLOSED || status === REPAIR_STATUS.ACCEPT ? '已修复' : '',
+        status === REPAIR_STATUS.CLOSED || status === REPAIR_STATUS.ACCEPT ? '复位后试机正常' : '',
+      resultPresets:
+        status === REPAIR_STATUS.CLOSED || status === REPAIR_STATUS.ACCEPT
+          ? ['更换易损件/备件', '紧固松动部位']
+          : [],
       spareParts: '',
       spareUsages: [],
       reportedAt: `${planDate} 12:00:00`,
