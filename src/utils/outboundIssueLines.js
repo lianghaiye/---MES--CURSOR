@@ -63,6 +63,13 @@ export function getOutboundIssueLineScrollX(columns = OUTBOUND_ISSUE_LINE_COLUMN
 
 export const OUTBOUND_ISSUE_LINE_SCROLL_X = getOutboundIssueLineScrollX()
 
+function resolveIssueLineWeight(line) {
+  const raw = line?.weight ?? line?.shipWeight
+  if (raw == null || raw === '') return null
+  const n = Number(raw)
+  return Number.isFinite(n) ? n : null
+}
+
 function resolveShipWarehouse(order, line) {
   return (
     line?.shipWarehouse ||
@@ -108,6 +115,7 @@ export function flattenOutboundOrdersToIssueLines(orders = []) {
         material: '',
         applyQty: null,
         actualQty: null,
+        weight: null,
         barcodeBatchNo: '',
         unit: '',
         shipWarehouse: resolveShipWarehouse(order, null),
@@ -142,6 +150,7 @@ export function flattenOutboundOrdersToIssueLines(orders = []) {
         material: line.material || '',
         applyQty,
         actualQty,
+        weight: resolveIssueLineWeight(line),
         barcodeBatchNo: formatLineBarcodeBatchNo(line),
         unit: line.unit || '',
         shipWarehouse: resolveShipWarehouse(order, line),

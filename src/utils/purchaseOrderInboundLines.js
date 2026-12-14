@@ -65,6 +65,7 @@ export function flattenPurchaseOrderInboundLines(orders = []) {
         material: line.material || '',
         applyQty,
         actualQty,
+        unit: line.unit || line.purchaseUnit || '',
         inboundWarehouse: line.warehouse || order.warehouse || '',
         barcodeBatchNo: formatLineBarcodeBatchNo(line),
         inboundAt: order.confirmedAt || order.inboundDate || '',

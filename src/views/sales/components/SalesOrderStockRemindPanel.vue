@@ -7,7 +7,7 @@
       :columns="columns"
       :data-source="rows"
       :pagination="false"
-      :scroll="{ x: 1080 }"
+      :scroll="{ x: 1160 }"
       :row-class-name="rowClassName"
       :locale="{ emptyText: '暂无销售明细或随货配件，添加后将按现存量与他单占用展示库存提醒' }"
     >
@@ -30,8 +30,8 @@
           <span v-if="record.isMts">{{ record.mtsWipText || '—' }}</span>
           <span v-else class="muted">—</span>
         </template>
-        <template v-else-if="column.key === 'otherQty'">
-          {{ record.otherQty || 0 }}
+        <template v-else-if="qtyColumnKeys.has(column.key)">
+          {{ formatQtyUnit(record[column.dataIndex], record.unit) }}
         </template>
         <template v-else-if="column.key === 'source'">
           <a-tag :color="record.source === '随货配件' ? 'blue' : 'default'">{{
@@ -49,6 +49,9 @@
 <script setup>
 import { computed } from 'vue'
 import { QuestionCircleOutlined } from '@ant-design/icons-vue'
+import { formatQtyUnit } from '@/utils/numberFormat'
+import { productInfoState } from '@/store/productInfoStore'
+import { materialInfoState } from '@/store/materialInfoStore'
 import {
   buildLineStockReminder,
   salesStockAllocationState,
@@ -68,17 +71,30 @@ const props = defineProps({
   focusLineId: { type: String, default: '' },
 })
 
+const qtyColumnKeys = new Set(['freeQty', 'otherQty', 'onHand', 'need', 'availableQty'])
+
+function resolveItemUnit(code, lineUnit) {
+  const key = String(code || '').trim()
+  const product = productInfoState.products.find((item) => item.code === key)
+  if (product?.inventoryUnit) return product.inventoryUnit
+  const material = materialInfoState.materials.find((item) => item.code === key)
+  if (material?.inventoryUnit || material?.stockUnit) {
+    return material.inventoryUnit || material.stockUnit
+  }
+  return String(lineUnit || '').trim() || '件'
+}
+
 const columns = [
   { title: '来源', key: 'source', dataIndex: 'source', width: 96 },
   { title: '编码', dataIndex: 'itemCode', width: 110 },
   { title: '名称', dataIndex: 'productName', ellipsis: true, width: 140 },
   { title: '规格型号', key: 'specModel', dataIndex: 'specModel', ellipsis: true, width: 100 },
   { title: '材质', key: 'material', dataIndex: 'material', ellipsis: true, width: 80 },
-  { title: '自由备货量', dataIndex: 'freeQty', width: 96, align: 'right' },
-  { title: '他单占用', key: 'otherQty', dataIndex: 'otherQty', width: 88, align: 'right' },
-  { title: '现存总量', dataIndex: 'onHand', width: 88, align: 'right' },
-  { title: '需求', dataIndex: 'need', width: 72, align: 'right' },
-  { title: '可用量', dataIndex: 'availableQty', width: 80, align: 'right' },
+  { title: '自由备货量', key: 'freeQty', dataIndex: 'freeQty', width: 110, align: 'right' },
+  { title: '他单占用', key: 'otherQty', dataIndex: 'otherQty', width: 100, align: 'right' },
+  { title: '现存总量', key: 'onHand', dataIndex: 'onHand', width: 100, align: 'right' },
+  { title: '需求', key: 'need', dataIndex: 'need', width: 88, align: 'right' },
+  { title: '可用量', key: 'availableQty', dataIndex: 'availableQty', width: 96, align: 'right' },
   { title: '在途在制', key: 'mtsWip', width: 130, align: 'right' },
   { title: '库存状态', key: 'status', width: 96 },
 ]
@@ -92,6 +108,7 @@ function toRemindRow(line, order, extra) {
     productName: extra.productName || line.productName || '',
     specModel: extra.specModel || line.specModel || '',
     material: extra.material || line.material || '',
+    unit: resolveItemUnit(r.itemCode, line.unit),
     availableQty: Math.max(0, (Number(r.onHand) || 0) - (Number(r.otherQty) || 0)),
     mtsWipQty: mtsWip.mtsWipQty,
     mtsWipText: mtsWip.mtsWipText,

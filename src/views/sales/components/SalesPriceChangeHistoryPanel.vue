@@ -65,9 +65,12 @@
               <span>{{ line.productName || '—' }}</span>
               <a-tag v-if="line.cancelled" color="default" class="cancelled-tag">已取消</a-tag>
             </template>
+            <template v-else-if="column.key === 'oldQty'">
+              {{ formatQtyUnit(line.oldQty, line.unit) }}
+            </template>
             <template v-else-if="column.key === 'newQty'">
               <span :class="{ 'cell-changed': numChanged(line.newQty, line.oldQty) }">{{
-                line.newQty ?? '—'
+                formatQtyUnit(line.newQty, line.unit)
               }}</span>
             </template>
             <template v-else-if="column.key === 'newTaxRate'">
@@ -128,6 +131,7 @@ export default { name: 'SalesPriceChangeHistoryPanel' }
 
 <script setup>
 import { computed } from 'vue'
+import { formatQtyUnit } from '@/utils/numberFormat'
 import { listPriceChangesByOrderId, salesPriceChangeState } from '@/store/salesPriceChangeStore'
 import {
   formatCustomerChangeHint,
@@ -184,8 +188,8 @@ const lineColumns = [
   { title: '产品编号', dataIndex: 'productCode', width: 120, ellipsis: true },
   { title: '规格型号', dataIndex: 'specModel', width: 120, ellipsis: true },
   { title: '材质', dataIndex: 'material', width: 88, ellipsis: true },
-  { title: '原数量', dataIndex: 'oldQty', width: 72, align: 'right' },
-  { title: '新数量', key: 'newQty', dataIndex: 'newQty', width: 72, align: 'right' },
+  { title: '原数量', key: 'oldQty', dataIndex: 'oldQty', width: 88, align: 'right' },
+  { title: '新数量', key: 'newQty', dataIndex: 'newQty', width: 88, align: 'right' },
   { title: '原交货日期', dataIndex: 'oldDeliveryDate', width: 110 },
   { title: '新交货日期', dataIndex: 'newDeliveryDate', width: 110 },
   { title: '原税率(%)', dataIndex: 'oldTaxRate', width: 88, align: 'right' },

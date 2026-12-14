@@ -282,7 +282,7 @@
                   <template v-else-if="column.key === 'industrialLabelSuccessCount'">
                     {{
                       line.needIndustrialLabel
-                        ? formatQty(line.industrialLabelSuccessCount || 0)
+                        ? formatQtyUnit(line.industrialLabelSuccessCount || 0, line.unit)
                         : '—'
                     }}
                   </template>
@@ -297,21 +297,20 @@
                     {{ stockFulfillmentModeLabel(line.stockFulfillmentMode) }}
                   </template>
                   <template v-else-if="column.key === 'preferStockTakeQty'">
-                    {{ formatPreferStockTakeQty(line.preferStockTakeQty) }}
+                    {{ formatLinePreferQty(line) }}
                   </template>
                   <template
                     v-else-if="column.key === 'stockTakeQty' || column.key === 'planProduceQty'"
                   >
-                    {{
-                      line[column.dataIndex] == null || line[column.dataIndex] === ''
-                        ? '—'
-                        : formatQty(line[column.dataIndex])
-                    }}
+                    {{ formatQtyUnit(line[column.dataIndex], line.unit) }}
                   </template>
                   <template v-else-if="column.key === 'lineDiscountRate'">
                     {{ formatDiscountRatePercent(line.lineDiscountRate) }}
                   </template>
-                  <template v-else-if="column.key === 'salesQty' || column.key === 'taxRate'">
+                  <template v-else-if="column.key === 'salesQty'">
+                    {{ formatQtyUnit(line.salesQty ?? line.qty, line.unit) }}
+                  </template>
+                  <template v-else-if="column.key === 'taxRate'">
                     {{ formatQty(line[column.dataIndex]) }}
                   </template>
                   <template v-else-if="isMoneyColumn(column.key)">
@@ -425,10 +424,10 @@
                     </a-tag>
                   </template>
                   <template v-else-if="column.key === 'applyShipQty'">
-                    {{ formatOutboundQtyInt(row.applyShipQty) }}
+                    {{ formatDeliveryQtyCell(row.applyShipQty, row) }}
                   </template>
                   <template v-else-if="column.key === 'actualOutboundQty'">
-                    {{ formatOutboundQtyInt(row.actualOutboundQty) }}
+                    {{ formatDeliveryQtyCell(row.actualOutboundQty, row) }}
                   </template>
                   <template v-else-if="column.key === 'shipWeight'">
                     {{ formatShipWeight(row.shipWeight) }}
@@ -466,10 +465,13 @@
                     <span v-else>—</span>
                   </template>
                   <template v-else-if="column.key === 'applyQty'">
-                    {{ formatQty(row.applyQty) }}
+                    {{ formatQtyUnit(row.applyQty, linkedSalesUnit(row)) }}
                   </template>
                   <template v-else-if="column.key === 'actualQty'">
-                    {{ formatQty(row.actualQty) }}
+                    {{ formatQtyUnit(row.actualQty, linkedSalesUnit(row)) }}
+                  </template>
+                  <template v-else-if="column.key === 'outboundWeight'">
+                    {{ row.weight == null || row.weight === '' ? '—' : formatQty(row.weight) }}
                   </template>
                   <template v-else-if="column.key === 'barcodeBatchNo'">
                     <span :title="row.barcodeBatchNo || ''">{{ row.barcodeBatchNo || '—' }}</span>
@@ -502,10 +504,10 @@
                     </a>
                   </template>
                   <template v-else-if="column.key === 'applyQty'">
-                    {{ formatQty(row.applyQty) }}
+                    {{ formatQtyUnit(row.applyQty, linkedSalesUnit(row)) }}
                   </template>
                   <template v-else-if="column.key === 'actualQty'">
-                    {{ formatQty(row.actualQty) }}
+                    {{ formatQtyUnit(row.actualQty, linkedSalesUnit(row)) }}
                   </template>
                   <template v-else-if="column.key === 'barcodeBatchNo'">
                     <span :title="row.barcodeBatchNo || ''">{{ row.barcodeBatchNo || '—' }}</span>
@@ -546,7 +548,7 @@
                     {{ purchaseReqPlanItemCount(row) }}
                   </template>
                   <template v-else-if="column.key === 'plannedQty'">
-                    {{ formatPurchaseQty(row.plannedQty) }}
+                    {{ formatPurchaseQty(row.plannedQty, docQtyUnit(row)) }}
                   </template>
                   <template v-else-if="column.key === 'source'">
                     {{ formatProcurementSource(row) }}
@@ -594,7 +596,7 @@
                     {{ purchaseOrderItemCount(row) }}
                   </template>
                   <template v-else-if="column.key === 'purchaseQty'">
-                    {{ formatPurchaseQty(purchaseOrderQty(row)) }}
+                    {{ formatPurchaseQty(purchaseOrderQty(row), docQtyUnit(row)) }}
                   </template>
                   <template v-else-if="column.key === 'source'">
                     {{ formatProcurementSource(row) }}
@@ -630,10 +632,10 @@
                     </a-tag>
                   </template>
                   <template v-else-if="column.key === 'scheduleQty'">
-                    {{ formatProductionQty(productionPlanScheduleQty(row)) }}
+                    {{ formatProductionQty(productionPlanScheduleQty(row), productionPlanUnit(row)) }}
                   </template>
                   <template v-else-if="column.key === 'productQty'">
-                    {{ formatProductionQty(row.productQty) }}
+                    {{ formatProductionQty(row.productQty, productionPlanUnit(row)) }}
                   </template>
                   <template v-else>
                     {{ row[column.dataIndex] ?? '—' }}
@@ -669,7 +671,7 @@
                     {{ row.orderCategory || row.orderType || '—' }}
                   </template>
                   <template v-else-if="column.key === 'scheduleQty'">
-                    {{ formatProductionQty(row.scheduleQty ?? row.planQty) }}
+                    {{ formatProductionQty(row.scheduleQty ?? row.planQty, linkedSalesUnit(row)) }}
                   </template>
                   <template v-else-if="column.key === 'owner'">
                     {{ row.owner || row.personInCharge || '—' }}
@@ -707,7 +709,7 @@
                     {{ row.orderCategory || row.orderType || '—' }}
                   </template>
                   <template v-else-if="column.key === 'scheduleQty'">
-                    {{ formatProductionQty(row.scheduleQty ?? row.planQty) }}
+                    {{ formatProductionQty(row.scheduleQty ?? row.planQty, linkedSalesUnit(row)) }}
                   </template>
                   <template v-else-if="column.key === 'owner'">
                     {{ row.owner || row.personInCharge || '—' }}
@@ -759,7 +761,7 @@
                     {{ row.variantAttr || row.variantSummary || '—' }}
                   </template>
                   <template v-else-if="column.key === 'outsourceQty'">
-                    {{ formatProductionQty(row.outsourceQty ?? row.qty) }}
+                    {{ formatProductionQty(row.outsourceQty ?? row.qty, linkedSalesUnit(row)) }}
                   </template>
                   <template v-else-if="column.key === 'planTime'">
                     {{ row.planTime || row.planCompleteDate || '—' }}
@@ -832,6 +834,13 @@
                       {{ row.status }}
                     </a-tag>
                     <span v-else>—</span>
+                  </template>
+                  <template
+                    v-else-if="
+                      column.key === 'needQty' || column.key === 'success' || column.key === 'fail'
+                    "
+                  >
+                    {{ formatQtyUnit(row[column.dataIndex], row.line?.unit) }}
                   </template>
                   <template v-else-if="column.key === 'action'">
                     <a-space v-if="canOperateIndustrialLabel">
@@ -1254,7 +1263,7 @@ export default { name: 'SalesOrderDetailView' }
 import DetailSectionCard from '@/components/DetailSectionCard.vue'
 import DetailOperationLogTab from '@/components/DetailOperationLogTab.vue'
 import { ensureDocumentOperationLogs } from '@/utils/documentOperationLog'
-import { formatQty } from '@/utils/numberFormat'
+import { formatQty, formatQtyUnit } from '@/utils/numberFormat'
 import { normalizeProcurementDocSource } from '@/constants/procurementDocSource'
 import { computed, onActivated, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -1708,6 +1717,14 @@ const salesDiscountEnabled = computed(() => {
   return isSalesOrderDiscountEnabled()
 })
 
+const lineQtyColWidth = {
+  salesQty: 110,
+  preferStockTakeQty: 120,
+  stockTakeQty: 110,
+  planProduceQty: 110,
+  industrialLabelSuccessCount: 112,
+}
+
 const lineColumns = computed(() => {
   void functionParamState.params.shipAttachmentDecideStage
   void functionParamState.params.enableSalesOrderDiscount
@@ -1715,7 +1732,9 @@ const lineColumns = computed(() => {
   if (!isShipAttachmentFeatureEnabled()) {
     cols = cols.filter((col) => col.key !== 'shipAccessories')
   }
-  return filterColumnsBySalesOrderDiscount(cols, salesDiscountEnabled.value)
+  return filterColumnsBySalesOrderDiscount(cols, salesDiscountEnabled.value).map((col) =>
+    lineQtyColWidth[col.key] ? { ...col, width: lineQtyColWidth[col.key] } : col,
+  )
 })
 
 const lineTableScrollX = computed(() =>
@@ -1726,10 +1745,10 @@ const industrialLabelLineColumns = [
   { key: 'productName', title: '产品名称', dataIndex: 'productName', width: 140, ellipsis: true },
   { key: 'productCode', title: '产品编码', dataIndex: 'productCode', width: 120, ellipsis: true },
   { key: 'need', title: '勾选', width: 64, align: 'center' },
-  { key: 'needQty', title: '申请数量', dataIndex: 'needQty', width: 88, align: 'right' },
+  { key: 'needQty', title: '申请数量', dataIndex: 'needQty', width: 100, align: 'right' },
   { key: 'status', title: '申请状态', width: 100 },
-  { key: 'success', title: '成功数', dataIndex: 'success', width: 80, align: 'right' },
-  { key: 'fail', title: '失败数', dataIndex: 'fail', width: 80, align: 'right' },
+  { key: 'success', title: '成功数', dataIndex: 'success', width: 88, align: 'right' },
+  { key: 'fail', title: '失败数', dataIndex: 'fail', width: 88, align: 'right' },
   { key: 'action', title: '操作', width: 120, fixed: 'right' },
 ]
 
@@ -1986,8 +2005,8 @@ function formatMoneyCell(line, column) {
 const deliveryColumns = [
   { title: '发货状态', key: 'deliveryStatus', width: 96, fixed: 'left' },
   { title: '发货单号', key: 'deliveryCode', width: 140, fixed: 'left' },
-  { title: '申请发货数量', key: 'applyShipQty', width: 110, align: 'right' },
-  { title: '实际出库数量', key: 'actualOutboundQty', width: 110, align: 'right' },
+  { title: '申请发货数量', key: 'applyShipQty', width: 124, align: 'right' },
+  { title: '实际出库数量', key: 'actualOutboundQty', width: 124, align: 'right' },
   { title: '发货重量', key: 'shipWeight', width: 96, align: 'right' },
   { title: '发货总金额（不含税）', key: 'totalAmountExTax', width: 140, align: 'right' },
   { title: '交货方式', dataIndex: 'shipmentMethod', width: 88 },
@@ -2004,7 +2023,11 @@ const deliveryTableScrollX = computed(() =>
   deliveryColumns.reduce((sum, col) => sum + (col.width || 100), 0),
 )
 
-const outboundColumns = createOutboundIssueLineColumns()
+const outboundColumns = createOutboundIssueLineColumns().flatMap((col) =>
+  col.key === 'actualQty'
+    ? [col, { title: '出库重量（kg）', key: 'outboundWeight', width: 124, align: 'right' }]
+    : [col],
+)
 const outboundTableScrollX = getOutboundIssueLineScrollX(outboundColumns)
 
 const inboundLineColumns = createInboundInfoLineColumns({
@@ -2017,7 +2040,7 @@ const purchaseReqColumns = [
   { title: '状态', key: 'docStatus', width: 90, fixed: 'left' },
   { title: '申请单号', key: 'reqNo', width: 160, fixed: 'left' },
   { title: '计划项数', key: 'planItemCount', width: 88, align: 'right' },
-  { title: '计划数量', key: 'plannedQty', width: 100, align: 'right' },
+  { title: '计划数量', key: 'plannedQty', width: 112, align: 'right' },
   { title: '期望到货时间', dataIndex: 'estimatedArrivalDate', width: 120 },
   { title: '预入仓库', dataIndex: 'receivingWarehouse', width: 100, ellipsis: true },
   { title: '来源', key: 'source', width: 100, ellipsis: true },
@@ -2036,7 +2059,7 @@ const purchaseOrderColumns = [
   { title: '采购单号', key: 'orderNo', width: 140 },
   { title: '供应商', key: 'supplier', width: 140, ellipsis: true },
   { title: '采购项数', key: 'purchaseItemCount', width: 88, align: 'right' },
-  { title: '采购数量', key: 'purchaseQty', width: 100, align: 'right' },
+  { title: '采购数量', key: 'purchaseQty', width: 112, align: 'right' },
   { title: '交货日期', dataIndex: 'deliveryDate', width: 110 },
   { title: '采购员', dataIndex: 'purchaser', width: 88 },
   { title: '来源', key: 'source', width: 100, ellipsis: true },
@@ -2062,8 +2085,48 @@ function purchaseOrderQty(row) {
   return (row.lineItems || []).reduce((s, l) => s + (Number(l.purchaseQty) || 0), 0)
 }
 
-function formatPurchaseQty(val) {
-  return formatQty(val)
+function soleUnit(rows, pick) {
+  const units = [
+    ...new Set((rows || []).map((row) => String(pick(row) || '').trim()).filter(Boolean)),
+  ]
+  return units.length === 1 ? units[0] : ''
+}
+
+function linkedSalesUnit(row) {
+  const direct = String(row?.unit || '').trim()
+  if (direct) return direct
+  const lines = order.value?.lineItems || []
+  const code = String(row?.productCode || row?.itemCode || row?.materialCode || '').trim()
+  const lineId = row?.salesLineId
+  const line = lines.find(
+    (item) => (lineId && item.id === lineId) || (code && item.productCode === code),
+  )
+  return line?.unit || ''
+}
+
+function docQtyUnit(row) {
+  return soleUnit(row?.lineItems, (line) => line.unit || line.purchaseUnit)
+}
+
+function deliveryQtyUnit(row) {
+  return soleUnit([...(row?.lineItems || []), ...(row?.scatterShipments || [])], (line) => line.unit)
+}
+
+function formatDeliveryQtyCell(val, row) {
+  const q = formatOutboundQtyInt(val)
+  const u = deliveryQtyUnit(row)
+  return u ? `${q}${u}` : q
+}
+
+function formatLinePreferQty(line) {
+  const text = formatPreferStockTakeQty(line?.preferStockTakeQty)
+  const u = String(line?.unit || '').trim()
+  if (!text || text === '—') return '—'
+  return u ? `${text}${u}` : text
+}
+
+function formatPurchaseQty(val, unit) {
+  return formatQtyUnit(val, unit)
 }
 
 function formatProcurementSource(row) {
@@ -2104,8 +2167,8 @@ function purchaseInboundStatusColor(status) {
 const planColumns = [
   { title: '状态', key: 'orderStatus', width: 96, fixed: 'left' },
   { title: '计划单号', dataIndex: 'orderNo', width: 140, fixed: 'left' },
-  { title: '产品数量', key: 'productQty', width: 96, align: 'right' },
-  { title: '排产数量', key: 'scheduleQty', width: 96, align: 'right' },
+  { title: '产品数量', key: 'productQty', width: 110, align: 'right' },
+  { title: '排产数量', key: 'scheduleQty', width: 110, align: 'right' },
 ]
 
 const planTableScrollX = computed(() =>
@@ -2122,7 +2185,7 @@ const productionWorkOrderSharedColumns = [
   { title: '规格型号', dataIndex: 'specModel', width: 110, ellipsis: true },
   { title: '材质', dataIndex: 'material', width: 88, ellipsis: true },
   { title: '图号', dataIndex: 'drawingNo', width: 100, ellipsis: true },
-  { title: '排产数量', key: 'scheduleQty', width: 96, align: 'right' },
+  { title: '排产数量', key: 'scheduleQty', width: 110, align: 'right' },
   { title: '工作中心', dataIndex: 'workCenter', width: 100, ellipsis: true },
   { title: '创建人', key: 'owner', width: 88 },
   { title: '工艺路线', dataIndex: 'processRouteName', width: 120, ellipsis: true },
@@ -2149,8 +2212,23 @@ function productionPlanScheduleQty(plan) {
   return items.reduce((sum, item) => sum + (Number(item.planQty) || 0), 0)
 }
 
-function formatProductionQty(val) {
-  return formatQty(val)
+function productionPlanUnit(plan) {
+  const items = plan?.workItems || []
+  const direct = soleUnit(items, (item) => item.unit)
+  if (direct) return direct
+  const lines = order.value?.lineItems || []
+  const matched = lines.filter((line) =>
+    items.some(
+      (item) =>
+        (item.salesLineId && item.salesLineId === line.id) ||
+        (item.productCode && item.productCode === line.productCode),
+    ),
+  )
+  return soleUnit(matched, (line) => line.unit)
+}
+
+function formatProductionQty(val, unit) {
+  return formatQtyUnit(val, unit)
 }
 
 function productionPlanStatusColor(status) {
@@ -2191,7 +2269,7 @@ const outsourcingColumns = [
   { title: '图号', key: 'drawingNo', width: 100, ellipsis: true },
   { title: '变体属性', key: 'variantAttr', width: 140, ellipsis: true },
   { title: '供应商', dataIndex: 'supplierName', width: 140, ellipsis: true },
-  { title: '外协数量', key: 'outsourceQty', width: 96, align: 'right' },
+  { title: '外协数量', key: 'outsourceQty', width: 110, align: 'right' },
   { title: '计划时间', key: 'planTime', width: 110 },
   { title: '来源', key: 'source', width: 100, ellipsis: true },
   { title: '来源单号', key: 'sourceOrderNo', width: 140, ellipsis: true },

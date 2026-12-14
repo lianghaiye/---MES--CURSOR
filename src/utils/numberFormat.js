@@ -49,6 +49,14 @@ export function formatQtyWithUnit(val, unit, maxDecimals = 4) {
   return u ? `${q} ${u}` : q
 }
 
+/** 数量紧贴单位，如「12个」「0个」；空数量不带单位 */
+export function formatQtyUnit(val, unit, maxDecimals = 4) {
+  const q = formatQty(val, maxDecimals)
+  const u = String(unit || '').trim()
+  if (q === '—') return '—'
+  return u ? `${q}${u}` : q
+}
+
 /** a-input-number：展示时去掉尾零 */
 export function inputNumberFormatter(value) {
   if (value === '' || value == null) return ''

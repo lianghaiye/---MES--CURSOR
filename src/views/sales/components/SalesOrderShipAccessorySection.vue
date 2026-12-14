@@ -18,7 +18,7 @@
       <span class="hint">
         共 {{ gapSummary.total }} 项
         <template v-if="gapSummary.gapCount">
-          · 缺口 {{ gapSummary.gapCount }} 项 / {{ formatQty(gapSummary.gapQty) }}
+          · 缺口 {{ gapSummary.gapCount }} 项 / {{ formatGapQty() }}
         </template>
       </span>
     </div>
@@ -87,7 +87,7 @@
               style="width: 100px"
               @change="() => onShipQtyChange(record)"
             />
-            <span v-else>{{ formatQty(record.shipQty) }}</span>
+            <span v-else>{{ formatQtyUnit(record.shipQty, record.unit) }}</span>
           </template>
           <template v-else-if="column.key === 'supplyForm'">
             <a-select
@@ -112,12 +112,15 @@
             />
             <span v-else>{{ fulfillmentLabel(record.stockFulfillmentMode) }}</span>
           </template>
+          <template v-else-if="column.key === 'unitQty'">
+            {{ formatQtyUnit(record.unitQty, record.unit) }}
+          </template>
           <template v-else-if="column.key === 'availableStock'">
-            {{ formatQty(record.availableStock ?? record.warehouseStockQty) }}
+            {{ formatQtyUnit(record.availableStock ?? record.warehouseStockQty, record.unit) }}
           </template>
           <template v-else-if="column.key === 'gapQty'">
             <span :class="{ 'gap-warn': Number(record.gapQty) > 0 }">
-              {{ formatQty(record.gapQty) }}
+              {{ formatQtyUnit(record.gapQty, record.unit) }}
             </span>
           </template>
           <template v-else-if="column.key === 'action'">
@@ -495,10 +498,10 @@ const lineColumns = [
   { title: '单位', dataIndex: 'unit', width: 64 },
   { title: '供应型态', key: 'supplyForm', width: 110 },
   { title: '库存履约', key: 'stockFulfillmentMode', width: 168 },
-  { title: '单位用量', dataIndex: 'unitQty', width: 88, align: 'right' },
+  { title: '单位用量', key: 'unitQty', dataIndex: 'unitQty', width: 100, align: 'right' },
   { title: '需求量', key: 'shipQty', width: 110, align: 'right' },
-  { title: '可用库存', key: 'availableStock', width: 96, align: 'right' },
-  { title: '缺口', key: 'gapQty', width: 88, align: 'right' },
+  { title: '可用库存', key: 'availableStock', width: 110, align: 'right' },
+  { title: '缺口', key: 'gapQty', width: 96, align: 'right' },
   { title: '操作', key: 'action', width: 72, align: 'center', fixed: 'right' },
 ]
 
@@ -508,6 +511,19 @@ const displayLineColumns = computed(() =>
 
 function formatQty(val) {
   return formatNumber(val, 4, { empty: '—' })
+}
+
+function formatQtyUnit(val, unit) {
+  const q = formatQty(val)
+  const u = String(unit || '').trim()
+  if (q === '—') return '—'
+  return u ? `${q}${u}` : q
+}
+
+function formatGapQty() {
+  const rows = (props.order?.shipAccessories || []).filter((row) => Number(row.gapQty) > 0)
+  const units = [...new Set(rows.map((row) => String(row.unit || '').trim()).filter(Boolean))]
+  return formatQtyUnit(gapSummary.value.gapQty, units.length === 1 ? units[0] : '')
 }
 
 function ensureList() {
