@@ -1158,6 +1158,25 @@ function goSource() {
     router.push(path)
     return
   }
+  if (
+    record.value?.outboundType === '备件出库' &&
+    (record.value?.spareReqId || record.value?.spareReqNo)
+  ) {
+    const id = record.value.spareReqId
+    if (id) {
+      const path = `/equipment/spare-requisition/${id}`
+      openTab(path, `备件申领 ${record.value.spareReqNo || ''}`.trim())
+      router.push(path)
+      return
+    }
+    const no = record.value.spareReqNo || record.value.sourceOrderNo
+    if (no) {
+      const path = `/equipment/spare-requisition?keyword=${encodeURIComponent(no)}`
+      openTab(path, '备件申领')
+      router.push(path)
+      return
+    }
+  }
   message.info('暂无源单跳转')
 }
 

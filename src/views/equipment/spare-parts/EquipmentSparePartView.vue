@@ -83,6 +83,11 @@
       <TableColumnSettingButton @click="columnDrawerOpen = true" />
     </div>
 
+    <div class="list-table-stack">
+    <a-tabs v-model:active-key="listTab" size="small" class="list-status-tabs">
+      <a-tab-pane key="all" tab="全部" />
+      <a-tab-pane key="archived" tab="已归档" />
+    </a-tabs>
     <div class="table-card">
       <a-table
         :columns="displayColumns"
@@ -103,6 +108,9 @@
           <template v-else-if="column.key === 'code'">
             <a class="link-code" @click.prevent="openDetail(record)">{{ record.code || '—' }}</a>
           </template>
+          <template v-else-if="column.key === 'warehouseStockQty'">
+            {{ displayQty(stockQtyOf(record)) }}
+          </template>
           <template v-else-if="column.key === 'stockAlert'">
             <template v-if="record.stockAlertEnabled">
               {{ displayQty(record.minStockQty != null ? record.minStockQty : record.safeQty) }}
@@ -114,8 +122,24 @@
           <template v-else-if="column.key === 'action'">
             <a-space :size="0">
               <a-button type="link" size="small" @click="openEdit(record)">编辑</a-button>
-              <a-button type="link" size="small" @click="handleToggle(record)">
+              <a-button
+                v-if="listTab !== 'archived'"
+                type="link"
+                size="small"
+                @click="handleToggle(record)"
+              >
                 {{ record.status === '启用' ? '停用' : '启用' }}
+              </a-button>
+              <a-button
+                v-if="listTab !== 'archived'"
+                type="link"
+                size="small"
+                @click="handleArchive(record)"
+              >
+                归档
+              </a-button>
+              <a-button v-else type="link" size="small" @click="handleUnarchive(record)">
+                取消归档
               </a-button>
             </a-space>
           </template>
@@ -124,6 +148,7 @@
           </template>
         </template>
       </a-table>
+    </div>
     </div>
 
     <TableColumnSettingDrawer
@@ -159,8 +184,12 @@ import { useTabs } from '@/composables/useTabs'
 import {
   equipmentSparePartState,
   listEquipmentSpareParts,
+  setEquipmentSparePartArchived,
   setEquipmentSparePartStatus,
 } from '@/store/equipmentSparePartStore'
+import { getWarehouseStockQty } from '@/store/equipmentSpareConsumption'
+import { stockState } from '@/store/stockStore'
+import { SPARE_DEFAULT_WAREHOUSE } from '@/mock/spareRequisitionSeed'
 
 const LIST_PATH = '/equipment/spare-parts'
 const router = useRouter()
@@ -198,6 +227,7 @@ const {
 } = useListFilterSettings('equipment-spare-part-list-filter-v3', filterFieldDefs, { filters })
 
 const applied = ref({ ...filters })
+const listTab = ref('all')
 const tick = ref(0)
 
 const baseColumns = [
@@ -209,23 +239,35 @@ const baseColumns = [
   { title: '规格型号', dataIndex: 'spec', width: 120, ellipsis: true },
   { title: '单位', dataIndex: 'unit', width: 72 },
   { title: '默认仓库', dataIndex: 'defaultWarehouseName', width: 120, ellipsis: true },
+  { title: '仓库现存量', key: 'warehouseStockQty', width: 110, align: 'right' },
   { title: '库存预警', key: 'stockAlert', width: 120, align: 'right' },
   { title: '备注', dataIndex: 'remark', ellipsis: true },
   { title: '创建人', dataIndex: 'creator', width: 90 },
   { title: '创建时间', dataIndex: 'createdAt', width: 160 },
   { title: '更新人', dataIndex: 'updater', width: 90 },
   { title: '更新时间', dataIndex: 'updatedAt', width: 160 },
-  { title: '操作', key: 'action', width: 160, fixed: 'right' },
+  { title: '操作', key: 'action', width: 200, fixed: 'right' },
 ]
 
 const { columnSettings, columnDrawerOpen, displayColumns, tableScrollX, defaultColumnSettings } =
-  useTableColumnSettings('equipment-spare-part-cols-v3', baseColumns, { minScrollX: 1500 })
+  useTableColumnSettings('equipment-spare-part-cols-v4', baseColumns, { minScrollX: 1600 })
 
 const list = computed(() => {
   void tick.value
   void equipmentSparePartState.parts.length
-  return listEquipmentSpareParts(applied.value)
+  void stockState.records.length
+  return listEquipmentSpareParts({
+    ...applied.value,
+    archived: listTab.value === 'archived' ? 'only' : undefined,
+  })
 })
+
+function stockQtyOf(record) {
+  return getWarehouseStockQty(
+    record.code,
+    record.defaultWarehouseName || SPARE_DEFAULT_WAREHOUSE,
+  )
+}
 
 function cell(record, column) {
   const v = record[column.dataIndex]
@@ -273,6 +315,34 @@ function openDetail(record) {
   router.push({ name: 'equipment-spare-parts-detail', params: { id: record.id } })
 }
 
+function handleArchive(record) {
+  Modal.confirm({
+    title: '确认归档该备件？',
+    content: `${record.code} ${record.name}。归档后从「全部」移出，选择器不再列出。`,
+    okText: '归档',
+    okType: 'danger',
+    onOk() {
+      const res = setEquipmentSparePartArchived(record.id, true)
+      if (!res.ok) {
+        message.warning(res.message)
+        return
+      }
+      message.success('已归档')
+      tick.value += 1
+    },
+  })
+}
+
+function handleUnarchive(record) {
+  const res = setEquipmentSparePartArchived(record.id, false)
+  if (!res.ok) {
+    message.warning(res.message)
+    return
+  }
+  message.success('已取消归档')
+  tick.value += 1
+}
+
 function handleToggle(record) {
   const next = record.status === '启用' ? '停用' : '启用'
   const isDisable = next === '停用'
@@ -300,5 +370,28 @@ function handleToggle(record) {
 .link-code {
   color: #1677ff;
   cursor: pointer;
+}
+
+.list-table-stack {
+  display: flex;
+  flex-direction: column;
+}
+
+.list-status-tabs {
+  margin-bottom: 0;
+  background: #fff;
+  border: 1px solid var(--divider, #e5e6eb);
+  border-bottom: none;
+  border-radius: 8px 8px 0 0;
+  padding: 0 12px;
+
+  :deep(.ant-tabs-nav) {
+    margin: 0;
+  }
+}
+
+.list-table-stack .table-card {
+  border-radius: 0 0 8px 8px;
+  border-top: none;
 }
 </style>

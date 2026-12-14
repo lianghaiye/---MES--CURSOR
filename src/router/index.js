@@ -1727,6 +1727,13 @@ const routes = [
         },
       },
       {
+        path: 'equipment/spare-consumption',
+        name: 'equipment-spare-consumption',
+        component: () =>
+          import('@/views/equipment/spare-parts/EquipmentSpareConsumptionView.vue'),
+        meta: { title: '备件消耗情况' },
+      },
+      {
         path: 'equipment/spare-requisition',
         name: 'equipment-spare-requisition',
         component: () =>

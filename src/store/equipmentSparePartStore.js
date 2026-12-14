@@ -60,8 +60,14 @@ export function listEquipmentSpareParts(filters = {}) {
   const category = String(filters.category || '').trim()
   const spec = String(filters.spec || '').trim()
   const keyword = String(filters.keyword || '').trim().toLowerCase()
+  const archivedOnly = filters.archived === 'only'
   return equipmentSparePartState.parts
     .filter((row) => {
+      if (archivedOnly) {
+        if (!row.archived) return false
+      } else if (!filters.includeArchived && row.archived) {
+        return false
+      }
       if (status && row.status !== status) return false
       if (code && !(row.code || '').includes(code)) return false
       if (name && !(row.name || '').includes(name)) return false
@@ -106,11 +112,11 @@ export function getEquipmentSparePartByCode(code) {
 export function listEnabledSparePartOptions(extraIds = []) {
   const extra = new Set((extraIds || []).filter(Boolean))
   return equipmentSparePartState.parts
-    .filter((p) => p.status === '启用' || extra.has(p.id))
+    .filter((p) => extra.has(p.id) || (!p.archived && p.status === '启用'))
     .map((p) => ({
       value: p.id,
       label: formatSparePartLabel(p),
-      disabled: p.status !== '启用',
+      disabled: !!p.archived || p.status !== '启用',
       part: p,
     }))
 }
@@ -173,6 +179,8 @@ export function addEquipmentSparePart(payload = {}, operator = 'admin1') {
     minStockQty: payload.stockAlertEnabled ? minStockQty : null,
     safeQty: payload.stockAlertEnabled ? minStockQty : null,
     remark: String(payload.remark || '').trim(),
+    archived: !!payload.archived,
+    archivedAt: payload.archivedAt || '',
     status: payload.status || '启用',
     creator: operator,
     createdAt: now,
@@ -250,12 +258,26 @@ export function updateEquipmentSparePart(id, payload = {}, operator = 'admin1') 
     minStockQty: stockAlertEnabled ? minStockQty : null,
     safeQty: stockAlertEnabled ? minStockQty : null,
     remark: payload.remark != null ? String(payload.remark).trim() : prev.remark,
+    archived: payload.archived != null ? !!payload.archived : !!prev.archived,
+    archivedAt: payload.archivedAt != null ? payload.archivedAt : prev.archivedAt || '',
     status: payload.status != null ? payload.status : prev.status,
     updater: operator,
     updatedAt: nowText(),
   }
   persist()
   return { ok: true, part: equipmentSparePartState.parts[idx] }
+}
+
+/** 归档 / 取消归档（保留台账，选择器不再列出） */
+export function setEquipmentSparePartArchived(id, archived, operator = 'admin1') {
+  const prev = getEquipmentSparePartById(id)
+  if (!prev) return { ok: false, message: '备件不存在' }
+  const on = !!archived
+  return updateEquipmentSparePart(
+    id,
+    { archived: on, archivedAt: on ? nowText() : '' },
+    operator,
+  )
 }
 
 /** 启用 / 停用 */

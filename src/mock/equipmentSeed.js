@@ -1743,6 +1743,8 @@ export function normalizeDevice(row = {}) {
     workshop: row.workshop || '',
     location: row.location || '',
     status: row.status || EQUIPMENT_STATUS.IN_USE,
+    archived: !!row.archived,
+    archivedAt: row.archivedAt || '',
     responsible: row.responsible || '',
     manufacturer: row.manufacturer || '',
     installDate: row.installDate || '',

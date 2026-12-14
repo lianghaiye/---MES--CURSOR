@@ -16,6 +16,8 @@
               </a-tag>
             </div>
             <a-space :size="8">
+              <a-button size="small" @click="goStockDetail">查看库存明细</a-button>
+              <a-button size="small" @click="goConsumption">备件消耗情况</a-button>
               <a-button type="primary" size="small" @click="handleEdit">编辑</a-button>
               <a-button size="small" @click="handleBack">返回列表</a-button>
             </a-space>
@@ -50,6 +52,10 @@
             </a-table>
           </DetailSectionCard>
 
+          <DetailSectionCard title="库存信息">
+            <DetailInfoGrid :fields="stockFields" flush />
+          </DetailSectionCard>
+
           <DetailSectionCard title="预警信息">
             <DetailInfoGrid :fields="alertFields" flush />
           </DetailSectionCard>
@@ -72,6 +78,13 @@ import DetailInfoGrid from '@/views/product-process/components/DetailInfoGrid.vu
 import { openCreateTab } from '@/utils/openCreateTab'
 import { useTabs } from '@/composables/useTabs'
 import { getEquipmentSparePartById } from '@/store/equipmentSparePartStore'
+import {
+  getWarehouseStockQty,
+  getWarehouseStockTotalByItemCode,
+  listSpareConsumptionSummary,
+} from '@/store/equipmentSpareConsumption'
+import { SPARE_DEFAULT_WAREHOUSE } from '@/mock/spareRequisitionSeed'
+import { stockState } from '@/store/stockStore'
 import { calcPurchasePriceInclTax } from '@/utils/purchaseSuppliers'
 
 const LIST_PATH = '/equipment/spare-parts'
@@ -139,6 +152,42 @@ const supplierColumns = [
   { title: '供货期(天)', dataIndex: 'leadTimeDays', key: 'leadTimeDays', width: 110 },
 ]
 
+const stockFields = computed(() => {
+  const row = record.value
+  if (!row) return []
+  void stockState.records.length
+  const wh = row.defaultWarehouseName || SPARE_DEFAULT_WAREHOUSE
+  const summary = listSpareConsumptionSummary({}).find((r) => r.id === row.id)
+  return [
+    { key: 'warehouse', label: '默认仓库', value: display(wh) },
+    {
+      key: 'warehouseStockQty',
+      label: '仓库现存量',
+      value: displayQty(getWarehouseStockQty(row.code, wh)),
+    },
+    {
+      key: 'warehouseStockTotal',
+      label: '各仓合计',
+      value: displayQty(getWarehouseStockTotalByItemCode(row.code)),
+    },
+    {
+      key: 'confirmedOutboundQty',
+      label: '已申领出库',
+      value: displayQty(summary?.confirmedOutboundQty ?? 0),
+    },
+    {
+      key: 'approvedPendingOutboundQty',
+      label: '申领待出库',
+      value: displayQty(summary?.approvedPendingOutboundQty ?? 0),
+    },
+    {
+      key: 'repairConsumedQty',
+      label: '维修登记消耗',
+      value: displayQty(summary?.repairConsumedQty ?? 0),
+    },
+  ]
+})
+
 const alertFields = computed(() => {
   const row = record.value
   if (!row) return []
@@ -159,6 +208,24 @@ const alertFields = computed(() => {
     },
   ]
 })
+
+function goStockDetail() {
+  const code = record.value?.code || ''
+  const path = code
+    ? `/inventory/stock-detail?itemCode=${encodeURIComponent(code)}`
+    : '/inventory/stock-detail'
+  openTab(path, '库存明细')
+  router.push(path)
+}
+
+function goConsumption() {
+  const code = record.value?.code || ''
+  const path = code
+    ? `/equipment/spare-consumption?keyword=${encodeURIComponent(code)}`
+    : '/equipment/spare-consumption'
+  openTab(path, '备件消耗情况')
+  router.push(path)
+}
 
 function display(v) {
   return v != null && String(v).trim() !== '' ? String(v) : '—'
@@ -209,30 +276,16 @@ watch(
 .eq-spare-detail-page {
   margin: -12px;
   padding: 12px;
-  height: calc(var(--vh-z, 100vh) - 112px);
-  max-height: calc(var(--vh-z, 100vh) - 112px);
-  min-height: 0;
+  min-height: calc(var(--vh-z, 100vh) - 112px);
   background: var(--page-bg, #f0f2f5);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
   box-sizing: border-box;
-
-  :deep(.ant-spin-nested-loading),
-  :deep(.ant-spin-container) {
-    flex: 1;
-    min-height: 0;
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-  }
 }
 
 .detail-sticky-bar {
-  flex-shrink: 0;
   position: sticky;
   top: 0;
   z-index: 30;
+  margin-bottom: 8px;
   background: var(--page-bg, #f0f2f5);
 }
 
@@ -240,12 +293,13 @@ watch(
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 48px;
+  gap: 12px;
   min-height: 48px;
-  padding: 0 16px;
+  padding: 8px 16px;
   box-sizing: border-box;
   background: #fff;
-  border-bottom: 1px solid #f0f0f0;
+  border-radius: 8px;
+  border-bottom: 1px solid var(--divider, #e5e6eb);
 }
 
 .header-left {
@@ -267,13 +321,10 @@ watch(
 }
 
 .tab-body {
-  flex: 1;
-  min-height: 0;
-  padding: 8px 12px 16px;
-  overflow: auto;
   display: flex;
   flex-direction: column;
   gap: 8px;
+  padding-bottom: 8px;
 }
 
 .detail-sub-table {

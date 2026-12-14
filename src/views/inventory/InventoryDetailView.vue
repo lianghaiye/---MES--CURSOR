@@ -1908,6 +1908,17 @@ watch(
   },
   { immediate: true },
 )
+
+watch(
+  () => route.query.itemCode,
+  (code) => {
+    if (!code) return
+    viewTab.value = 'ledger'
+    filters.itemCode = String(code)
+    appliedFilters.value = { ...filters }
+  },
+  { immediate: true },
+)
 </script>
 
 <style scoped>

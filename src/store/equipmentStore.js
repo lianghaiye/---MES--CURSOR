@@ -220,7 +220,7 @@ export function listCategorySelectOptions() {
  * 完好率 = 在用 / (总数 - 报废)；今日任务含点检+保养
  */
 export function getEquipmentOverview() {
-  const devices = equipmentState.devices
+  const devices = equipmentState.devices.filter((d) => !d.archived)
   const today = dayjs().format('YYYY-MM-DD')
   const inUse = devices.filter((d) => d.status === EQUIPMENT_STATUS.IN_USE).length
   const idle = devices.filter((d) => d.status === EQUIPMENT_STATUS.IDLE).length
@@ -398,7 +398,14 @@ export function listDevices(filters = {}) {
   const responsible = String(filters.responsible || '').trim()
   const status = filters.status
   const category = filters.category
+  /** archived: 'only' 仅已归档；默认排除已归档 */
+  const archivedOnly = filters.archived === 'only'
   return equipmentState.devices.filter((d) => {
+    if (archivedOnly) {
+      if (!d.archived) return false
+    } else if (!filters.includeArchived && d.archived) {
+      return false
+    }
     if (
       code &&
       !String(d.code || '')
@@ -581,10 +588,8 @@ export function updateDevice(id, payload = {}, operator = 'admin1') {
   return { ok: true, device: row }
 }
 
-export function deleteDevice(id) {
-  const idx = equipmentState.devices.findIndex((d) => d.id === id)
-  if (idx < 0) return { ok: false, message: '设备不存在' }
-  const linked =
+function deviceHasOpenWork(id) {
+  return (
     listCheckOrderLines().some(
       (t) => t.deviceId === id && t.status === INSPECTION_TASK_STATUS.PENDING,
     ) ||
@@ -592,9 +597,37 @@ export function deleteDevice(id) {
       (t) => t.deviceId === id && t.status === MAINTAIN_ORDER_STATUS.PENDING,
     ) ||
     equipmentState.repairOrders.some((t) => t.deviceId === id && t.status !== REPAIR_STATUS.CLOSED)
-  if (linked) return { ok: false, message: '存在未完成的点检/保养/维修任务，无法删除' }
-  equipmentState.devices.splice(idx, 1)
-  return { ok: true }
+  )
+}
+
+/** 归档设备：保留台账，从「全部」与后续任务生成中退出 */
+export function archiveDevice(id, operator = 'admin1') {
+  const row = getDeviceById(id)
+  if (!row) return { ok: false, message: '设备不存在' }
+  if (row.archived) return { ok: true, device: row }
+  if (deviceHasOpenWork(id)) {
+    return { ok: false, message: '存在未完成的点检/保养/维修任务，无法归档' }
+  }
+  row.archived = true
+  row.archivedAt = nowText()
+  row.updater = operator
+  row.updatedAt = nowText()
+  return { ok: true, device: row }
+}
+
+export function unarchiveDevice(id, operator = 'admin1') {
+  const row = getDeviceById(id)
+  if (!row) return { ok: false, message: '设备不存在' }
+  row.archived = false
+  row.archivedAt = ''
+  row.updater = operator
+  row.updatedAt = nowText()
+  return { ok: true, device: row }
+}
+
+/** @deprecated 改为归档，不再物理删除 */
+export function deleteDevice(id) {
+  return archiveDevice(id)
 }
 
 /* ---------- 点检标准 ---------- */
@@ -1580,7 +1613,7 @@ function generateCheckTasksForToday(bizScope, operator = 'admin1', opts = {}) {
   const pairs = []
   list.forEach((std) => {
     let devices = equipmentState.devices.filter((d) => {
-      if (d.status === EQUIPMENT_STATUS.SCRAPPED) return false
+      if (d.archived || d.status === EQUIPMENT_STATUS.SCRAPPED) return false
       if (!isPatrol && d.inspPlanId) return d.inspPlanId === std.id
       if (std.scopeType || (std.objects && std.objects.length)) {
         return equipmentPlanMatchesDevice(std, d)
@@ -3255,7 +3288,7 @@ export function generateMaintainOrdersFromPlans(operator = 'admin1', deviceIdsOr
     }
     if (!items.length) return
     let devices = equipmentState.devices.filter((d) => {
-      if (d.status === EQUIPMENT_STATUS.SCRAPPED) return false
+      if (d.archived || d.status === EQUIPMENT_STATUS.SCRAPPED) return false
       if (d.mainPlanId) return d.mainPlanId === plan.id
       if (plan.scopeType || (plan.objects && plan.objects.length)) {
         return equipmentPlanMatchesDevice(plan, d)

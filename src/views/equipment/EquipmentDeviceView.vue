@@ -95,6 +95,11 @@
       </a-space>
     </div>
 
+    <div class="list-table-stack">
+    <a-tabs v-model:active-key="listTab" size="small" class="list-status-tabs" @change="onListTabChange">
+      <a-tab-pane key="all" tab="全部" />
+      <a-tab-pane key="archived" tab="已归档" />
+    </a-tabs>
     <div class="table-card">
       <a-table
         :columns="displayColumns"
@@ -121,9 +126,17 @@
             <a-space :size="0">
               <a-button type="link" size="small" @click="openEdit(record)">编辑</a-button>
               <a-button type="link" size="small" @click="openQr(record)">二维码</a-button>
-              <a-button type="link" size="small" danger @click="handleDelete(record)"
-                >删除</a-button
+              <a-button
+                v-if="listTab !== 'archived'"
+                type="link"
+                size="small"
+                @click="handleArchive(record)"
               >
+                归档
+              </a-button>
+              <a-button v-else type="link" size="small" @click="handleUnarchive(record)">
+                取消归档
+              </a-button>
             </a-space>
           </template>
           <template v-else>
@@ -141,6 +154,7 @@
           :show-total="(t) => `共 ${t} 条`"
         />
       </div>
+    </div>
     </div>
 
     <DeviceFormModal v-model:open="modalOpen" :record="editRecord" @saved="tick++" />
@@ -170,10 +184,11 @@ import { useListFilterSettings } from '@/composables/useListFilterSettings'
 import { useTableColumnSettings } from '@/composables/useTableColumnSettings'
 import { EQUIPMENT_STATUS, EQUIPMENT_STATUS_OPTIONS } from '@/mock/equipmentSeed'
 import {
-  deleteDevice,
+  archiveDevice,
   equipmentState,
   listCategorySelectOptions,
   listDevices,
+  unarchiveDevice,
 } from '@/store/equipmentStore'
 import DeviceFormModal from './components/DeviceFormModal.vue'
 import DeviceQrModal from './components/DeviceQrModal.vue'
@@ -214,6 +229,7 @@ const {
 } = useListFilterSettings('equipment-device-list-filter-v3', filterFieldDefs, { filters })
 
 const applied = ref({ ...filters })
+const listTab = ref('all')
 const pagination = reactive({ current: 1, pageSize: 20 })
 const tick = ref(0)
 const modalOpen = ref(false)
@@ -280,7 +296,10 @@ function openQrPrint() {
 const filteredList = computed(() => {
   void tick.value
   void equipmentState.devices.length
-  return listDevices(applied.value)
+  return listDevices({
+    ...applied.value,
+    archived: listTab.value === 'archived' ? 'only' : undefined,
+  })
 })
 
 const pagedList = computed(() => {
@@ -351,23 +370,38 @@ function openEdit(record) {
   modalOpen.value = true
 }
 
-function handleDelete(record) {
+function onListTabChange() {
+  pagination.current = 1
+  selectedRowKeys.value = []
+}
+
+function handleArchive(record) {
   Modal.confirm({
-    title: '确认删除该设备？',
-    content: `${record.code} ${record.name}`,
-    okText: '删除',
+    title: '确认归档该设备？',
+    content: `${record.code} ${record.name}。归档后从「全部」移出，可在「已归档」查看。`,
+    okText: '归档',
     okType: 'danger',
     onOk() {
-      const res = deleteDevice(record.id)
+      const res = archiveDevice(record.id)
       if (!res.ok) {
         message.warning(res.message)
         return
       }
-      message.success('已删除')
+      message.success('已归档')
       selectedRowKeys.value = selectedRowKeys.value.filter((id) => id !== record.id)
       tick.value += 1
     },
   })
+}
+
+function handleUnarchive(record) {
+  const res = unarchiveDevice(record.id)
+  if (!res.ok) {
+    message.warning(res.message)
+    return
+  }
+  message.success('已取消归档')
+  tick.value += 1
 }
 </script>
 
@@ -377,5 +411,28 @@ function handleDelete(record) {
 .link-code {
   color: #1677ff;
   cursor: pointer;
+}
+
+.list-table-stack {
+  display: flex;
+  flex-direction: column;
+}
+
+.list-status-tabs {
+  margin-bottom: 0;
+  background: #fff;
+  border: 1px solid var(--divider, #e5e6eb);
+  border-bottom: none;
+  border-radius: 8px 8px 0 0;
+  padding: 0 12px;
+
+  :deep(.ant-tabs-nav) {
+    margin: 0;
+  }
+}
+
+.list-table-stack .table-card {
+  border-radius: 0 0 8px 8px;
+  border-top: none;
 }
 </style>
