@@ -337,6 +337,7 @@ function openPurchaseOrder() {
   position: sticky;
   top: 0;
   z-index: 30;
+  margin-bottom: 8px;
   background: var(--page-bg, #f0f2f5);
 }
 
@@ -370,9 +371,7 @@ function openPurchaseOrder() {
 }
 
 .tab-body {
-  flex: 1;
-  padding: 8px 12px 16px;
-  overflow: auto;
+  padding: 8px 12px 12px;
 }
 
 .section-card {

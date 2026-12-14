@@ -470,19 +470,15 @@ function handleCancel() {
 .contract-change-detail-page {
   margin: -12px;
   padding: 12px;
-  height: calc(var(--vh-z, 100vh) - 112px);
-  max-height: calc(var(--vh-z, 100vh) - 112px);
-  min-height: 0;
+  min-height: calc(var(--vh-z, 100vh) - 112px);
   background: var(--page-bg, #f0f2f5);
   display: flex;
   flex-direction: column;
-  overflow: hidden;
 
   :deep(.ant-spin-nested-loading),
   :deep(.ant-spin-container) {
     flex: 1;
     min-height: 0;
-    height: 100%;
     display: flex;
     flex-direction: column;
   }
@@ -493,6 +489,7 @@ function handleCancel() {
   position: sticky;
   top: 0;
   z-index: 30;
+  margin-bottom: 8px;
   background: var(--page-bg, #f0f2f5);
 }
 
@@ -526,10 +523,7 @@ function handleCancel() {
 }
 
 .tab-body {
-  flex: 1;
-  min-height: 0;
-  padding: 8px 12px 16px;
-  overflow: auto;
+  padding: 8px 12px 12px;
 }
 
 .service-content-block {

@@ -452,7 +452,6 @@ function confirmDelete() {
   background: #fff;
   padding: 12px;
   border-radius: 0 0 4px 4px;
-  flex: 1;
 }
 
 .link {

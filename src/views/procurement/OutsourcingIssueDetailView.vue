@@ -341,11 +341,10 @@ function goOutsourcingOrder() {
 .outsourcing-issue-detail-page {
   margin: -12px;
   padding: 12px;
-  height: calc(var(--vh-z, 100vh) - 56px - 40px - 24px);
+  min-height: calc(var(--vh-z, 100vh) - 56px - 40px - 24px);
   background: var(--page-bg, #f0f2f5);
   display: flex;
   flex-direction: column;
-  overflow: hidden;
 }
 
 .detail-sticky-bar {
@@ -353,6 +352,7 @@ function goOutsourcingOrder() {
   position: sticky;
   top: 0;
   z-index: 30;
+  margin-bottom: 8px;
   background: var(--page-bg, #f0f2f5);
 }
 
@@ -389,9 +389,6 @@ function goOutsourcingOrder() {
 
 .page-body,
 .tab-body {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
   padding: 12px;
 }
 
