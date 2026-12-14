@@ -2,26 +2,37 @@
   <div class="design-task-detail-page">
     <a-spin :spinning="loading">
       <template v-if="task">
-        <div class="page-header">
-          <div class="header-left">
-            <span class="order-no">{{ task.taskNo }}</span>
-            <a-tag :color="designTaskStatusColor(task.status)">{{ task.status }}</a-tag>
-            <a-tag v-if="isBomOnly" color="cyan">补BOM</a-tag>
+        <div class="detail-sticky-bar">
+          <div class="page-header">
+            <div class="header-left">
+              <span class="order-no">{{ task.taskNo }}</span>
+              <a-tag :color="designTaskStatusColor(task.status)">{{ task.status }}</a-tag>
+              <a-tag v-if="isBomOnly" color="cyan">补BOM</a-tag>
+            </div>
+            <a-space :size="8" class="header-actions">
+              <a-button
+                v-if="canStartDesign || canOpenDraft"
+                type="primary"
+                size="small"
+                @click="openEbomDesign"
+              >
+                {{ canOpenDraft ? '打开草稿' : isBomOnly ? '补BOM' : '设计' }}
+              </a-button>
+              <a-button size="small" @click="handleBack">返回列表</a-button>
+            </a-space>
           </div>
-          <a-space :size="8" class="header-actions">
-            <a-button
-              v-if="canStartDesign || canOpenDraft"
-              type="primary"
-              size="small"
-              @click="openEbomDesign"
+          <div class="detail-tabs-wrap">
+            <a-tabs
+              v-model:active-key="activeTab"
+              class="detail-tabs detail-tabs-pill detail-tabs-pill--nav-only"
             >
-              {{ canOpenDraft ? '打开草稿' : isBomOnly ? '补BOM' : '设计' }}
-            </a-button>
-            <a-button size="small" @click="handleBack">返回列表</a-button>
-          </a-space>
+              <a-tab-pane key="basic" tab="基本信息" />
+              <a-tab-pane key="operationLog" :tab="`操作日志 (${operationLogCount})`" />
+            </a-tabs>
+          </div>
         </div>
 
-        <div class="page-body">
+        <div v-show="activeTab === 'basic'" class="page-body">
           <aside class="left-panel" :style="{ width: `${leftPanelWidth}px` }">
             <BomTreePanel
               v-if="flatNodes.length"
@@ -168,6 +179,9 @@
             </DetailSectionCard>
           </main>
         </div>
+        <div v-if="activeTab === 'operationLog'" class="tab-body">
+          <DetailOperationLogTab :record="task" doc-label="设计任务" />
+        </div>
       </template>
       <a-empty v-else-if="!loading" description="未找到该设计任务" />
     </a-spin>
@@ -180,6 +194,8 @@ export default { name: 'DesignTaskDetailView' }
 
 <script setup>
 import DetailSectionCard from '@/components/DetailSectionCard.vue'
+import DetailOperationLogTab from '@/components/DetailOperationLogTab.vue'
+import { ensureDocumentOperationLogs } from '@/utils/documentOperationLog'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
@@ -378,6 +394,11 @@ onUnmounted(() => {
   document.removeEventListener('mousemove', onResizeMouseMove)
   document.removeEventListener('mouseup', onResizeMouseUp)
 })
+
+const activeTab = ref('basic')
+const operationLogCount = computed(
+  () => ensureDocumentOperationLogs(task.value, { docLabel: '设计任务' }).length,
+)
 </script>
 
 <style lang="less" scoped>
@@ -662,5 +683,23 @@ onUnmounted(() => {
   .info-card {
     max-height: none;
   }
+}
+
+/* 操作日志 Tab：sticky 页头 + 胶囊 Tab */
+.detail-sticky-bar {
+  flex-shrink: 0;
+  position: sticky;
+  top: 0;
+  z-index: 30;
+}
+
+.detail-sticky-bar .detail-tabs-wrap {
+  border-radius: 0 0 8px 8px;
+}
+
+.tab-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
 }
 </style>

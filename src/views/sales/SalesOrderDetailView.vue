@@ -100,6 +100,7 @@
               <a-tab-pane key="invoice" :tab="`开票信息 (${invoiceLedgerCount})`" />
               <a-tab-pane key="industrial-label" :tab="`工业标识 (${industrialLabelSnCount})`" />
               <a-tab-pane key="approval" tab="审批信息" />
+          <a-tab-pane key="operationLog" :tab="`操作日志 (${operationLogCount})`" />
             </a-tabs>
           </div>
         </div>
@@ -1093,6 +1094,12 @@
           <template v-else-if="activeTab === 'approval'">
             <SalesApprovalInfoPanel :order="order" :change-groups="priceChangeApprovalGroups" />
           </template>
+
+          <DetailOperationLogTab
+            v-else-if="activeTab === 'operationLog'"
+            :record="order"
+            doc-label="销售订单"
+          />
         </div>
       </template>
 
@@ -1245,6 +1252,8 @@ export default { name: 'SalesOrderDetailView' }
 
 <script setup>
 import DetailSectionCard from '@/components/DetailSectionCard.vue'
+import DetailOperationLogTab from '@/components/DetailOperationLogTab.vue'
+import { ensureDocumentOperationLogs } from '@/utils/documentOperationLog'
 import { formatQty } from '@/utils/numberFormat'
 import { normalizeProcurementDocSource } from '@/constants/procurementDocSource'
 import { computed, onActivated, ref, watch } from 'vue'
@@ -1418,6 +1427,9 @@ const priceChangeRecords = computed(() => {
   return listPriceChangesByOrderId(order.value?.id)
 })
 const priceChangeCount = computed(() => priceChangeRecords.value.length)
+const operationLogCount = computed(
+  () => ensureDocumentOperationLogs(order.value, { docLabel: '销售订单' }).length,
+)
 const priceChangeApprovalGroups = computed(() =>
   buildPriceChangeApprovalGroups(priceChangeRecords.value),
 )

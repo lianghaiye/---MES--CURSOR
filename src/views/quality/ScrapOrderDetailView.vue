@@ -2,140 +2,160 @@
   <div class="scrap-detail-page">
     <a-spin :spinning="loading">
       <template v-if="record">
-        <div class="page-header">
-          <div class="header-left">
-            <span class="page-title">{{ record.scrapNo }}</span>
-            <a-tag :color="auditStatusColor(record.auditStatus)">{{ record.auditStatus }}</a-tag>
-            <a-tag :color="replenishStatusColor(record.replenishStatus)">
-              {{ record.replenishStatus }}
-            </a-tag>
+        <div class="detail-sticky-bar">
+          <div class="page-header">
+            <div class="header-left">
+              <span class="page-title">{{ record.scrapNo }}</span>
+              <a-tag :color="auditStatusColor(record.auditStatus)">{{ record.auditStatus }}</a-tag>
+              <a-tag :color="replenishStatusColor(record.replenishStatus)">
+                {{ record.replenishStatus }}
+              </a-tag>
+            </div>
+            <a-space>
+              <a-button
+                v-if="record.auditStatus === '待审核'"
+                type="primary"
+                size="small"
+                @click="auditOpen = true"
+              >
+                审批
+              </a-button>
+              <a-button
+                v-if="canReplenish(record)"
+                type="primary"
+                size="small"
+                @click="replenishOpen = true"
+              >
+                补料
+              </a-button>
+            </a-space>
           </div>
-          <a-space>
-            <a-button
-              v-if="record.auditStatus === '待审核'"
-              type="primary"
-              size="small"
-              @click="auditOpen = true"
+          <div class="detail-tabs-wrap">
+            <a-tabs
+              v-model:active-key="activeTab"
+              class="detail-tabs detail-tabs-pill detail-tabs-pill--nav-only"
             >
-              审批
-            </a-button>
-            <a-button
-              v-if="canReplenish(record)"
-              type="primary"
-              size="small"
-              @click="replenishOpen = true"
-            >
-              补料
-            </a-button>
-          </a-space>
+              <a-tab-pane key="basic" tab="基本信息" />
+              <a-tab-pane key="operationLog" :tab="`操作日志 (${operationLogCount})`" />
+            </a-tabs>
+          </div>
         </div>
 
-        <DetailSectionCard title="基础信息">
-          <a-descriptions :column="3" size="small" bordered class="basic-desc">
-            <a-descriptions-item label="报废单号">{{ record.scrapNo }}</a-descriptions-item>
-            <a-descriptions-item label="来源工单">{{
-              record.workOrderNo || '—'
-            }}</a-descriptions-item>
-            <a-descriptions-item label="车间">{{ record.workshop || '—' }}</a-descriptions-item>
-            <a-descriptions-item label="报工人">{{ record.reportedBy || '—' }}</a-descriptions-item>
-            <a-descriptions-item label="报工时间">{{
-              record.reportedAt || '—'
-            }}</a-descriptions-item>
-            <a-descriptions-item label="报废成本">{{
-              formatMoney(record.costAmount)
-            }}</a-descriptions-item>
-            <a-descriptions-item label="报废原因">{{
-              record.scrapReason || '—'
-            }}</a-descriptions-item>
-            <a-descriptions-item label="补料方式">{{
-              record.replenishMethod || '—'
-            }}</a-descriptions-item>
-            <a-descriptions-item label="处理方式">{{
-              record.processMethod || '—'
-            }}</a-descriptions-item>
-            <a-descriptions-item label="处理结果">{{
-              record.processResult || '—'
-            }}</a-descriptions-item>
-            <a-descriptions-item label="审核人">{{ record.auditor || '—' }}</a-descriptions-item>
-            <a-descriptions-item label="审核时间">{{
-              record.auditedAt || '—'
-            }}</a-descriptions-item>
-            <a-descriptions-item label="审批意见" :span="3">
-              {{ record.auditComment || '—' }}
-            </a-descriptions-item>
-          </a-descriptions>
-        </DetailSectionCard>
+        <div class="tab-body">
+          <template v-if="activeTab === 'basic'">
+            <DetailSectionCard title="基础信息">
+              <a-descriptions :column="3" size="small" bordered class="basic-desc">
+                <a-descriptions-item label="报废单号">{{ record.scrapNo }}</a-descriptions-item>
+                <a-descriptions-item label="来源工单">{{
+                  record.workOrderNo || '—'
+                }}</a-descriptions-item>
+                <a-descriptions-item label="车间">{{ record.workshop || '—' }}</a-descriptions-item>
+                <a-descriptions-item label="报工人">{{ record.reportedBy || '—' }}</a-descriptions-item>
+                <a-descriptions-item label="报工时间">{{
+                  record.reportedAt || '—'
+                }}</a-descriptions-item>
+                <a-descriptions-item label="报废成本">{{
+                  formatMoney(record.costAmount)
+                }}</a-descriptions-item>
+                <a-descriptions-item label="报废原因">{{
+                  record.scrapReason || '—'
+                }}</a-descriptions-item>
+                <a-descriptions-item label="补料方式">{{
+                  record.replenishMethod || '—'
+                }}</a-descriptions-item>
+                <a-descriptions-item label="处理方式">{{
+                  record.processMethod || '—'
+                }}</a-descriptions-item>
+                <a-descriptions-item label="处理结果">{{
+                  record.processResult || '—'
+                }}</a-descriptions-item>
+                <a-descriptions-item label="审核人">{{ record.auditor || '—' }}</a-descriptions-item>
+                <a-descriptions-item label="审核时间">{{
+                  record.auditedAt || '—'
+                }}</a-descriptions-item>
+                <a-descriptions-item label="审批意见" :span="3">
+                  {{ record.auditComment || '—' }}
+                </a-descriptions-item>
+              </a-descriptions>
+            </DetailSectionCard>
 
-        <DetailSectionCard title="报废明细">
-          <a-table
-            :columns="scrapLineCols"
-            :data-source="scrapLines"
-            row-key="id"
-            size="small"
-            bordered
-            :pagination="false"
-            :scroll="{ x: 1100 }"
-          >
-            <template #bodyCell="{ column, record: line }">
-              <template v-if="column.key === 'costAmount'">
-                {{ formatMoney(line.costAmount) }}
-              </template>
-              <template v-else>
-                {{ line[column.dataIndex] ?? '—' }}
-              </template>
-            </template>
-          </a-table>
-        </DetailSectionCard>
+            <DetailSectionCard title="报废明细">
+              <a-table
+                :columns="scrapLineCols"
+                :data-source="scrapLines"
+                row-key="id"
+                size="small"
+                bordered
+                :pagination="false"
+                :scroll="{ x: 1100 }"
+              >
+                <template #bodyCell="{ column, record: line }">
+                  <template v-if="column.key === 'costAmount'">
+                    {{ formatMoney(line.costAmount) }}
+                  </template>
+                  <template v-else>
+                    {{ line[column.dataIndex] ?? '—' }}
+                  </template>
+                </template>
+              </a-table>
+            </DetailSectionCard>
 
-        <DetailSectionCard title="补料单明细">
-          <a-table
-            :columns="replenishCols"
-            :data-source="replenishRows"
-            row-key="id"
-            size="small"
-            bordered
-            :pagination="false"
-            :scroll="{ x: 900 }"
-          >
-            <template #emptyText>
-              <span class="table-empty-text">暂无补料单</span>
-            </template>
-            <template #bodyCell="{ column, record: row }">
-              <template v-if="column.key === 'docNo'">
-                <a v-if="row.route" class="link-code" @click="goLink(row)">{{ row.docNo }}</a>
-                <span v-else>{{ row.docNo || '—' }}</span>
-              </template>
-              <template v-else>
-                {{ row[column.dataIndex] ?? '—' }}
-              </template>
-            </template>
-          </a-table>
-        </DetailSectionCard>
+            <DetailSectionCard title="补料单明细">
+              <a-table
+                :columns="replenishCols"
+                :data-source="replenishRows"
+                row-key="id"
+                size="small"
+                bordered
+                :pagination="false"
+                :scroll="{ x: 900 }"
+              >
+                <template #emptyText>
+                  <span class="table-empty-text">暂无补料单</span>
+                </template>
+                <template #bodyCell="{ column, record: row }">
+                  <template v-if="column.key === 'docNo'">
+                    <a v-if="row.route" class="link-code" @click="goLink(row)">{{ row.docNo }}</a>
+                    <span v-else>{{ row.docNo || '—' }}</span>
+                  </template>
+                  <template v-else>
+                    {{ row[column.dataIndex] ?? '—' }}
+                  </template>
+                </template>
+              </a-table>
+            </DetailSectionCard>
 
-        <DetailSectionCard title="处置明细">
-          <a-table
-            :columns="disposalCols"
-            :data-source="disposalRows"
-            row-key="id"
-            size="small"
-            bordered
-            :pagination="false"
-            :scroll="{ x: 900 }"
-          >
-            <template #emptyText>
-              <span class="table-empty-text">暂无处置记录</span>
-            </template>
-            <template #bodyCell="{ column, record: row }">
-              <template v-if="column.key === 'docNo'">
-                <a v-if="row.route" class="link-code" @click="goLink(row)">{{ row.docNo }}</a>
-                <span v-else>{{ row.docNo || '—' }}</span>
-              </template>
-              <template v-else>
-                {{ row[column.dataIndex] ?? '—' }}
-              </template>
-            </template>
-          </a-table>
-        </DetailSectionCard>
+            <DetailSectionCard title="处置明细">
+              <a-table
+                :columns="disposalCols"
+                :data-source="disposalRows"
+                row-key="id"
+                size="small"
+                bordered
+                :pagination="false"
+                :scroll="{ x: 900 }"
+              >
+                <template #emptyText>
+                  <span class="table-empty-text">暂无处置记录</span>
+                </template>
+                <template #bodyCell="{ column, record: row }">
+                  <template v-if="column.key === 'docNo'">
+                    <a v-if="row.route" class="link-code" @click="goLink(row)">{{ row.docNo }}</a>
+                    <span v-else>{{ row.docNo || '—' }}</span>
+                  </template>
+                  <template v-else>
+                    {{ row[column.dataIndex] ?? '—' }}
+                  </template>
+                </template>
+              </a-table>
+            </DetailSectionCard>
+          </template>
+          <DetailOperationLogTab
+            v-else-if="activeTab === 'operationLog'"
+            :record="record"
+            doc-label="报废单"
+          />
+        </div>
       </template>
 
       <a-empty v-else-if="!loading" description="未找到该报废单" />
@@ -152,6 +172,8 @@ export default { name: 'ScrapOrderDetailView' }
 
 <script setup>
 import DetailSectionCard from '@/components/DetailSectionCard.vue'
+import DetailOperationLogTab from '@/components/DetailOperationLogTab.vue'
+import { ensureDocumentOperationLogs } from '@/utils/documentOperationLog'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getScrapOrderById } from '@/store/scrapOrderStore'
@@ -276,6 +298,11 @@ watch(
   },
   { immediate: true },
 )
+
+const activeTab = ref('basic')
+const operationLogCount = computed(
+  () => ensureDocumentOperationLogs(record.value, { docLabel: '报废单' }).length,
+)
 </script>
 
 <style scoped>
@@ -317,5 +344,28 @@ watch(
   display: block;
   padding: 16px 0;
   color: rgba(0, 0, 0, 0.45);
+}
+
+/* 操作日志 Tab：sticky 页头 + 胶囊 Tab */
+.detail-sticky-bar {
+  flex-shrink: 0;
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  margin-bottom: 8px;
+  background: var(--page-bg, #f0f2f5);
+}
+
+.detail-sticky-bar .page-header {
+  margin-bottom: 0;
+  border-bottom: 1px solid #f0f0f0;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.detail-sticky-bar .detail-tabs-wrap {
+  border: 1px solid #e5e6eb;
+  border-top: none;
+  border-radius: 0 0 8px 8px;
 }
 </style>

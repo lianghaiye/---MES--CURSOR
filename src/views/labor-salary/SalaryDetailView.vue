@@ -1,158 +1,181 @@
 <template>
   <div class="salary-detail-page">
-    <div class="filter-card">
-      <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
-        <ListFilterBar
-          :field-count="visibleFilterCount"
-          show-filter-setting
-          @search="handleSearch"
-          @reset="handleReset"
-          @open-filter-setting="openFilterSetting"
-        >
-          <ListFilterFields :keys="visibleFilterKeys">
-            <template #startDate>
-              <a-form-item label="开始日期">
-                <a-date-picker
-                  v-model:value="startDateValue"
-                  size="small"
-                  style="width: 100%"
-                  placeholder="请选择 开始日期"
-                />
-              </a-form-item>
-            </template>
-            <template #endDate>
-              <a-form-item label="结束日期">
-                <a-date-picker
-                  v-model:value="endDateValue"
-                  size="small"
-                  style="width: 100%"
-                  placeholder="请选择 结束日期"
-                />
-              </a-form-item>
-            </template>
-            <template #employeeName>
-              <a-form-item label="员工姓名">
-                <a-select
-                  v-model:value="filters.employeeName"
-                  allow-clear
-                  show-search
-                  size="small"
-                  placeholder="请选择 员工姓名"
-                  :options="employeeOptions"
-                  :filter-option="filterEmployee"
-                  style="width: 100%"
-                />
-              </a-form-item>
-            </template>
-            <template #processName>
-              <a-form-item label="工序名称">
-                <a-select
-                  v-model:value="filters.processName"
-                  allow-clear
-                  show-search
-                  size="small"
-                  placeholder="请选择工序"
-                  :options="processOptions"
-                  :filter-option="filterProcess"
-                  style="width: 100%"
-                />
-              </a-form-item>
-            </template>
-          </ListFilterFields>
-        </ListFilterBar>
-      </a-form>
-      <ListFilterSettingModal
-        v-model:open="filterSettingOpen"
-        :settings="filterSettings"
-        :default-settings="defaultFilterSettings"
-        @apply="applyFilterSettings"
-      />
+    <div class="view-tabs-bar">
+      <a-tabs
+        v-model:activeKey="pageViewTab"
+        class="view-tabs detail-tabs detail-tabs-pill detail-tabs-pill--nav-only"
+        :tab-bar-style="{ margin: 0 }"
+      >
+        <a-tab-pane key="list" tab="列表" />
+        <a-tab-pane key="operationLog" :tab="`操作日志 (${operationLogCount})`" />
+      </a-tabs>
     </div>
 
-    <div class="toolbar-row">
-      <a-button type="primary" size="small" @click="openExportModal">批量导出</a-button>
-      <a-space :size="4">
-        <TableColumnSettingButton @click="columnDrawerOpen = true" />
-        <a-tooltip title="刷新">
-          <a-button type="text" size="small" @click="handleSearch">
-            <ReloadOutlined />
-          </a-button>
-        </a-tooltip>
-      </a-space>
-    </div>
+    <template v-if="pageViewTab === 'list'">
+      <div class="filter-card">
+        <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
+          <ListFilterBar
+            :field-count="visibleFilterCount"
+            show-filter-setting
+            @search="handleSearch"
+            @reset="handleReset"
+            @open-filter-setting="openFilterSetting"
+          >
+            <ListFilterFields :keys="visibleFilterKeys">
+              <template #startDate>
+                <a-form-item label="开始日期">
+                  <a-date-picker
+                    v-model:value="startDateValue"
+                    size="small"
+                    style="width: 100%"
+                    placeholder="请选择 开始日期"
+                  />
+                </a-form-item>
+              </template>
+              <template #endDate>
+                <a-form-item label="结束日期">
+                  <a-date-picker
+                    v-model:value="endDateValue"
+                    size="small"
+                    style="width: 100%"
+                    placeholder="请选择 结束日期"
+                  />
+                </a-form-item>
+              </template>
+              <template #employeeName>
+                <a-form-item label="员工姓名">
+                  <a-select
+                    v-model:value="filters.employeeName"
+                    allow-clear
+                    show-search
+                    size="small"
+                    placeholder="请选择 员工姓名"
+                    :options="employeeOptions"
+                    :filter-option="filterEmployee"
+                    style="width: 100%"
+                  />
+                </a-form-item>
+              </template>
+              <template #processName>
+                <a-form-item label="工序名称">
+                  <a-select
+                    v-model:value="filters.processName"
+                    allow-clear
+                    show-search
+                    size="small"
+                    placeholder="请选择工序"
+                    :options="processOptions"
+                    :filter-option="filterProcess"
+                    style="width: 100%"
+                  />
+                </a-form-item>
+              </template>
+            </ListFilterFields>
+          </ListFilterBar>
+        </a-form>
+        <ListFilterSettingModal
+          v-model:open="filterSettingOpen"
+          :settings="filterSettings"
+          :default-settings="defaultFilterSettings"
+          @apply="applyFilterSettings"
+        />
+      </div>
 
-    <a-table
-      :columns="displayColumns"
-      :data-source="pagedList"
-      row-key="id"
-      size="small"
-      bordered
-      :scroll="{ x: tableScrollX }"
-      :pagination="false"
-    >
-      <template #bodyCell="{ column, record }">
-        <template v-if="column.key === 'workOrderCode'">
-          <span class="nowrap-cell" :title="record.workOrderCode">{{ record.workOrderCode }}</span>
-        </template>
-        <template v-else-if="column.key === 'defectReason'">
-          <span class="ellipsis-cell" :title="record.defectReason">{{ record.defectReason }}</span>
-        </template>
-        <template v-else-if="MONEY_KEYS.has(column.dataIndex)">
-          {{ formatMoney(record[column.dataIndex]) }}
-        </template>
-        <template v-else-if="OPTIONAL_NUM_KEYS.has(column.dataIndex)">
-          {{ formatOptionalNum(record[column.dataIndex]) }}
-        </template>
-        <template v-else-if="NUMERIC_KEYS.has(column.dataIndex)">
-          {{ formatNum(record[column.dataIndex]) }}
-        </template>
-        <template v-else-if="column.dataIndex">
-          {{ formatCell(record, column.dataIndex) }}
-        </template>
-      </template>
-      <template #summary>
-        <a-table-summary>
-          <a-table-summary-row>
-            <a-table-summary-cell
-              v-for="cell in summaryCells"
-              :key="cell.index"
-              :index="cell.index"
-              :align="cell.align"
-              :class="{ 'summary-label-cell': cell.index === 0 }"
-            >
-              {{ cell.content }}
-            </a-table-summary-cell>
-          </a-table-summary-row>
-        </a-table-summary>
-      </template>
-    </a-table>
+      <div class="toolbar-row">
+        <a-button type="primary" size="small" @click="openExportModal">批量导出</a-button>
+        <a-space :size="4">
+          <TableColumnSettingButton @click="columnDrawerOpen = true" />
+          <a-tooltip title="刷新">
+            <a-button type="text" size="small" @click="handleSearch">
+              <ReloadOutlined />
+            </a-button>
+          </a-tooltip>
+        </a-space>
+      </div>
 
-    <TableColumnSettingDrawer
-      v-model:open="columnDrawerOpen"
-      v-model:settings="columnSettings"
-      :default-settings="defaultColumnSettings"
-    />
-
-    <ExportExcelModal
-      v-model:open="exportModalOpen"
-      v-model:settings="exportFieldSettings"
-      :default-settings="defaultExportFieldSettings"
-      :filtered-count="tableData.length"
-      :selected-count="0"
-      @export="doExport"
-    />
-
-    <div class="table-pagination">
-      <a-pagination
-        v-model:current="pagination.current"
-        v-model:page-size="pagination.pageSize"
-        :total="tableData.length"
+      <a-table
+        :columns="displayColumns"
+        :data-source="pagedList"
+        row-key="id"
         size="small"
-        show-size-changer
-        :show-total="(t) => `共 ${t} 条`"
-        :page-size-options="['10', '20', '50']"
+        bordered
+        :scroll="{ x: tableScrollX }"
+        :pagination="false"
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.key === 'workOrderCode'">
+            <span class="nowrap-cell" :title="record.workOrderCode">{{
+              record.workOrderCode
+            }}</span>
+          </template>
+          <template v-else-if="column.key === 'defectReason'">
+            <span class="ellipsis-cell" :title="record.defectReason">{{
+              record.defectReason
+            }}</span>
+          </template>
+          <template v-else-if="MONEY_KEYS.has(column.dataIndex)">
+            {{ formatMoney(record[column.dataIndex]) }}
+          </template>
+          <template v-else-if="OPTIONAL_NUM_KEYS.has(column.dataIndex)">
+            {{ formatOptionalNum(record[column.dataIndex]) }}
+          </template>
+          <template v-else-if="NUMERIC_KEYS.has(column.dataIndex)">
+            {{ formatNum(record[column.dataIndex]) }}
+          </template>
+          <template v-else-if="column.dataIndex">
+            {{ formatCell(record, column.dataIndex) }}
+          </template>
+        </template>
+        <template #summary>
+          <a-table-summary>
+            <a-table-summary-row>
+              <a-table-summary-cell
+                v-for="cell in summaryCells"
+                :key="cell.index"
+                :index="cell.index"
+                :align="cell.align"
+                :class="{ 'summary-label-cell': cell.index === 0 }"
+              >
+                {{ cell.content }}
+              </a-table-summary-cell>
+            </a-table-summary-row>
+          </a-table-summary>
+        </template>
+      </a-table>
+
+      <TableColumnSettingDrawer
+        v-model:open="columnDrawerOpen"
+        v-model:settings="columnSettings"
+        :default-settings="defaultColumnSettings"
       />
-    </div>
+
+      <ExportExcelModal
+        v-model:open="exportModalOpen"
+        v-model:settings="exportFieldSettings"
+        :default-settings="defaultExportFieldSettings"
+        :filtered-count="tableData.length"
+        :selected-count="0"
+        @export="doExport"
+      />
+
+      <div class="table-pagination">
+        <a-pagination
+          v-model:current="pagination.current"
+          v-model:page-size="pagination.pageSize"
+          :total="tableData.length"
+          size="small"
+          show-size-changer
+          :show-total="(t) => `共 ${t} 条`"
+          :page-size-options="['10', '20', '50']"
+        />
+      </div>
+    </template>
+
+    <DetailOperationLogTab
+      v-else-if="pageViewTab === 'operationLog'"
+      :record="pageLogRecord"
+      doc-label="工资明细"
+    />
   </div>
 </template>
 
@@ -181,8 +204,19 @@ import { reloadProcessReports } from '@/store/processReportStore'
 import { reloadQuickReports } from '@/store/quickReportStore'
 import { processConfigState } from '@/store/processConfigStore'
 import { formatMoney as formatMoneySmart, formatNumber } from '@/utils/numberFormat'
+import DetailOperationLogTab from '@/components/DetailOperationLogTab.vue'
+import {
+  getPageOperationLogRecord,
+  ensureDocumentOperationLogs,
+} from '@/utils/documentOperationLog'
 
 const route = useRoute()
+
+const pageViewTab = ref('list')
+const pageLogRecord = getPageOperationLogRecord('salary-detail', { docLabel: '工资明细' })
+const operationLogCount = computed(
+  () => ensureDocumentOperationLogs(pageLogRecord, { docLabel: '工资明细' }).length,
+)
 
 const filters = reactive({
   startDate: '',
@@ -482,6 +516,14 @@ watch(
 
 <style lang="less" scoped>
 .salary-detail-page {
+  .view-tabs-bar {
+    margin-bottom: 8px;
+    padding: 8px 12px;
+    background: #fff;
+    border: 1px solid #f0f0f0;
+    border-radius: 8px;
+  }
+
   .filter-card {
     background: #fff;
     border: 1px solid #f0f0f0;

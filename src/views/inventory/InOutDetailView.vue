@@ -1,226 +1,245 @@
 <template>
   <div class="in-out-detail-page list-page">
-    <div class="filter-card">
-      <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
-        <ListFilterBar
-          :field-count="visibleFilterCount"
-          show-filter-setting
-          search-text="搜索"
-          reset-text="清空"
-          @search="handleSearch"
-          @reset="handleReset"
-          @open-filter-setting="openFilterSetting"
-        >
-          <ListFilterFields :keys="visibleFilterKeys">
-            <template #businessType>
-              <a-form-item label="业务类型">
-                <a-select
-                  v-model:value="filters.businessType"
-                  allow-clear
-                  size="small"
-                  placeholder="请选择业务类型"
-                  :options="businessTypeOpts"
-                />
-              </a-form-item>
-            </template>
-            <template #docType>
-              <a-form-item label="单据类型">
-                <a-select
-                  v-model:value="filters.docType"
-                  allow-clear
-                  size="small"
-                  placeholder="请选择单据类型"
-                  :options="docTypeOpts"
-                />
-              </a-form-item>
-            </template>
-            <template #itemName>
-              <a-form-item label="物品名称">
-                <a-input
-                  v-model:value="filters.itemName"
-                  allow-clear
-                  size="small"
-                  placeholder="请输入物品名称"
-                />
-              </a-form-item>
-            </template>
-            <template #barcodeBatchNo>
-              <a-form-item label="条码编号/批次号">
-                <a-input
-                  v-model:value="filters.barcodeBatchNo"
-                  allow-clear
-                  size="small"
-                  placeholder="请输入条码编号/批次号"
-                />
-              </a-form-item>
-            </template>
-            <template #docNo>
-              <a-form-item label="出入库单号">
-                <a-input
-                  v-model:value="filters.docNo"
-                  allow-clear
-                  size="small"
-                  placeholder="请输入出入库单号"
-                />
-              </a-form-item>
-            </template>
-            <template #itemType>
-              <a-form-item label="物品类型">
-                <a-select
-                  v-model:value="filters.itemType"
-                  allow-clear
-                  size="small"
-                  placeholder="请选择物品类型"
-                  :options="itemTypeOpts"
-                />
-              </a-form-item>
-            </template>
-            <template #docStatus>
-              <a-form-item label="单据状态">
-                <a-select
-                  v-model:value="filters.docStatus"
-                  allow-clear
-                  size="small"
-                  placeholder="请选择单据状态"
-                  :options="docStatusOpts"
-                />
-              </a-form-item>
-            </template>
-            <template #ioStatus>
-              <a-form-item label="出入库状态">
-                <a-select
-                  v-model:value="filters.ioStatus"
-                  allow-clear
-                  size="small"
-                  placeholder="请选择出入库状态"
-                  :options="ioStatusOpts"
-                />
-              </a-form-item>
-            </template>
-          </ListFilterFields>
-        </ListFilterBar>
-      </a-form>
-      <ListFilterSettingModal
-        v-model:open="filterSettingOpen"
-        :settings="filterSettings"
-        :default-settings="defaultFilterSettings"
-        @apply="applyFilterSettings"
-      />
-    </div>
-
-    <div class="toolbar-row">
-      <a-dropdown>
-        <a-button size="small" @click.prevent>
-          批量操作
-          <DownOutlined />
-        </a-button>
-        <template #overlay>
-          <a-menu @click="onBatchMenu">
-            <a-menu-item key="export">导出</a-menu-item>
-          </a-menu>
-        </template>
-      </a-dropdown>
-      <a-space :size="4" class="toolbar-icons">
-        <a-tooltip title="刷新">
-          <a-button type="text" size="small" @click="handleSearch">
-            <ReloadOutlined />
-          </a-button>
-        </a-tooltip>
-        <TableColumnSettingButton @click="columnDrawerOpen = true" />
-      </a-space>
-    </div>
-
-    <a-alert type="info" show-icon class="summary-bar" :banner="false">
-      <template #message>
-        <span>
-          当前表格已选择 <strong>{{ selectedRowKeys.length }}</strong> 项
-          <a-button type="link" size="small" @click="selectedRowKeys = []">清空</a-button>
-        </span>
-      </template>
-    </a-alert>
-
-    <div class="table-card">
-      <a-table
-        :columns="displayColumns"
-        :data-source="pagedList"
-        row-key="id"
-        size="small"
-        bordered
-        :scroll="{ x: tableScrollX }"
-        :pagination="false"
-        :row-selection="rowSelection"
+    <div class="view-tabs-bar">
+      <a-tabs
+        v-model:activeKey="pageViewTab"
+        class="view-tabs detail-tabs detail-tabs-pill detail-tabs-pill--nav-only"
+        :tab-bar-style="{ margin: 0 }"
       >
-        <template #bodyCell="{ column, record, index }">
-          <template v-if="column.key === 'index'">
-            {{ rowIndex(index) }}
-          </template>
-          <template v-else-if="column.key === 'docNo'">
-            <a class="link-code" @click="navigateOrderDetail(record)">{{ record.docNo }}</a>
-          </template>
-          <template v-else-if="column.key === 'docStatus'">
-            <a-tag :color="inOutDocStatusColor(record.docStatus)">{{
-              record.docStatus || '—'
-            }}</a-tag>
-          </template>
-          <template v-else-if="column.key === 'ioStatus'">
-            <a-tag v-if="record.ioStatus" :color="ioStatusColor(record.ioStatus)">
-              {{ record.ioStatus }}
-            </a-tag>
-            <span v-else>—</span>
-          </template>
-          <template v-else-if="column.key === 'qty'">
-            <span :class="{ 'qty-negative': Number(record.qty) < 0 }">{{ record.qty }}</span>
-          </template>
-          <template v-else-if="column.key === 'action'">
-            <template v-if="record.businessType === '入库单'">
-              <a-button
-                v-if="canEditInboundLine(record)"
-                type="link"
-                size="small"
-                @click="openEdit(record)"
-              >
-                编辑
-              </a-button>
-              <a-button
-                v-else-if="record.ioStatus === '全部入库'"
-                type="link"
-                size="small"
-                @click="navigateOrderDetail(record)"
-              >
-                详情
-              </a-button>
-            </template>
-          </template>
-        </template>
-      </a-table>
+        <a-tab-pane key="list" tab="列表" />
+        <a-tab-pane key="operationLog" :tab="`操作日志 (${operationLogCount})`" />
+      </a-tabs>
+    </div>
 
-      <div class="table-pagination">
-        <a-pagination
-          v-model:current="pagination.current"
-          v-model:page-size="pagination.pageSize"
-          :total="filteredList.length"
-          size="small"
-          show-size-changer
-          :page-size-options="['10', '20', '50', '100']"
-          :show-total="(t) => `共 ${t} 条`"
-          show-quick-jumper
+    <template v-if="pageViewTab === 'list'">
+      <div class="filter-card">
+        <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
+          <ListFilterBar
+            :field-count="visibleFilterCount"
+            show-filter-setting
+            search-text="搜索"
+            reset-text="清空"
+            @search="handleSearch"
+            @reset="handleReset"
+            @open-filter-setting="openFilterSetting"
+          >
+            <ListFilterFields :keys="visibleFilterKeys">
+              <template #businessType>
+                <a-form-item label="业务类型">
+                  <a-select
+                    v-model:value="filters.businessType"
+                    allow-clear
+                    size="small"
+                    placeholder="请选择业务类型"
+                    :options="businessTypeOpts"
+                  />
+                </a-form-item>
+              </template>
+              <template #docType>
+                <a-form-item label="单据类型">
+                  <a-select
+                    v-model:value="filters.docType"
+                    allow-clear
+                    size="small"
+                    placeholder="请选择单据类型"
+                    :options="docTypeOpts"
+                  />
+                </a-form-item>
+              </template>
+              <template #itemName>
+                <a-form-item label="物品名称">
+                  <a-input
+                    v-model:value="filters.itemName"
+                    allow-clear
+                    size="small"
+                    placeholder="请输入物品名称"
+                  />
+                </a-form-item>
+              </template>
+              <template #barcodeBatchNo>
+                <a-form-item label="条码编号/批次号">
+                  <a-input
+                    v-model:value="filters.barcodeBatchNo"
+                    allow-clear
+                    size="small"
+                    placeholder="请输入条码编号/批次号"
+                  />
+                </a-form-item>
+              </template>
+              <template #docNo>
+                <a-form-item label="出入库单号">
+                  <a-input
+                    v-model:value="filters.docNo"
+                    allow-clear
+                    size="small"
+                    placeholder="请输入出入库单号"
+                  />
+                </a-form-item>
+              </template>
+              <template #itemType>
+                <a-form-item label="物品类型">
+                  <a-select
+                    v-model:value="filters.itemType"
+                    allow-clear
+                    size="small"
+                    placeholder="请选择物品类型"
+                    :options="itemTypeOpts"
+                  />
+                </a-form-item>
+              </template>
+              <template #docStatus>
+                <a-form-item label="单据状态">
+                  <a-select
+                    v-model:value="filters.docStatus"
+                    allow-clear
+                    size="small"
+                    placeholder="请选择单据状态"
+                    :options="docStatusOpts"
+                  />
+                </a-form-item>
+              </template>
+              <template #ioStatus>
+                <a-form-item label="出入库状态">
+                  <a-select
+                    v-model:value="filters.ioStatus"
+                    allow-clear
+                    size="small"
+                    placeholder="请选择出入库状态"
+                    :options="ioStatusOpts"
+                  />
+                </a-form-item>
+              </template>
+            </ListFilterFields>
+          </ListFilterBar>
+        </a-form>
+        <ListFilterSettingModal
+          v-model:open="filterSettingOpen"
+          :settings="filterSettings"
+          :default-settings="defaultFilterSettings"
+          @apply="applyFilterSettings"
         />
       </div>
-    </div>
 
-    <TableColumnSettingDrawer
-      v-model:open="columnDrawerOpen"
-      v-model:settings="columnSettings"
-      :default-settings="defaultColumnSettings"
-    />
+      <div class="toolbar-row">
+        <a-dropdown>
+          <a-button size="small" @click.prevent>
+            批量操作
+            <DownOutlined />
+          </a-button>
+          <template #overlay>
+            <a-menu @click="onBatchMenu">
+              <a-menu-item key="export">导出</a-menu-item>
+            </a-menu>
+          </template>
+        </a-dropdown>
+        <a-space :size="4" class="toolbar-icons">
+          <a-tooltip title="刷新">
+            <a-button type="text" size="small" @click="handleSearch">
+              <ReloadOutlined />
+            </a-button>
+          </a-tooltip>
+          <TableColumnSettingButton @click="columnDrawerOpen = true" />
+        </a-space>
+      </div>
 
-    <ExportExcelModal
-      v-model:open="exportModalOpen"
-      v-model:settings="exportFieldSettings"
-      :default-settings="defaultExportFieldSettings"
-      :filtered-count="filteredList.length"
-      :selected-count="selectedRowKeys.length"
-      @export="doExport"
+      <a-alert type="info" show-icon class="summary-bar" :banner="false">
+        <template #message>
+          <span>
+            当前表格已选择 <strong>{{ selectedRowKeys.length }}</strong> 项
+            <a-button type="link" size="small" @click="selectedRowKeys = []">清空</a-button>
+          </span>
+        </template>
+      </a-alert>
+
+      <div class="table-card">
+        <a-table
+          :columns="displayColumns"
+          :data-source="pagedList"
+          row-key="id"
+          size="small"
+          bordered
+          :scroll="{ x: tableScrollX }"
+          :pagination="false"
+          :row-selection="rowSelection"
+        >
+          <template #bodyCell="{ column, record, index }">
+            <template v-if="column.key === 'index'">
+              {{ rowIndex(index) }}
+            </template>
+            <template v-else-if="column.key === 'docNo'">
+              <a class="link-code" @click="navigateOrderDetail(record)">{{ record.docNo }}</a>
+            </template>
+            <template v-else-if="column.key === 'docStatus'">
+              <a-tag :color="inOutDocStatusColor(record.docStatus)">{{
+                record.docStatus || '—'
+              }}</a-tag>
+            </template>
+            <template v-else-if="column.key === 'ioStatus'">
+              <a-tag v-if="record.ioStatus" :color="ioStatusColor(record.ioStatus)">
+                {{ record.ioStatus }}
+              </a-tag>
+              <span v-else>—</span>
+            </template>
+            <template v-else-if="column.key === 'qty'">
+              <span :class="{ 'qty-negative': Number(record.qty) < 0 }">{{ record.qty }}</span>
+            </template>
+            <template v-else-if="column.key === 'action'">
+              <template v-if="record.businessType === '入库单'">
+                <a-button
+                  v-if="canEditInboundLine(record)"
+                  type="link"
+                  size="small"
+                  @click="openEdit(record)"
+                >
+                  编辑
+                </a-button>
+                <a-button
+                  v-else-if="record.ioStatus === '全部入库'"
+                  type="link"
+                  size="small"
+                  @click="navigateOrderDetail(record)"
+                >
+                  详情
+                </a-button>
+              </template>
+            </template>
+          </template>
+        </a-table>
+
+        <div class="table-pagination">
+          <a-pagination
+            v-model:current="pagination.current"
+            v-model:page-size="pagination.pageSize"
+            :total="filteredList.length"
+            size="small"
+            show-size-changer
+            :page-size-options="['10', '20', '50', '100']"
+            :show-total="(t) => `共 ${t} 条`"
+            show-quick-jumper
+          />
+        </div>
+      </div>
+
+      <TableColumnSettingDrawer
+        v-model:open="columnDrawerOpen"
+        v-model:settings="columnSettings"
+        :default-settings="defaultColumnSettings"
+      />
+
+      <ExportExcelModal
+        v-model:open="exportModalOpen"
+        v-model:settings="exportFieldSettings"
+        :default-settings="defaultExportFieldSettings"
+        :filtered-count="filteredList.length"
+        :selected-count="selectedRowKeys.length"
+        @export="doExport"
+      />
+    </template>
+
+    <DetailOperationLogTab
+      v-else-if="pageViewTab === 'operationLog'"
+      :record="pageLogRecord"
+      doc-label="出入库明细"
     />
   </div>
 </template>
@@ -255,8 +274,21 @@ import ExportExcelModal from '@/components/ExportExcelModal.vue'
 import { inOutDetailExportFields } from '@/utils/exportFields/inOutDetailExport'
 import { useTabs } from '@/composables/useTabs'
 import { openCreateTab } from '@/utils/openCreateTab'
+import DetailOperationLogTab from '@/components/DetailOperationLogTab.vue'
+import {
+  getPageOperationLogRecord,
+  ensureDocumentOperationLogs,
+} from '@/utils/documentOperationLog'
 
 const router = useRouter()
+
+const pageViewTab = ref('list')
+const pageLogRecord = getPageOperationLogRecord('inventory-in-out-detail', {
+  docLabel: '出入库明细',
+})
+const operationLogCount = computed(
+  () => ensureDocumentOperationLogs(pageLogRecord, { docLabel: '出入库明细' }).length,
+)
 const { openTab } = useTabs()
 
 const detailList = ref([...mockInOutDetails])
@@ -472,6 +504,14 @@ function stubAction(key) {
   padding: 12px;
   background: var(--page-bg, #f0f2f5);
   min-height: calc(var(--vh-z, 100vh) - 112px);
+}
+
+.view-tabs-bar {
+  margin-bottom: 8px;
+  padding: 8px 12px;
+  background: #fff;
+  border-radius: 6px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 
 .filter-card,

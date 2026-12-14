@@ -2,67 +2,87 @@
   <div class="process-route-detail-page">
     <a-spin :spinning="loading">
       <template v-if="record">
-        <div class="page-header">
-          <div class="header-left">
-            <span class="page-title">{{ record.name }}</span>
-            <a-tag :color="statusColor(record.status)">{{ record.status }}</a-tag>
-            <span class="sub-code">{{ record.code }}</span>
+        <div class="detail-sticky-bar">
+          <div class="page-header">
+            <div class="header-left">
+              <span class="page-title">{{ record.name }}</span>
+              <a-tag :color="statusColor(record.status)">{{ record.status }}</a-tag>
+              <span class="sub-code">{{ record.code }}</span>
+            </div>
+            <a-space class="header-actions" :size="8">
+              <a-button size="small" :disabled="record.status === '已归档'" @click="openEdit">
+                编辑
+              </a-button>
+              <a-button
+                v-if="record.status === '使用中' || record.status === '新建'"
+                size="small"
+                @click="handleArchive"
+              >
+                归档
+              </a-button>
+              <a-button v-if="record.status === '已归档'" size="small" @click="handleUnarchive">
+                取消归档
+              </a-button>
+              <a-button size="small" @click="handleClone">克隆</a-button>
+              <a-button size="small" @click="goBack">返回列表</a-button>
+            </a-space>
           </div>
-          <a-space class="header-actions" :size="8">
-            <a-button size="small" :disabled="record.status === '已归档'" @click="openEdit">
-              编辑
-            </a-button>
-            <a-button
-              v-if="record.status === '使用中' || record.status === '新建'"
-              size="small"
-              @click="handleArchive"
+          <div class="detail-tabs-wrap">
+            <a-tabs
+              v-model:active-key="activeTab"
+              class="detail-tabs detail-tabs-pill detail-tabs-pill--nav-only"
             >
-              归档
-            </a-button>
-            <a-button v-if="record.status === '已归档'" size="small" @click="handleUnarchive">
-              取消归档
-            </a-button>
-            <a-button size="small" @click="handleClone">克隆</a-button>
-            <a-button size="small" @click="goBack">返回列表</a-button>
-          </a-space>
+              <a-tab-pane key="basic" tab="基本信息" />
+              <a-tab-pane key="operationLog" :tab="`操作日志 (${operationLogCount})`" />
+            </a-tabs>
+          </div>
         </div>
 
-        <DetailSectionCard title="基本信息">
-          <DetailInfoGrid :meta-items="basicMeta" :fields="basicFields" flush />
-        </DetailSectionCard>
+        <div class="tab-body">
+          <div v-show="activeTab === 'basic'">
+            <DetailSectionCard title="基本信息">
+              <DetailInfoGrid :meta-items="basicMeta" :fields="basicFields" flush />
+            </DetailSectionCard>
 
-        <DetailSectionCard title="工序流程">
-          <a-tabs v-model:active-key="flowTab" class="detail-tabs detail-tabs-pill">
-            <a-tab-pane key="grid" tab="网格展示">
-              <ProcessRouteGridEditor
-                :grid="record.grid || []"
-                :step-policies="record.stepPolicies || []"
-                v-model:selected-step="selectedStep"
-                v-model:selected-row="selectedRow"
-                readonly
-              />
-            </a-tab-pane>
-            <a-tab-pane key="flat" tab="扁平展示">
-              <a-table
-                :columns="stepCols"
-                :data-source="flatSteps"
-                row-key="id"
-                size="small"
-                bordered
-                :pagination="false"
-              >
-                <template #bodyCell="{ column, record: row }">
-                  <template v-if="column.key === 'processFile'">
-                    {{ row.processFileName || '—' }}
-                  </template>
-                  <template v-else>
-                    {{ row[column.dataIndex] ?? '—' }}
-                  </template>
-                </template>
-              </a-table>
-            </a-tab-pane>
-          </a-tabs>
-        </DetailSectionCard>
+            <DetailSectionCard title="工序流程">
+              <a-tabs v-model:active-key="flowTab" class="detail-tabs detail-tabs-pill">
+                <a-tab-pane key="grid" tab="网格展示">
+                  <ProcessRouteGridEditor
+                    :grid="record.grid || []"
+                    :step-policies="record.stepPolicies || []"
+                    v-model:selected-step="selectedStep"
+                    v-model:selected-row="selectedRow"
+                    readonly
+                  />
+                </a-tab-pane>
+                <a-tab-pane key="flat" tab="扁平展示">
+                  <a-table
+                    :columns="stepCols"
+                    :data-source="flatSteps"
+                    row-key="id"
+                    size="small"
+                    bordered
+                    :pagination="false"
+                  >
+                    <template #bodyCell="{ column, record: row }">
+                      <template v-if="column.key === 'processFile'">
+                        {{ row.processFileName || '—' }}
+                      </template>
+                      <template v-else>
+                        {{ row[column.dataIndex] ?? '—' }}
+                      </template>
+                    </template>
+                  </a-table>
+                </a-tab-pane>
+              </a-tabs>
+            </DetailSectionCard>
+          </div>
+          <DetailOperationLogTab
+            v-if="activeTab === 'operationLog'"
+            :record="record"
+            doc-label="工艺路线"
+          />
+        </div>
       </template>
       <a-empty v-else-if="!loading" description="未找到该工艺路线" />
     </a-spin>
@@ -75,6 +95,8 @@ export default { name: 'ProcessRouteDetailView' }
 
 <script setup>
 import DetailSectionCard from '@/components/DetailSectionCard.vue'
+import DetailOperationLogTab from '@/components/DetailOperationLogTab.vue'
+import { ensureDocumentOperationLogs } from '@/utils/documentOperationLog'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Modal, message } from 'ant-design-vue'
@@ -100,6 +122,10 @@ const router = useRouter()
 const { openTab } = useTabs()
 const loading = ref(false)
 const record = ref(null)
+const activeTab = ref('basic')
+const operationLogCount = computed(
+  () => ensureDocumentOperationLogs(record.value, { docLabel: '工艺路线' }).length,
+)
 const flowTab = ref('grid')
 const selectedStep = ref(-1)
 const selectedRow = ref(-1)
@@ -269,5 +295,22 @@ watch(
 .sub-code {
   color: #888;
   font-size: 13px;
+}
+
+.detail-sticky-bar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  margin-bottom: 8px;
+  background: var(--page-bg, #f0f2f5);
+
+  .detail-tabs-wrap {
+    border: 1px solid #e5e6eb;
+    border-radius: 8px;
+  }
+}
+
+.tab-body {
+  min-width: 0;
 }
 </style>

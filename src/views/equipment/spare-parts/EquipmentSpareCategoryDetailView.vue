@@ -25,38 +25,54 @@
               <a-button size="small" @click="handleBack">返回列表</a-button>
             </a-space>
           </div>
+          <div class="detail-tabs-wrap">
+            <a-tabs
+              v-model:active-key="activeTab"
+              class="detail-tabs detail-tabs-pill detail-tabs-pill--nav-only"
+            >
+              <a-tab-pane key="basic" tab="基本信息" />
+              <a-tab-pane key="operationLog" :tab="`操作日志 (${operationLogCount})`" />
+            </a-tabs>
+          </div>
         </div>
 
         <div class="tab-body">
-          <DetailSectionCard title="基本信息">
-            <DetailInfoGrid :meta-items="metaItems" :fields="basicFields" flush />
-          </DetailSectionCard>
+          <div v-show="activeTab === 'basic'">
+            <DetailSectionCard title="基本信息">
+              <DetailInfoGrid :meta-items="metaItems" :fields="basicFields" flush />
+            </DetailSectionCard>
 
-          <DetailSectionCard v-if="record.level === 1" :title="`子分类 (${children.length})`">
-            <a-table
-              class="detail-sub-table"
-              :columns="childColumns"
-              :data-source="children"
-              row-key="id"
-              size="small"
-              bordered
-              :pagination="false"
-              :locale="{ emptyText: '暂无子分类' }"
-            >
-              <template #bodyCell="{ column, record: row, index }">
-                <template v-if="column.key === 'index'">{{ index + 1 }}</template>
-                <template v-else-if="column.key === 'code'">
-                  <a class="link-code" @click.prevent="openChildDetail(row)">{{ row.code || '—' }}</a>
+            <DetailSectionCard v-if="record.level === 1" :title="`子分类 (${children.length})`">
+              <a-table
+                class="detail-sub-table"
+                :columns="childColumns"
+                :data-source="children"
+                row-key="id"
+                size="small"
+                bordered
+                :pagination="false"
+                :locale="{ emptyText: '暂无子分类' }"
+              >
+                <template #bodyCell="{ column, record: row, index }">
+                  <template v-if="column.key === 'index'">{{ index + 1 }}</template>
+                  <template v-else-if="column.key === 'code'">
+                    <a class="link-code" @click.prevent="openChildDetail(row)">{{ row.code || '—' }}</a>
+                  </template>
+                  <template v-else-if="column.key === 'partCount'">
+                    {{ countSparePartsByCategoryName(row.name) }}
+                  </template>
+                  <template v-else>
+                    {{ display(row[column.dataIndex]) }}
+                  </template>
                 </template>
-                <template v-else-if="column.key === 'partCount'">
-                  {{ countSparePartsByCategoryName(row.name) }}
-                </template>
-                <template v-else>
-                  {{ display(row[column.dataIndex]) }}
-                </template>
-              </template>
-            </a-table>
-          </DetailSectionCard>
+              </a-table>
+            </DetailSectionCard>
+          </div>
+          <DetailOperationLogTab
+            v-if="activeTab === 'operationLog'"
+            :record="record"
+            doc-label="备件分类"
+          />
         </div>
       </template>
     </a-spin>
@@ -79,6 +95,8 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeftOutlined } from '@ant-design/icons-vue'
 import DetailSectionCard from '@/components/DetailSectionCard.vue'
+import DetailOperationLogTab from '@/components/DetailOperationLogTab.vue'
+import { ensureDocumentOperationLogs } from '@/utils/documentOperationLog'
 import DetailInfoGrid from '@/views/product-process/components/DetailInfoGrid.vue'
 import { useTabs } from '@/composables/useTabs'
 import {
@@ -96,6 +114,10 @@ const { openTab, closeTab } = useTabs()
 
 const loading = ref(false)
 const record = ref(null)
+const activeTab = ref('basic')
+const operationLogCount = computed(
+  () => ensureDocumentOperationLogs(record.value, { docLabel: '备件分类' }).length,
+)
 const editOpen = ref(false)
 const editRecord = ref(null)
 const defaultParentId = ref('')
@@ -276,5 +298,11 @@ watch(
 .link-code {
   color: #1677ff;
   cursor: pointer;
+}
+
+.detail-sticky-bar .detail-tabs-wrap {
+  border: 1px solid #e5e6eb;
+  border-top: none;
+  border-radius: 0 0 8px 8px;
 }
 </style>

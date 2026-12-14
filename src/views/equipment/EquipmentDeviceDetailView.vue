@@ -28,6 +28,7 @@
               <a-tab-pane key="basic" tab="基本信息" />
               <a-tab-pane key="maintain" :tab="`保养记录 (${maintainRows.length})`" />
               <a-tab-pane key="repair" :tab="`维修记录 (${repairRows.length})`" />
+              <a-tab-pane key="operationLog" :tab="`操作日志 (${operationLogCount})`" />
             </a-tabs>
           </div>
         </div>
@@ -83,7 +84,7 @@
             </DetailSectionCard>
           </template>
 
-          <template v-else>
+          <template v-else-if="activeTab === 'repair'">
             <DetailSectionCard title="维修记录">
               <a-table
                 :columns="repairColumns"
@@ -120,6 +121,8 @@
               </a-table>
             </DetailSectionCard>
           </template>
+
+          <DetailOperationLogTab v-else :record="record" doc-label="设备台账" />
         </div>
       </template>
     </a-spin>
@@ -138,6 +141,8 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeftOutlined } from '@ant-design/icons-vue'
 import DetailSectionCard from '@/components/DetailSectionCard.vue'
+import DetailOperationLogTab from '@/components/DetailOperationLogTab.vue'
+import { ensureDocumentOperationLogs } from '@/utils/documentOperationLog'
 import DetailInfoGrid from '@/views/product-process/components/DetailInfoGrid.vue'
 import { useTabs } from '@/composables/useTabs'
 import {
@@ -168,6 +173,9 @@ const record = ref(null)
 const editOpen = ref(false)
 const qrOpen = ref(false)
 const activeTab = ref('basic')
+const operationLogCount = computed(
+  () => ensureDocumentOperationLogs(record.value, { docLabel: '设备台账' }).length,
+)
 const tablePagination = {
   pageSize: 10,
   showSizeChanger: true,

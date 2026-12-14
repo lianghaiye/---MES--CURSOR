@@ -98,6 +98,7 @@
               <a-tab-pane key="qc" :tab="`质检信息 (${relatedQcRecords.length})`" />
               <a-tab-pane key="goodsReturn" :tab="`外协异常处理 (${relatedReturnLines.length})`" />
               <a-tab-pane key="settle" :tab="`结算信息 (${relatedSettleLines.length})`" />
+              <a-tab-pane key="operationLog" :tab="`操作日志 (${operationLogCount})`" />
             </a-tabs>
           </div>
         </div>
@@ -111,6 +112,12 @@
             :message="`订单变更「${pendingPriceChange.changeNo}」待审核，通过前不可收货 / 入库 / 结算。`"
             style="margin-bottom: 12px"
           />
+          <DetailOperationLogTab
+            v-if="activeTab === 'operationLog'"
+            :record="record"
+            doc-label="外协订单"
+          />
+
           <template v-if="activeTab === 'basic'">
             <DetailSectionCard title="基本信息">
               <OutsourcingOrderBasicInfoSection :order="record">
@@ -539,6 +546,8 @@ export default { name: 'OutsourcingOrderDetailView' }
 
 <script setup>
 import DetailSectionCard from '@/components/DetailSectionCard.vue'
+import DetailOperationLogTab from '@/components/DetailOperationLogTab.vue'
+import { ensureDocumentOperationLogs } from '@/utils/documentOperationLog'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Modal, message } from 'ant-design-vue'
@@ -1107,6 +1116,10 @@ function openExceptionCreate() {
     query: { outsourcingOrderNo: record.value.orderNo },
   })
 }
+
+const operationLogCount = computed(
+  () => ensureDocumentOperationLogs(record.value, { docLabel: '外协订单' }).length,
+)
 </script>
 
 <style lang="less" scoped>

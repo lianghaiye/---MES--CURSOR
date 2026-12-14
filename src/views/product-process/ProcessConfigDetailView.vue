@@ -2,64 +2,86 @@
   <div class="process-config-detail-page">
     <a-spin :spinning="loading">
       <template v-if="record">
-        <div class="page-header">
-          <div class="header-left">
-            <span class="page-title">{{ record.name }}</span>
-            <a-tag :color="record.status === '使用中' ? 'processing' : 'default'">{{
-              record.status
-            }}</a-tag>
-            <span class="sub-code">{{ record.code }}</span>
+        <div class="detail-sticky-bar">
+          <div class="page-header">
+            <div class="header-left">
+              <span class="page-title">{{ record.name }}</span>
+              <a-tag :color="record.status === '使用中' ? 'processing' : 'default'">{{
+                record.status
+              }}</a-tag>
+              <span class="sub-code">{{ record.code }}</span>
+            </div>
+            <a-space>
+              <a-button type="primary" size="small" @click="openEdit">编辑</a-button>
+              <a-button size="small" @click="goBack">返回列表</a-button>
+            </a-space>
           </div>
-          <a-space>
-            <a-button type="primary" size="small" @click="openEdit">编辑</a-button>
-            <a-button size="small" @click="goBack">返回列表</a-button>
-          </a-space>
+          <div class="detail-tabs-wrap">
+            <a-tabs
+              v-model:active-key="activeTab"
+              class="detail-tabs detail-tabs-pill detail-tabs-pill--nav-only"
+            >
+              <a-tab-pane key="basic" tab="基本信息" />
+              <a-tab-pane key="operationLog" :tab="`操作日志 (${operationLogCount})`" />
+            </a-tabs>
+          </div>
         </div>
 
-        <DetailSectionCard title="基本信息">
-          <a-descriptions bordered size="small" :column="3">
-            <a-descriptions-item label="工序编码">{{ record.code }}</a-descriptions-item>
-            <a-descriptions-item label="工序名称">{{ record.name }}</a-descriptions-item>
-            <a-descriptions-item label="工序分类">{{ record.category }}</a-descriptions-item>
-            <a-descriptions-item label="资源类型">{{ record.resourceType }}</a-descriptions-item>
-            <a-descriptions-item label="岗位">{{ record.position }}</a-descriptions-item>
-            <a-descriptions-item label="默认执行人/工组" :span="2">
-              <template v-if="record.defaultExecutors?.length">
-                <a-tag
-                  v-for="name in record.defaultExecutors"
-                  :key="name"
-                  color="processing"
-                  class="default-executor-tag"
-                >
-                  {{ name }}
-                </a-tag>
-              </template>
-              <span v-else>—</span>
-            </a-descriptions-item>
-            <a-descriptions-item label="状态">{{ record.status }}</a-descriptions-item>
-            <a-descriptions-item label="图片">
-              <img v-if="record.image" :src="record.image" class="detail-thumb" alt="" />
-              <span v-else>—</span>
-            </a-descriptions-item>
-            <a-descriptions-item label="备注" :span="2">{{
-              record.remark || '—'
-            }}</a-descriptions-item>
-            <a-descriptions-item label="创建日期">{{ record.createdAt }}</a-descriptions-item>
-            <a-descriptions-item label="更新日期">{{ record.updatedAt }}</a-descriptions-item>
-          </a-descriptions>
-        </DetailSectionCard>
+        <div class="tab-body">
+          <div v-show="activeTab === 'basic'">
+            <DetailSectionCard title="基本信息">
+              <a-descriptions bordered size="small" :column="3">
+                <a-descriptions-item label="工序编码">{{ record.code }}</a-descriptions-item>
+                <a-descriptions-item label="工序名称">{{ record.name }}</a-descriptions-item>
+                <a-descriptions-item label="工序分类">{{ record.category }}</a-descriptions-item>
+                <a-descriptions-item label="资源类型">{{
+                  record.resourceType
+                }}</a-descriptions-item>
+                <a-descriptions-item label="岗位">{{ record.position }}</a-descriptions-item>
+                <a-descriptions-item label="默认执行人/工组" :span="2">
+                  <template v-if="record.defaultExecutors?.length">
+                    <a-tag
+                      v-for="name in record.defaultExecutors"
+                      :key="name"
+                      color="processing"
+                      class="default-executor-tag"
+                    >
+                      {{ name }}
+                    </a-tag>
+                  </template>
+                  <span v-else>—</span>
+                </a-descriptions-item>
+                <a-descriptions-item label="状态">{{ record.status }}</a-descriptions-item>
+                <a-descriptions-item label="图片">
+                  <img v-if="record.image" :src="record.image" class="detail-thumb" alt="" />
+                  <span v-else>—</span>
+                </a-descriptions-item>
+                <a-descriptions-item label="备注" :span="2">{{
+                  record.remark || '—'
+                }}</a-descriptions-item>
+                <a-descriptions-item label="创建日期">{{ record.createdAt }}</a-descriptions-item>
+                <a-descriptions-item label="更新日期">{{ record.updatedAt }}</a-descriptions-item>
+              </a-descriptions>
+            </DetailSectionCard>
 
-        <DetailSectionCard title="工序操作">
-          <div class="ops-tags">
-            <a-tag v-if="record.isBlanking" color="orange">下料</a-tag>
-            <a-tag v-for="label in displayOperationLabels" :key="label" color="blue">{{
-              label
-            }}</a-tag>
-            <span v-if="!record.isBlanking && !displayOperationLabels.length" class="empty-ops"
-              >未配置任何操作</span
-            >
+            <DetailSectionCard title="工序操作">
+              <div class="ops-tags">
+                <a-tag v-if="record.isBlanking" color="orange">下料</a-tag>
+                <a-tag v-for="label in displayOperationLabels" :key="label" color="blue">{{
+                  label
+                }}</a-tag>
+                <span v-if="!record.isBlanking && !displayOperationLabels.length" class="empty-ops"
+                  >未配置任何操作</span
+                >
+              </div>
+            </DetailSectionCard>
           </div>
-        </DetailSectionCard>
+          <DetailOperationLogTab
+            v-if="activeTab === 'operationLog'"
+            :record="record"
+            doc-label="工艺配置"
+          />
+        </div>
       </template>
       <a-empty v-else-if="!loading" description="未找到该工序" />
     </a-spin>
@@ -72,6 +94,8 @@ export default { name: 'ProcessConfigDetailView' }
 
 <script setup>
 import DetailSectionCard from '@/components/DetailSectionCard.vue'
+import DetailOperationLogTab from '@/components/DetailOperationLogTab.vue'
+import { ensureDocumentOperationLogs } from '@/utils/documentOperationLog'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
@@ -95,6 +119,10 @@ const router = useRouter()
 const { openTab } = useTabs()
 const loading = ref(false)
 const record = ref(null)
+const activeTab = ref('basic')
+const operationLogCount = computed(
+  () => ensureDocumentOperationLogs(record.value, { docLabel: '工艺配置' }).length,
+)
 
 const isMinimalMode = computed(() => {
   const mode = getProductionMode()
@@ -196,6 +224,27 @@ function openEdit() {
 
   .default-executor-tag {
     margin-bottom: 4px;
+  }
+
+  .detail-sticky-bar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    margin-bottom: 8px;
+    background: var(--page-bg, #f0f2f5);
+
+    .page-header {
+      margin-bottom: 8px;
+    }
+
+    .detail-tabs-wrap {
+      border: 1px solid #e5e6eb;
+      border-radius: 8px;
+    }
+  }
+
+  .tab-body {
+    min-width: 0;
   }
 }
 </style>

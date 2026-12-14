@@ -18,208 +18,227 @@
     <a-empty v-if="!row" description="未找到齐套记录，请返回列表重试" />
 
     <template v-else>
-      <div class="kpi-row">
-        <div class="kpi-card">
-          <div class="kpi-label">订单齐套率</div>
-          <div class="kpi-value" :class="row.kitRatePct < 100 ? 'tone-danger' : 'tone-ok'">
-            {{ row.kitRatePct }}%
-          </div>
-          <div class="kpi-sub">目标: 100%</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">缺件项</div>
-          <div class="kpi-value" :class="row.missingCount > 0 ? 'tone-danger' : 'tone-ok'">
-            {{ row.missingCount }}
-          </div>
-          <div class="kpi-sub">项</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">计划日期</div>
-          <div class="kpi-value">{{ formatShortDate(row.planAssemblyDate) }}</div>
-          <div class="kpi-sub">{{ daysToAssemblyText(row.planAssemblyDate) }}</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">客户 / 产品</div>
-          <div class="kpi-value kpi-value-sm">{{ row.customerName || '—' }}</div>
-          <div class="kpi-sub">{{ row.productName || '—' }}</div>
-        </div>
-      </div>
-
-      <div class="filter-card">
-        <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
-          <ListFilterBar
-            :field-count="visibleFilterCount"
-            show-filter-setting
-            search-text="查询"
-            reset-text="重置"
-            @search="applyFilter"
-            @reset="resetFilters"
-            @open-filter-setting="openFilterSetting"
-          >
-            <ListFilterFields :keys="visibleFilterKeys">
-              <template #itemCode>
-                <a-form-item label="物料编码">
-                  <a-input
-                    v-model:value="filters.itemCode"
-                    allow-clear
-                    placeholder="请输入"
-                    size="small"
-                  />
-                </a-form-item>
-              </template>
-              <template #itemName>
-                <a-form-item label="物料名称">
-                  <a-input
-                    v-model:value="filters.itemName"
-                    allow-clear
-                    placeholder="请输入"
-                    size="small"
-                  />
-                </a-form-item>
-              </template>
-              <template #specModel>
-                <a-form-item label="型号规格">
-                  <a-input
-                    v-model:value="filters.specModel"
-                    allow-clear
-                    placeholder="请输入"
-                    size="small"
-                  />
-                </a-form-item>
-              </template>
-              <template #material>
-                <a-form-item label="材质">
-                  <a-input
-                    v-model:value="filters.material"
-                    allow-clear
-                    placeholder="请输入"
-                    size="small"
-                  />
-                </a-form-item>
-              </template>
-            </ListFilterFields>
-          </ListFilterBar>
-        </a-form>
-        <ListFilterSettingModal
-          v-model:open="filterSettingOpen"
-          :settings="filterSettings"
-          :default-settings="defaultFilterSettings"
-          @apply="applyFilterSettings"
-        />
-      </div>
-
-      <section class="panel">
-        <div class="panel-head">
-          <h3 class="sub-title">
-            物料明细 · {{ row.productName || '—' }} · {{ row.specModel || '—' }} ·
-            {{ row.material || '—' }} · 外部工号 {{ row.externalWorkNo || '—' }}
-          </h3>
-          <a-button v-if="canRequisition" type="primary" size="small" @click="goRequisition">
-            去领料
-          </a-button>
-        </div>
-        <a-alert
-          v-if="!filteredLines.length"
-          type="warning"
-          show-icon
-          class="empty-bom-tip"
-          message="当前行无物料明细（多半未关联 BOM）。请返回列表优先打开 KIT-DEMO-* 演示单，或选择有物料清单的生产计划。"
-          style="margin-bottom: 12px"
-        />
-        <a-table
-          :columns="shortageColumns"
-          :data-source="filteredLines"
-          :pagination="tablePagination"
-          row-key="id"
-          size="middle"
-          bordered
-          :scroll="{ x: 1380 }"
-          :row-class-name="lineRowClassName"
+      <div class="view-tabs-bar">
+        <a-tabs
+          v-model:activeKey="pageViewTab"
+          class="view-tabs detail-tabs detail-tabs-pill detail-tabs-pill--nav-only"
+          :tab-bar-style="{ margin: 0 }"
         >
-          <template #bodyCell="{ column, record, index }">
-            <template v-if="column.key === 'index'">
-              <span class="level-no" :style="levelNoStyle(record.levelNo)">{{
-                record.levelNo || index + 1
-              }}</span>
-            </template>
-            <template v-else-if="column.key === 'itemCode'">
-              <div :class="['mat-cell', record.isTreeChild && 'mat-cell--child']">
-                {{ record.itemCode || '—' }}
-              </div>
-            </template>
-            <template v-else-if="column.key === 'itemName'">
-              <div :class="['mat-cell', record.isTreeChild && 'mat-cell--child']">
-                {{ record.itemName || '—' }}
-              </div>
-            </template>
-            <template v-else-if="column.key === 'demandQty'">
-              {{ formatQtyUnit(record.demandQty, record.unit) }}
-            </template>
-            <template v-else-if="column.key === 'physicalQty'">
-              {{ formatQtyUnit(record.physicalQty ?? record.stockQty, record.unit) }}
-            </template>
-            <template v-else-if="column.key === 'allocatedQty'">
-              {{ formatQtyUnit(record.allocatedQty ?? record.availableQty, record.unit) }}
-            </template>
-            <template v-else-if="column.key === 'othersAllocatedQty'">
-              <a-tooltip v-if="record.blockedBy?.length" placement="topLeft">
-                <template #title>
-                  <div v-for="b in record.blockedBy" :key="b.key">
-                    {{ b.docNo || '—' }} · {{ b.productName || '' }} 占 {{ formatQty(b.qty) }}
-                  </div>
-                </template>
-                <a class="linkish">{{ formatQtyUnit(record.othersAllocatedQty, record.unit) }}</a>
-              </a-tooltip>
-              <span v-else>{{ formatQtyUnit(record.othersAllocatedQty || 0, record.unit) }}</span>
-            </template>
-            <template v-else-if="column.key === 'inTransitQty'">
-              {{ formatQtyUnit(record.inTransitQty, record.unit) }}
-            </template>
-            <template v-else-if="column.key === 'requisitionQty'">
-              {{ formatQtyUnit(record.requisitionQty || 0, record.unit) }}
-            </template>
-            <template v-else-if="column.key === 'status'">
-              <a-tag :color="record.statusColor">{{ record.statusLabel }}</a-tag>
-            </template>
-            <template v-else-if="column.key === 'allocAction'">
-              <a-button type="link" size="small" @click="openAllocDrawer(record)"
-                >占用明细</a-button
-              >
-            </template>
-          </template>
-        </a-table>
-        <div class="logic-box">
-          <div>
-            缺料状态（缺口 = 需求 − 本单占用）：已齐套：缺口 ≤ 0；待到货：有缺口，且在途/在制 ≥
-            缺口；部分缺口：有缺口，且 0 &lt; 在途/在制 &lt; 缺口；严重缺料：有缺口，且在途/在制 =
-            0；被高优先占用：他单占用 &gt; 0 且在途/在制 = 0
+          <a-tab-pane key="shortage" tab="缺件明细" />
+          <a-tab-pane key="operationLog" :tab="`操作日志 (${operationLogCount})`" />
+        </a-tabs>
+      </div>
+
+      <template v-if="pageViewTab === 'shortage'">
+        <div class="kpi-row">
+          <div class="kpi-card">
+            <div class="kpi-label">订单齐套率</div>
+            <div class="kpi-value" :class="row.kitRatePct < 100 ? 'tone-danger' : 'tone-ok'">
+              {{ row.kitRatePct }}%
+            </div>
+            <div class="kpi-sub">目标: 100%</div>
           </div>
-          <div>
-            在途/在制：外购取该物料未转单采购申请 +
-            未入库采购订单（库存单位）；自制/组装/外协取该物料待下发/执行中在制量。按物料编码汇总，非单笔采购单绑定。
+          <div class="kpi-card">
+            <div class="kpi-label">缺件项</div>
+            <div class="kpi-value" :class="row.missingCount > 0 ? 'tone-danger' : 'tone-ok'">
+              {{ row.missingCount }}
+            </div>
+            <div class="kpi-sub">项</div>
           </div>
-          <div>领料数量：关联工单领料/发料出库已出库量；已领料则自动释放该行手动占用。</div>
-          <div>
-            占用口径：可用池 = 实物 − 手动锁定；无人手动时按「紧急度 → 计划日期 →
-            创建时间」自动预占。有手动占用后锁定优先保留再重算。外购/外协与自制件均可做占用明细。
+          <div class="kpi-card">
+            <div class="kpi-label">计划日期</div>
+            <div class="kpi-value">{{ formatShortDate(row.planAssemblyDate) }}</div>
+            <div class="kpi-sub">{{ daysToAssemblyText(row.planAssemblyDate) }}</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">客户 / 产品</div>
+            <div class="kpi-value kpi-value-sm">{{ row.customerName || '—' }}</div>
+            <div class="kpi-sub">{{ row.productName || '—' }}</div>
           </div>
         </div>
-      </section>
 
-      <KitAllocDetailDrawer
-        v-model:open="allocDrawerOpen"
-        :item-code="allocFocus?.itemCode || ''"
-        :item-name="allocFocus?.itemName || ''"
-        :item-spec-model="allocFocus?.specModel || ''"
-        :item-material="allocFocus?.material || ''"
-        :item-drawing-no="allocFocus?.drawingNo || ''"
-        :item-summary="allocItemSummary"
-        :current-key="allocFocus?.id || ''"
-        :current-doc-no="row?.docNo || ''"
-        :current-allocated="Number(allocFocus?.allocatedQty) || 0"
-        :current-gap="Number(allocFocus?.gapQty) || 0"
-        :current-demand="Number(allocFocus?.demandQty) || 0"
-        @changed="onAllocChanged"
+        <div class="filter-card">
+          <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
+            <ListFilterBar
+              :field-count="visibleFilterCount"
+              show-filter-setting
+              search-text="查询"
+              reset-text="重置"
+              @search="applyFilter"
+              @reset="resetFilters"
+              @open-filter-setting="openFilterSetting"
+            >
+              <ListFilterFields :keys="visibleFilterKeys">
+                <template #itemCode>
+                  <a-form-item label="物料编码">
+                    <a-input
+                      v-model:value="filters.itemCode"
+                      allow-clear
+                      placeholder="请输入"
+                      size="small"
+                    />
+                  </a-form-item>
+                </template>
+                <template #itemName>
+                  <a-form-item label="物料名称">
+                    <a-input
+                      v-model:value="filters.itemName"
+                      allow-clear
+                      placeholder="请输入"
+                      size="small"
+                    />
+                  </a-form-item>
+                </template>
+                <template #specModel>
+                  <a-form-item label="型号规格">
+                    <a-input
+                      v-model:value="filters.specModel"
+                      allow-clear
+                      placeholder="请输入"
+                      size="small"
+                    />
+                  </a-form-item>
+                </template>
+                <template #material>
+                  <a-form-item label="材质">
+                    <a-input
+                      v-model:value="filters.material"
+                      allow-clear
+                      placeholder="请输入"
+                      size="small"
+                    />
+                  </a-form-item>
+                </template>
+              </ListFilterFields>
+            </ListFilterBar>
+          </a-form>
+          <ListFilterSettingModal
+            v-model:open="filterSettingOpen"
+            :settings="filterSettings"
+            :default-settings="defaultFilterSettings"
+            @apply="applyFilterSettings"
+          />
+        </div>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h3 class="sub-title">
+              物料明细 · {{ row.productName || '—' }} · {{ row.specModel || '—' }} ·
+              {{ row.material || '—' }} · 外部工号 {{ row.externalWorkNo || '—' }}
+            </h3>
+            <a-button v-if="canRequisition" type="primary" size="small" @click="goRequisition">
+              去领料
+            </a-button>
+          </div>
+          <a-alert
+            v-if="!filteredLines.length"
+            type="warning"
+            show-icon
+            class="empty-bom-tip"
+            message="当前行无物料明细（多半未关联 BOM）。请返回列表优先打开 KIT-DEMO-* 演示单，或选择有物料清单的生产计划。"
+            style="margin-bottom: 12px"
+          />
+          <a-table
+            :columns="shortageColumns"
+            :data-source="filteredLines"
+            :pagination="tablePagination"
+            row-key="id"
+            size="middle"
+            bordered
+            :scroll="{ x: 1380 }"
+            :row-class-name="lineRowClassName"
+          >
+            <template #bodyCell="{ column, record, index }">
+              <template v-if="column.key === 'index'">
+                <span class="level-no" :style="levelNoStyle(record.levelNo)">{{
+                  record.levelNo || index + 1
+                }}</span>
+              </template>
+              <template v-else-if="column.key === 'itemCode'">
+                <div :class="['mat-cell', record.isTreeChild && 'mat-cell--child']">
+                  {{ record.itemCode || '—' }}
+                </div>
+              </template>
+              <template v-else-if="column.key === 'itemName'">
+                <div :class="['mat-cell', record.isTreeChild && 'mat-cell--child']">
+                  {{ record.itemName || '—' }}
+                </div>
+              </template>
+              <template v-else-if="column.key === 'demandQty'">
+                {{ formatQtyUnit(record.demandQty, record.unit) }}
+              </template>
+              <template v-else-if="column.key === 'physicalQty'">
+                {{ formatQtyUnit(record.physicalQty ?? record.stockQty, record.unit) }}
+              </template>
+              <template v-else-if="column.key === 'allocatedQty'">
+                {{ formatQtyUnit(record.allocatedQty ?? record.availableQty, record.unit) }}
+              </template>
+              <template v-else-if="column.key === 'othersAllocatedQty'">
+                <a-tooltip v-if="record.blockedBy?.length" placement="topLeft">
+                  <template #title>
+                    <div v-for="b in record.blockedBy" :key="b.key">
+                      {{ b.docNo || '—' }} · {{ b.productName || '' }} 占 {{ formatQty(b.qty) }}
+                    </div>
+                  </template>
+                  <a class="linkish">{{ formatQtyUnit(record.othersAllocatedQty, record.unit) }}</a>
+                </a-tooltip>
+                <span v-else>{{ formatQtyUnit(record.othersAllocatedQty || 0, record.unit) }}</span>
+              </template>
+              <template v-else-if="column.key === 'inTransitQty'">
+                {{ formatQtyUnit(record.inTransitQty, record.unit) }}
+              </template>
+              <template v-else-if="column.key === 'requisitionQty'">
+                {{ formatQtyUnit(record.requisitionQty || 0, record.unit) }}
+              </template>
+              <template v-else-if="column.key === 'status'">
+                <a-tag :color="record.statusColor">{{ record.statusLabel }}</a-tag>
+              </template>
+              <template v-else-if="column.key === 'allocAction'">
+                <a-button type="link" size="small" @click="openAllocDrawer(record)"
+                  >占用明细</a-button
+                >
+              </template>
+            </template>
+          </a-table>
+          <div class="logic-box">
+            <div>
+              缺料状态（缺口 = 需求 − 本单占用）：已齐套：缺口 ≤ 0；待到货：有缺口，且在途/在制 ≥
+              缺口；部分缺口：有缺口，且 0 &lt; 在途/在制 &lt; 缺口；严重缺料：有缺口，且在途/在制 =
+              0；被高优先占用：他单占用 &gt; 0 且在途/在制 = 0
+            </div>
+            <div>
+              在途/在制：外购取该物料未转单采购申请 +
+              未入库采购订单（库存单位）；自制/组装/外协取该物料待下发/执行中在制量。按物料编码汇总，非单笔采购单绑定。
+            </div>
+            <div>领料数量：关联工单领料/发料出库已出库量；已领料则自动释放该行手动占用。</div>
+            <div>
+              占用口径：可用池 = 实物 − 手动锁定；无人手动时按「紧急度 → 计划日期 →
+              创建时间」自动预占。有手动占用后锁定优先保留再重算。外购/外协与自制件均可做占用明细。
+            </div>
+          </div>
+        </section>
+
+        <KitAllocDetailDrawer
+          v-model:open="allocDrawerOpen"
+          :item-code="allocFocus?.itemCode || ''"
+          :item-name="allocFocus?.itemName || ''"
+          :item-spec-model="allocFocus?.specModel || ''"
+          :item-material="allocFocus?.material || ''"
+          :item-drawing-no="allocFocus?.drawingNo || ''"
+          :item-summary="allocItemSummary"
+          :current-key="allocFocus?.id || ''"
+          :current-doc-no="row?.docNo || ''"
+          :current-allocated="Number(allocFocus?.allocatedQty) || 0"
+          :current-gap="Number(allocFocus?.gapQty) || 0"
+          :current-demand="Number(allocFocus?.demandQty) || 0"
+          @changed="onAllocChanged"
+        />
+      </template>
+
+      <DetailOperationLogTab
+        v-else-if="pageViewTab === 'operationLog'"
+        :record="row"
+        doc-label="齐套缺件"
       />
     </template>
   </div>
@@ -249,12 +268,18 @@ import {
   buildKitSupplyDashboard,
 } from '@/utils/kitSupplyDashboard'
 import KitAllocDetailDrawer from '@/views/planning/components/KitAllocDetailDrawer.vue'
+import DetailOperationLogTab from '@/components/DetailOperationLogTab.vue'
+import { ensureDocumentOperationLogs } from '@/utils/documentOperationLog'
 
 const route = useRoute()
 const router = useRouter()
 const { openTab } = useTabs()
 
 const row = ref(null)
+const pageViewTab = ref('shortage')
+const operationLogCount = computed(
+  () => ensureDocumentOperationLogs(row.value, { docLabel: '齐套缺件' }).length,
+)
 const filters = reactive(createEmptyFilters())
 const applied = ref(createEmptyFilters())
 
@@ -507,6 +532,18 @@ watch(
 .crumb-sep {
   color: #bfbfbf;
   margin: 0 2px;
+}
+
+.view-tabs-bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  background: #fff;
+  border: 1px solid var(--divider, #e5e6eb);
+  border-radius: 6px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 
 .kpi-row {

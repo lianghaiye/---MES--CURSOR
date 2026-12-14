@@ -27,6 +27,7 @@
         >
           <a-tab-pane key="basic" tab="基本信息" />
           <a-tab-pane key="inbound" :tab="`入库信息 (${inboundRows.length})`" />
+          <a-tab-pane key="operationLog" :tab="`操作日志 (${operationLogCount})`" />
         </a-tabs>
       </div>
     </div>
@@ -39,6 +40,12 @@
 
     <template v-else>
       <div class="tab-body">
+        <DetailOperationLogTab
+          v-if="activeTab === 'operationLog'"
+          :record="record"
+          doc-label="成品入库"
+        />
+
         <template v-if="activeTab === 'basic'">
           <DetailSectionCard title="基本信息">
             <FinishedInboundBasicInfoSection :record="record" />
@@ -165,6 +172,8 @@ export default { name: 'FinishedInboundDetailView' }
 
 <script setup>
 import DetailSectionCard from '@/components/DetailSectionCard.vue'
+import DetailOperationLogTab from '@/components/DetailOperationLogTab.vue'
+import { ensureDocumentOperationLogs } from '@/utils/documentOperationLog'
 import FinishedInboundBasicInfoSection from './components/FinishedInboundBasicInfoSection.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -430,6 +439,10 @@ function inboundStatusColor(status) {
   if (status === '待入库') return 'processing'
   return 'default'
 }
+
+const operationLogCount = computed(
+  () => ensureDocumentOperationLogs(record.value, { docLabel: '成品入库' }).length,
+)
 </script>
 
 <style lang="less" scoped>

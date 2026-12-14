@@ -31,11 +31,18 @@
               <a-tab-pane key="overview" tab="概览" />
               <a-tab-pane key="diff" :tab="`变更对比 (${diffRows.length})`" />
               <a-tab-pane key="approval" tab="审批信息" />
+              <a-tab-pane key="operationLog" :tab="`操作日志 (${operationLogCount})`" />
             </a-tabs>
           </div>
         </div>
 
         <div class="tab-body">
+          <DetailOperationLogTab
+            v-if="activeTab === 'operationLog'"
+            :record="record"
+            doc-label="合同变更"
+          />
+
           <template v-if="activeTab === 'overview'">
             <DetailSectionCard title="变更单信息">
               <div class="change-info-section">
@@ -229,6 +236,8 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Modal, message } from 'ant-design-vue'
 import DetailSectionCard from '@/components/DetailSectionCard.vue'
+import DetailOperationLogTab from '@/components/DetailOperationLogTab.vue'
+import { ensureDocumentOperationLogs } from '@/utils/documentOperationLog'
 import {
   cancelContractChange,
   diffContractSnapshots,
@@ -464,6 +473,10 @@ function handleCancel() {
     },
   })
 }
+
+const operationLogCount = computed(
+  () => ensureDocumentOperationLogs(record.value, { docLabel: '合同变更' }).length,
+)
 </script>
 
 <style lang="less" scoped>

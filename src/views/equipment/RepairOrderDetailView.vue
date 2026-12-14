@@ -7,159 +7,179 @@
         </template>
       </a-result>
       <template v-else-if="order">
-        <div class="page-header">
-          <div class="header-left">
-            <a-button type="text" size="small" class="back-btn" @click="handleBack">
-              <ArrowLeftOutlined />
-            </a-button>
-            <span class="page-title">{{ order.orderNo }}</span>
-            <a-tag :color="statusColor(order.status)">{{ order.status }}</a-tag>
-            <a-tag v-if="order.source">{{ order.source }}</a-tag>
+        <div class="detail-sticky-bar">
+          <div class="page-header">
+            <div class="header-left">
+              <a-button type="text" size="small" class="back-btn" @click="handleBack">
+                <ArrowLeftOutlined />
+              </a-button>
+              <span class="page-title">{{ order.orderNo }}</span>
+              <a-tag :color="statusColor(order.status)">{{ order.status }}</a-tag>
+              <a-tag v-if="order.source">{{ order.source }}</a-tag>
+            </div>
+            <a-space :size="8">
+              <a-button
+                v-if="order.status === REPAIR_STATUS.PENDING"
+                type="primary"
+                size="small"
+                @click="openHandle('dispatch')"
+              >
+                派工
+              </a-button>
+              <a-button
+                v-if="order.status === REPAIR_STATUS.DOING"
+                type="primary"
+                size="small"
+                @click="openHandle('finish')"
+              >
+                完工
+              </a-button>
+              <a-button
+                v-if="order.status === REPAIR_STATUS.ACCEPT"
+                type="primary"
+                size="small"
+                @click="openHandle('accept')"
+              >
+                验收
+              </a-button>
+              <a-button size="small" @click="handleBack">返回列表</a-button>
+            </a-space>
           </div>
-          <a-space :size="8">
-            <a-button
-              v-if="order.status === REPAIR_STATUS.PENDING"
-              type="primary"
-              size="small"
-              @click="openHandle('dispatch')"
+          <div class="detail-tabs-wrap">
+            <a-tabs
+              v-model:active-key="activeTab"
+              class="detail-tabs detail-tabs-pill detail-tabs-pill--nav-only"
             >
-              派工
-            </a-button>
-            <a-button
-              v-if="order.status === REPAIR_STATUS.DOING"
-              type="primary"
-              size="small"
-              @click="openHandle('finish')"
-            >
-              完工
-            </a-button>
-            <a-button
-              v-if="order.status === REPAIR_STATUS.ACCEPT"
-              type="primary"
-              size="small"
-              @click="openHandle('accept')"
-            >
-              验收
-            </a-button>
-            <a-button size="small" @click="handleBack">返回列表</a-button>
-          </a-space>
+              <a-tab-pane key="basic" tab="基本信息" />
+              <a-tab-pane key="operationLog" :tab="`操作日志 (${operationLogCount})`" />
+            </a-tabs>
+          </div>
         </div>
 
-        <DetailSectionCard title="基本信息">
-          <div class="basic-section">
-            <div class="meta-bar">
-              <div class="meta-item">
-                <span class="field-label">状态</span>
-                <span class="field-value">
-                  <a-tag :color="statusColor(order.status)">{{ order.status || '—' }}</a-tag>
-                </span>
-              </div>
-              <div class="meta-item">
-                <span class="field-label">报修人</span>
-                <span class="field-value">{{ order.reporter || '—' }}</span>
-              </div>
-              <div class="meta-item">
-                <span class="field-label">报修时间</span>
-                <span class="field-value">{{ order.reportedAt || '—' }}</span>
-              </div>
-              <div class="meta-item">
-                <span class="field-label">维修人</span>
-                <span class="field-value">{{ order.handler || '—' }}</span>
-              </div>
-              <div class="meta-item">
-                <span class="field-label">完成时间</span>
-                <span class="field-value">{{ order.closedAt || order.finishedAt || '—' }}</span>
-              </div>
-            </div>
-            <div class="info-grid">
-              <div class="info-item">
-                <span class="field-label">维修单号</span>
-                <span class="field-value">{{ order.orderNo || '—' }}</span>
-              </div>
-              <div class="info-item">
-                <span class="field-label">来源类型</span>
-                <span class="field-value">{{ order.source || '—' }}</span>
-              </div>
-              <div class="info-item">
-                <span class="field-label">来源单号</span>
-                <span class="field-value">{{ order.sourceOrderNo || '—' }}</span>
-              </div>
-              <div class="info-item">
-                <span class="field-label">设备编码</span>
-                <span class="field-value">{{ order.deviceCode || '—' }}</span>
-              </div>
-              <div class="info-item">
-                <span class="field-label">设备名称</span>
-                <span class="field-value">{{ order.deviceName || '—' }}</span>
-              </div>
-              <div class="info-item">
-                <span class="field-label">规格型号</span>
-                <span class="field-value">{{ order.deviceModel || '—' }}</span>
-              </div>
-              <div class="info-item info-item-full">
-                <span class="field-label">故障描述</span>
-                <span class="field-value">{{ order.faultDesc || '—' }}</span>
-              </div>
-            </div>
-          </div>
-        </DetailSectionCard>
-
-        <DetailSectionCard title="维修结果">
-          <div class="basic-section">
-            <div class="info-grid">
-              <div class="info-item info-item-full">
-                <span class="field-label">处理结果项</span>
-                <div class="field-value result-value">
-                  <div v-if="selectedResultPresets.length" class="result-presets">
-                    <span
-                      v-for="item in selectedResultPresets"
-                      :key="item"
-                      class="result-preset on"
-                    >
-                      {{ item }}
+        <div class="tab-body">
+          <template v-if="activeTab === 'basic'">
+            <DetailSectionCard title="基本信息">
+              <div class="basic-section">
+                <div class="meta-bar">
+                  <div class="meta-item">
+                    <span class="field-label">状态</span>
+                    <span class="field-value">
+                      <a-tag :color="statusColor(order.status)">{{ order.status || '—' }}</a-tag>
                     </span>
                   </div>
-                  <span v-else>—</span>
+                  <div class="meta-item">
+                    <span class="field-label">报修人</span>
+                    <span class="field-value">{{ order.reporter || '—' }}</span>
+                  </div>
+                  <div class="meta-item">
+                    <span class="field-label">报修时间</span>
+                    <span class="field-value">{{ order.reportedAt || '—' }}</span>
+                  </div>
+                  <div class="meta-item">
+                    <span class="field-label">维修人</span>
+                    <span class="field-value">{{ order.handler || '—' }}</span>
+                  </div>
+                  <div class="meta-item">
+                    <span class="field-label">完成时间</span>
+                    <span class="field-value">{{ order.closedAt || order.finishedAt || '—' }}</span>
+                  </div>
+                </div>
+                <div class="info-grid">
+                  <div class="info-item">
+                    <span class="field-label">维修单号</span>
+                    <span class="field-value">{{ order.orderNo || '—' }}</span>
+                  </div>
+                  <div class="info-item">
+                    <span class="field-label">来源类型</span>
+                    <span class="field-value">{{ order.source || '—' }}</span>
+                  </div>
+                  <div class="info-item">
+                    <span class="field-label">来源单号</span>
+                    <span class="field-value">{{ order.sourceOrderNo || '—' }}</span>
+                  </div>
+                  <div class="info-item">
+                    <span class="field-label">设备编码</span>
+                    <span class="field-value">{{ order.deviceCode || '—' }}</span>
+                  </div>
+                  <div class="info-item">
+                    <span class="field-label">设备名称</span>
+                    <span class="field-value">{{ order.deviceName || '—' }}</span>
+                  </div>
+                  <div class="info-item">
+                    <span class="field-label">规格型号</span>
+                    <span class="field-value">{{ order.deviceModel || '—' }}</span>
+                  </div>
+                  <div class="info-item info-item-full">
+                    <span class="field-label">故障描述</span>
+                    <span class="field-value">{{ order.faultDesc || '—' }}</span>
+                  </div>
                 </div>
               </div>
-              <div class="info-item info-item-full">
-                <span class="field-label">处理结果</span>
-                <span class="field-value result-text">{{ displayResultText || '—' }}</span>
-              </div>
-              <div class="info-item info-item-full">
-                <span class="field-label">备注</span>
-                <span class="field-value result-text">{{ order.remark || '—' }}</span>
-              </div>
-            </div>
-          </div>
-        </DetailSectionCard>
+            </DetailSectionCard>
 
-        <DetailSectionCard title="备件消耗记录">
-          <a-table
-            v-if="spareUsageRows.length"
-            :columns="spareColumns"
-            :data-source="spareUsageRows"
-            row-key="id"
-            size="small"
-            bordered
-            :pagination="false"
-          >
-            <template #bodyCell="{ column, record: row, index }">
-              <template v-if="column.key === 'index'">{{ index + 1 }}</template>
-              <template v-else-if="column.key === 'qty'">
-                {{ row.qty == null ? '—' : row.qty }}
-              </template>
-              <template v-else>
-                {{ row[column.dataIndex] != null && String(row[column.dataIndex]).trim() !== ''
-                  ? row[column.dataIndex]
-                  : '—' }}
-              </template>
-            </template>
-          </a-table>
-          <div v-else class="spare-empty">
-            {{ spareDisplay ? `文本登记：${spareDisplay}` : '暂无备件消耗记录' }}
-          </div>
-        </DetailSectionCard>
+            <DetailSectionCard title="维修结果">
+              <div class="basic-section">
+                <div class="info-grid">
+                  <div class="info-item info-item-full">
+                    <span class="field-label">处理结果项</span>
+                    <div class="field-value result-value">
+                      <div v-if="selectedResultPresets.length" class="result-presets">
+                        <span
+                          v-for="item in selectedResultPresets"
+                          :key="item"
+                          class="result-preset on"
+                        >
+                          {{ item }}
+                        </span>
+                      </div>
+                      <span v-else>—</span>
+                    </div>
+                  </div>
+                  <div class="info-item info-item-full">
+                    <span class="field-label">处理结果</span>
+                    <span class="field-value result-text">{{ displayResultText || '—' }}</span>
+                  </div>
+                  <div class="info-item info-item-full">
+                    <span class="field-label">备注</span>
+                    <span class="field-value result-text">{{ order.remark || '—' }}</span>
+                  </div>
+                </div>
+              </div>
+            </DetailSectionCard>
+
+            <DetailSectionCard title="备件消耗记录">
+              <a-table
+                v-if="spareUsageRows.length"
+                :columns="spareColumns"
+                :data-source="spareUsageRows"
+                row-key="id"
+                size="small"
+                bordered
+                :pagination="false"
+              >
+                <template #bodyCell="{ column, record: row, index }">
+                  <template v-if="column.key === 'index'">{{ index + 1 }}</template>
+                  <template v-else-if="column.key === 'qty'">
+                    {{ row.qty == null ? '—' : row.qty }}
+                  </template>
+                  <template v-else>
+                    {{ row[column.dataIndex] != null && String(row[column.dataIndex]).trim() !== ''
+                      ? row[column.dataIndex]
+                      : '—' }}
+                  </template>
+                </template>
+              </a-table>
+              <div v-else class="spare-empty">
+                {{ spareDisplay ? `文本登记：${spareDisplay}` : '暂无备件消耗记录' }}
+              </div>
+            </DetailSectionCard>
+          </template>
+          <DetailOperationLogTab
+            v-else-if="activeTab === 'operationLog'"
+            :record="order"
+            doc-label="维修工单"
+          />
+        </div>
       </template>
     </a-spin>
 
@@ -181,6 +201,8 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeftOutlined } from '@ant-design/icons-vue'
 import DetailSectionCard from '@/components/DetailSectionCard.vue'
+import DetailOperationLogTab from '@/components/DetailOperationLogTab.vue'
+import { ensureDocumentOperationLogs } from '@/utils/documentOperationLog'
 import { useTabs } from '@/composables/useTabs'
 import { REPAIR_RESULT_PRESETS } from '@/constants/equipmentRepairPresets'
 import { REPAIR_STATUS } from '@/mock/equipmentSeed'
@@ -322,6 +344,11 @@ watch(
   () => loadOrder(),
   { immediate: true },
 )
+
+const activeTab = ref('basic')
+const operationLogCount = computed(
+  () => ensureDocumentOperationLogs(order.value, { docLabel: '维修工单' }).length,
+)
 </script>
 
 <style lang="less" scoped>
@@ -453,5 +480,28 @@ watch(
   .info-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+/* 操作日志 Tab：sticky 页头 + 胶囊 Tab */
+.detail-sticky-bar {
+  flex-shrink: 0;
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  margin-bottom: 8px;
+  background: var(--page-bg, #f0f2f5);
+}
+
+.detail-sticky-bar .page-header {
+  margin-bottom: 0;
+  border-bottom: 1px solid #f0f0f0;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.detail-sticky-bar .detail-tabs-wrap {
+  border: 1px solid #e5e6eb;
+  border-top: none;
+  border-radius: 0 0 8px 8px;
 }
 </style>

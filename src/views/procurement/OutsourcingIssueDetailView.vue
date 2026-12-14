@@ -38,6 +38,7 @@
           >
             <a-tab-pane key="basic" tab="基本信息" />
             <a-tab-pane key="outbound" :tab="`出库信息 (${outboundRows.length})`" />
+            <a-tab-pane key="operationLog" :tab="`操作日志 (${operationLogCount})`" />
           </a-tabs>
         </div>
       </div>
@@ -45,6 +46,12 @@
       <OutsourcingIssuePrintModal v-model:open="printModalOpen" :record="record" />
 
       <div class="tab-body">
+        <DetailOperationLogTab
+          v-if="activeTab === 'operationLog'"
+          :record="record"
+          doc-label="外协发料"
+        />
+
         <template v-if="activeTab === 'basic'">
           <DetailSectionCard title="基本信息">
             <OutsourcingIssueBasicInfoSection :record="record">
@@ -151,6 +158,8 @@ export default { name: 'OutsourcingIssueDetailView' }
 
 <script setup>
 import DetailSectionCard from '@/components/DetailSectionCard.vue'
+import DetailOperationLogTab from '@/components/DetailOperationLogTab.vue'
+import { ensureDocumentOperationLogs } from '@/utils/documentOperationLog'
 import { computed, ref } from 'vue'
 import { message } from 'ant-design-vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -335,6 +344,10 @@ function goOutsourcingOrder() {
   if (!record.value?.outsourcingOrderId) return
   router.push(`/procurement/outsourcing-orders/${record.value.outsourcingOrderId}`)
 }
+
+const operationLogCount = computed(
+  () => ensureDocumentOperationLogs(record.value, { docLabel: '外协发料' }).length,
+)
 </script>
 
 <style lang="less" scoped>

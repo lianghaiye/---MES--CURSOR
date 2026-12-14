@@ -2,182 +2,202 @@
   <div class="qc-task-detail-page">
     <a-spin :spinning="loading">
       <template v-if="task">
-        <div class="page-header">
-          <div class="header-left">
-            <a-button type="text" size="small" class="back-btn" @click="handleBack">
-              <ArrowLeftOutlined />
-            </a-button>
-            <span class="page-title">{{ task.qcNo || '质检单详情' }}</span>
-            <a-tag :color="statusColor(task.qcStatus)">{{ task.qcStatus }}</a-tag>
-            <a-tag v-if="task.qcResult" :color="resultColor(task.qcResult)">{{
-              task.qcResult
-            }}</a-tag>
+        <div class="detail-sticky-bar">
+          <div class="page-header">
+            <div class="header-left">
+              <a-button type="text" size="small" class="back-btn" @click="handleBack">
+                <ArrowLeftOutlined />
+              </a-button>
+              <span class="page-title">{{ task.qcNo || '质检单详情' }}</span>
+              <a-tag :color="statusColor(task.qcStatus)">{{ task.qcStatus }}</a-tag>
+              <a-tag v-if="task.qcResult" :color="resultColor(task.qcResult)">{{
+                task.qcResult
+              }}</a-tag>
+            </div>
+            <a-space :size="8">
+              <a-button
+                v-if="canShowGenerateInbound"
+                type="primary"
+                size="small"
+                @click="openGenerateInbound"
+              >
+                生成入库单
+              </a-button>
+              <a-button
+                v-if="canShowFinishedInbound"
+                type="primary"
+                size="small"
+                @click="openFinishedInbound"
+              >
+                生成入库单
+              </a-button>
+              <a-button
+                v-if="canShowProcessInbound"
+                type="primary"
+                size="small"
+                :loading="processInboundSaving"
+                @click="openProcessInbound"
+              >
+                生成入库单
+              </a-button>
+              <a-button v-if="canInspect" type="primary" size="small" @click="openInspect">
+                质检
+              </a-button>
+              <a-button v-if="canCreateRework" type="primary" size="small" ghost @click="openRework">
+                发起返工
+              </a-button>
+              <a-button v-if="canPrint" size="small" @click="openPrint">打印</a-button>
+              <a-button size="small" @click="handleBack">返回列表</a-button>
+            </a-space>
           </div>
-          <a-space :size="8">
-            <a-button
-              v-if="canShowGenerateInbound"
-              type="primary"
-              size="small"
-              @click="openGenerateInbound"
+          <div class="detail-tabs-wrap">
+            <a-tabs
+              v-model:active-key="activeTab"
+              class="detail-tabs detail-tabs-pill detail-tabs-pill--nav-only"
             >
-              生成入库单
-            </a-button>
-            <a-button
-              v-if="canShowFinishedInbound"
-              type="primary"
-              size="small"
-              @click="openFinishedInbound"
-            >
-              生成入库单
-            </a-button>
-            <a-button
-              v-if="canShowProcessInbound"
-              type="primary"
-              size="small"
-              :loading="processInboundSaving"
-              @click="openProcessInbound"
-            >
-              生成入库单
-            </a-button>
-            <a-button v-if="canInspect" type="primary" size="small" @click="openInspect">
-              质检
-            </a-button>
-            <a-button v-if="canCreateRework" type="primary" size="small" ghost @click="openRework">
-              发起返工
-            </a-button>
-            <a-button v-if="canPrint" size="small" @click="openPrint">打印</a-button>
-            <a-button size="small" @click="handleBack">返回列表</a-button>
-          </a-space>
+              <a-tab-pane key="basic" tab="基本信息" />
+              <a-tab-pane key="operationLog" :tab="`操作日志 (${operationLogCount})`" />
+            </a-tabs>
+          </div>
         </div>
 
-        <DetailSectionCard title="基本信息">
-          <div class="basic-info-panel">
-            <div class="meta-bar">
-              <a-space :size="32" wrap>
-                <span class="meta-item">
-                  <span class="meta-label">创建人</span>
-                  {{ displayText(task.creator) }}
-                </span>
-                <span class="meta-item">
-                  <span class="meta-label">创建时间</span>
-                  {{ formatDateTimeMinute(task.createdAt) || '—' }}
-                </span>
-                <span class="meta-item">
-                  <span class="meta-label">质检人</span>
-                  {{ displayText(task.inspector) }}
-                </span>
-                <span class="meta-item">
-                  <span class="meta-label">质检时间</span>
-                  {{ formatDateTimeMinute(task.inspectedAt) || '—' }}
-                </span>
-                <span class="meta-item">
-                  <span class="meta-label">录入端</span>
-                  {{ channelLabel(task.entryChannel) }}
-                </span>
-              </a-space>
-            </div>
-
-            <a-form layout="inline" class="horizontal-form">
-              <a-row :gutter="[8, 4]" style="width: 100%">
-                <a-col v-for="field in basicFields" :key="field.key" :span="field.span || 6">
-                  <a-form-item :label="field.label" :class="{ 'multiline-item': field.multiline }">
-                    <span
-                      class="field-text"
-                      :class="{ 'field-text-multiline': field.multiline }"
-                      :title="fieldText(field)"
-                    >
-                      <template v-if="field.key === 'qcStatus'">
-                        <a-tag :color="statusColor(task.qcStatus)">{{
-                          task.qcStatus || '—'
-                        }}</a-tag>
-                      </template>
-                      <template v-else-if="field.key === 'qcResult'">
-                        <a-tag v-if="task.qcResult" :color="resultColor(task.qcResult)">{{
-                          task.qcResult
-                        }}</a-tag>
-                        <template v-else>—</template>
-                      </template>
-                      <template v-else>{{ fieldText(field) }}</template>
+        <div class="tab-body">
+          <template v-if="activeTab === 'basic'">
+            <DetailSectionCard title="基本信息">
+              <div class="basic-info-panel">
+                <div class="meta-bar">
+                  <a-space :size="32" wrap>
+                    <span class="meta-item">
+                      <span class="meta-label">创建人</span>
+                      {{ displayText(task.creator) }}
                     </span>
-                  </a-form-item>
-                </a-col>
-              </a-row>
-            </a-form>
-          </div>
-        </DetailSectionCard>
+                    <span class="meta-item">
+                      <span class="meta-label">创建时间</span>
+                      {{ formatDateTimeMinute(task.createdAt) || '—' }}
+                    </span>
+                    <span class="meta-item">
+                      <span class="meta-label">质检人</span>
+                      {{ displayText(task.inspector) }}
+                    </span>
+                    <span class="meta-item">
+                      <span class="meta-label">质检时间</span>
+                      {{ formatDateTimeMinute(task.inspectedAt) || '—' }}
+                    </span>
+                    <span class="meta-item">
+                      <span class="meta-label">录入端</span>
+                      {{ channelLabel(task.entryChannel) }}
+                    </span>
+                  </a-space>
+                </div>
 
-        <DetailSectionCard title="质检明细">
-          <a-table
-            class="detail-lines-table"
-            :columns="lineColumns"
-            :data-source="task.lineItems || []"
-            row-key="id"
-            size="small"
-            bordered
-            :pagination="false"
-            :scroll="{ x: 1400 }"
-            :sticky="tableSticky"
-            v-model:expandedRowKeys="expandedKeys"
-          >
-            <template #expandIcon="{ expanded, onExpand: onExp, record }">
-              <button
-                type="button"
-                class="line-expand-btn"
-                :aria-label="expanded ? '收起检验项' : '展开检验项'"
-                @click="(e) => onExp(record, e)"
-              >
-                <DownOutlined v-if="expanded" />
-                <RightOutlined v-else />
-              </button>
-            </template>
-            <template #expandedRowRender="{ record }">
-              <div class="expand-panel">
-                <a-alert
-                  v-if="canInspect && !hasEnteredValues(record)"
-                  type="info"
-                  show-icon
-                  class="enter-tip"
-                  message="尚未录入实测值。点击右上角「质检」进入录入页，可填写普通项 / 复合子项 / 多点测点。"
-                />
-                <QcLineFieldValuesReadonly
-                  :line="record"
-                  :task="task"
-                  empty-text="该行模板暂无自定义检验项"
-                />
+                <a-form layout="inline" class="horizontal-form">
+                  <a-row :gutter="[8, 4]" style="width: 100%">
+                    <a-col v-for="field in basicFields" :key="field.key" :span="field.span || 6">
+                      <a-form-item :label="field.label" :class="{ 'multiline-item': field.multiline }">
+                        <span
+                          class="field-text"
+                          :class="{ 'field-text-multiline': field.multiline }"
+                          :title="fieldText(field)"
+                        >
+                          <template v-if="field.key === 'qcStatus'">
+                            <a-tag :color="statusColor(task.qcStatus)">{{
+                              task.qcStatus || '—'
+                            }}</a-tag>
+                          </template>
+                          <template v-else-if="field.key === 'qcResult'">
+                            <a-tag v-if="task.qcResult" :color="resultColor(task.qcResult)">{{
+                              task.qcResult
+                            }}</a-tag>
+                            <template v-else>—</template>
+                          </template>
+                          <template v-else>{{ fieldText(field) }}</template>
+                        </span>
+                      </a-form-item>
+                    </a-col>
+                  </a-row>
+                </a-form>
               </div>
-            </template>
-            <template #bodyCell="{ column, record, index }">
-              <template v-if="column.key === 'index'">{{ index + 1 }}</template>
-              <template v-else-if="column.key === 'productInfo'">
-                <span :title="formatProductInfo(record)">{{ formatProductInfo(record) }}</span>
-              </template>
-              <template v-else-if="column.key === 'receiptQty'">
-                {{ formatQty(record.receiptQty) }}
-              </template>
-              <template v-else-if="column.key === 'inspectQty'">
-                {{ formatQty(record.inspectQty) }}
-              </template>
-              <template v-else-if="column.key === 'treatmentPlan'">
-                {{ formatLineTreatmentPlan(record) || '—' }}
-              </template>
-              <template v-else-if="column.key === 'acceptInboundQty'">
-                {{ formatAcceptInboundDisplay(record) }}
-              </template>
-              <template v-else-if="column.key === 'returnExchange'">
-                {{ formatReturnExchange(record) }}
-              </template>
-              <template v-else-if="column.key === 'lineQcResult'">
-                <a-tag v-if="record.lineQcResult" :color="resultColor(record.lineQcResult)">
-                  {{ record.lineQcResult }}
-                </a-tag>
-                <span v-else>—</span>
-              </template>
-              <template v-else>
-                {{ record[column.dataIndex] ?? '—' }}
-              </template>
-            </template>
-          </a-table>
-        </DetailSectionCard>
+            </DetailSectionCard>
+
+            <DetailSectionCard title="质检明细">
+              <a-table
+                class="detail-lines-table"
+                :columns="lineColumns"
+                :data-source="task.lineItems || []"
+                row-key="id"
+                size="small"
+                bordered
+                :pagination="false"
+                :scroll="{ x: 1400 }"
+                :sticky="tableSticky"
+                v-model:expandedRowKeys="expandedKeys"
+              >
+                <template #expandIcon="{ expanded, onExpand: onExp, record }">
+                  <button
+                    type="button"
+                    class="line-expand-btn"
+                    :aria-label="expanded ? '收起检验项' : '展开检验项'"
+                    @click="(e) => onExp(record, e)"
+                  >
+                    <DownOutlined v-if="expanded" />
+                    <RightOutlined v-else />
+                  </button>
+                </template>
+                <template #expandedRowRender="{ record }">
+                  <div class="expand-panel">
+                    <a-alert
+                      v-if="canInspect && !hasEnteredValues(record)"
+                      type="info"
+                      show-icon
+                      class="enter-tip"
+                      message="尚未录入实测值。点击右上角「质检」进入录入页，可填写普通项 / 复合子项 / 多点测点。"
+                    />
+                    <QcLineFieldValuesReadonly
+                      :line="record"
+                      :task="task"
+                      empty-text="该行模板暂无自定义检验项"
+                    />
+                  </div>
+                </template>
+                <template #bodyCell="{ column, record, index }">
+                  <template v-if="column.key === 'index'">{{ index + 1 }}</template>
+                  <template v-else-if="column.key === 'productInfo'">
+                    <span :title="formatProductInfo(record)">{{ formatProductInfo(record) }}</span>
+                  </template>
+                  <template v-else-if="column.key === 'receiptQty'">
+                    {{ formatQty(record.receiptQty) }}
+                  </template>
+                  <template v-else-if="column.key === 'inspectQty'">
+                    {{ formatQty(record.inspectQty) }}
+                  </template>
+                  <template v-else-if="column.key === 'treatmentPlan'">
+                    {{ formatLineTreatmentPlan(record) || '—' }}
+                  </template>
+                  <template v-else-if="column.key === 'acceptInboundQty'">
+                    {{ formatAcceptInboundDisplay(record) }}
+                  </template>
+                  <template v-else-if="column.key === 'returnExchange'">
+                    {{ formatReturnExchange(record) }}
+                  </template>
+                  <template v-else-if="column.key === 'lineQcResult'">
+                    <a-tag v-if="record.lineQcResult" :color="resultColor(record.lineQcResult)">
+                      {{ record.lineQcResult }}
+                    </a-tag>
+                    <span v-else>—</span>
+                  </template>
+                  <template v-else>
+                    {{ record[column.dataIndex] ?? '—' }}
+                  </template>
+                </template>
+              </a-table>
+            </DetailSectionCard>
+          </template>
+          <DetailOperationLogTab
+            v-else-if="activeTab === 'operationLog'"
+            :record="task"
+            doc-label="质检单"
+          />
+        </div>
       </template>
       <a-empty v-else-if="!loading" description="未找到该质检单" />
     </a-spin>
@@ -216,6 +236,8 @@ export default { name: 'QcTaskDetailView' }
 
 <script setup>
 import DetailSectionCard from '@/components/DetailSectionCard.vue'
+import DetailOperationLogTab from '@/components/DetailOperationLogTab.vue'
+import { ensureDocumentOperationLogs } from '@/utils/documentOperationLog'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
@@ -766,6 +788,11 @@ function onOutsourcingInboundSaved() {
   wxInboundOrder.value = null
   loadTask()
 }
+
+const activeTab = ref('basic')
+const operationLogCount = computed(
+  () => ensureDocumentOperationLogs(task.value, { docLabel: '质检单' }).length,
+)
 </script>
 
 <style lang="less" scoped>
@@ -939,5 +966,28 @@ function onOutsourcingInboundSaved() {
 .line-expand-btn:hover {
   color: #1677ff;
   background: #e6f4ff;
+}
+
+/* 操作日志 Tab：sticky 页头 + 胶囊 Tab */
+.detail-sticky-bar {
+  flex-shrink: 0;
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  margin-bottom: 8px;
+  background: var(--page-bg, #f0f2f5);
+}
+
+.detail-sticky-bar .page-header {
+  margin-bottom: 0;
+  border-bottom: 1px solid #f0f0f0;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.detail-sticky-bar .detail-tabs-wrap {
+  border: 1px solid #e5e6eb;
+  border-top: none;
+  border-radius: 0 0 8px 8px;
 }
 </style>

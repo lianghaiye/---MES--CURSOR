@@ -28,6 +28,7 @@
             <a-tab-pane key="basic" tab="基本信息" />
             <a-tab-pane key="labor" tab="工时配置" />
             <a-tab-pane key="bom" tab="BOM信息" />
+            <a-tab-pane key="operationLog" :tab="`操作日志 (${operationLogCount})`" />
           </a-tabs>
         </div>
       </div>
@@ -159,6 +160,12 @@
         <div v-else-if="activeTab === 'bom'" class="section-card">
           <ItemBomInfoTab :item-type="bomItemType" :item-id="record.id || ''" />
         </div>
+
+        <DetailOperationLogTab
+          v-else-if="activeTab === 'operationLog'"
+          :record="record"
+          :doc-label="operationLogDocLabel"
+        />
       </div>
 
       <a-modal
@@ -198,6 +205,8 @@
 
 <script setup>
 import DetailSectionCard from '@/components/DetailSectionCard.vue'
+import DetailOperationLogTab from '@/components/DetailOperationLogTab.vue'
+import { ensureDocumentOperationLogs } from '@/utils/documentOperationLog'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { InfoCircleOutlined } from '@ant-design/icons-vue'
@@ -261,6 +270,10 @@ const kind = computed(() =>
   resolveItemKind({ canSell: record.value?.canSell, canProduce: record.value?.canProduce }),
 )
 const kindLabel = computed(() => (kind.value ? itemKindLabel(kind.value) : ''))
+const operationLogDocLabel = computed(() => kindLabel.value || '产品')
+const operationLogCount = computed(
+  () => ensureDocumentOperationLogs(record.value, { docLabel: operationLogDocLabel.value }).length,
+)
 const productStatusLabel = computed(() => normalizeProductStatus(record.value?.status))
 const showBomAction = computed(
   () => kind.value === ITEM_KIND.PRODUCT || kind.value === ITEM_KIND.PRODUCT_MATERIAL,

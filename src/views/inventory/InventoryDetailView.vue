@@ -4,6 +4,7 @@
       <a-tabs v-model:activeKey="viewTab" class="view-tabs" :tab-bar-style="{ margin: 0 }">
         <a-tab-pane key="ledger" tab="库存台账" />
         <a-tab-pane key="batches" tab="按批次查询" />
+        <a-tab-pane key="operationLog" :tab="`操作日志 (${operationLogCount})`" />
       </a-tabs>
     </div>
 
@@ -238,7 +239,7 @@
       </div>
     </template>
 
-    <template v-else>
+    <template v-else-if="viewTab === 'batches'">
       <div class="filter-card">
         <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
           <ListFilterBar
@@ -375,6 +376,12 @@
         </a-table>
       </div>
     </template>
+
+    <DetailOperationLogTab
+      v-else-if="viewTab === 'operationLog'"
+      :record="pageLogRecord"
+      doc-label="库存台账"
+    />
 
     <a-drawer
       v-model:open="batchDrawerOpen"
@@ -744,6 +751,11 @@ import TableColumnSettingDrawer from '@/components/TableColumnSettingDrawer.vue'
 import TableColumnSettingButton from '@/components/TableColumnSettingButton.vue'
 import ExportExcelModal from '@/components/ExportExcelModal.vue'
 import BatchOwnershipTransferModal from '@/views/inventory/components/BatchOwnershipTransferModal.vue'
+import DetailOperationLogTab from '@/components/DetailOperationLogTab.vue'
+import {
+  getPageOperationLogRecord,
+  ensureDocumentOperationLogs,
+} from '@/utils/documentOperationLog'
 import { useTableColumnSettings } from '@/composables/useTableColumnSettings'
 import { useListExport } from '@/composables/useListExport'
 import { useDrawerWidth } from '@/composables/useDrawerWidth'
@@ -798,6 +810,10 @@ function demoStockPinRank(itemCode) {
 const route = useRoute()
 const router = useRouter()
 const viewTab = ref('ledger')
+const pageLogRecord = getPageOperationLogRecord('inventory-detail', { docLabel: '库存台账' })
+const operationLogCount = computed(
+  () => ensureDocumentOperationLogs(pageLogRecord, { docLabel: '库存台账' }).length,
+)
 /** 库存台账 / 按批次查询共用 filters，Tab 切换时由 tabVisibleFilterKeys 控制展示 */
 const filters = reactive({
   warehouse: undefined,

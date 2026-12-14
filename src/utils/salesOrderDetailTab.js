@@ -13,6 +13,7 @@ export const SALES_ORDER_DETAIL_TABS = [
   'price-change',
   'industrial-label',
   'approval',
+  'operationLog',
 ]
 
 const LEGACY_TAB_MAP = {

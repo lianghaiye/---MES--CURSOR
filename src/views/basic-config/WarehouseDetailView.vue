@@ -2,104 +2,126 @@
   <div class="warehouse-detail-page">
     <a-spin :spinning="loading">
       <template v-if="record">
-        <div class="page-header">
-          <div class="header-left">
-            <span class="page-title">{{ record.name }}</span>
-            <span class="sub-code">{{ record.code }}</span>
+        <div class="detail-sticky-bar">
+          <div class="page-header">
+            <div class="header-left">
+              <span class="page-title">{{ record.name }}</span>
+              <span class="sub-code">{{ record.code }}</span>
+            </div>
+            <a-space>
+              <a-button type="primary" size="small" @click="openStorage">存放管理</a-button>
+              <a-button size="small" @click="goLocations">货位管理</a-button>
+              <a-button size="small" @click="openEdit">编辑</a-button>
+              <a-button size="small" @click="goBack">返回列表</a-button>
+            </a-space>
           </div>
-          <a-space>
-            <a-button type="primary" size="small" @click="openStorage">存放管理</a-button>
-            <a-button size="small" @click="goLocations">货位管理</a-button>
-            <a-button size="small" @click="openEdit">编辑</a-button>
-            <a-button size="small" @click="goBack">返回列表</a-button>
-          </a-space>
+          <div class="detail-tabs-wrap">
+            <a-tabs
+              v-model:active-key="activeTab"
+              class="detail-tabs detail-tabs-pill detail-tabs-pill--nav-only"
+            >
+              <a-tab-pane key="basic" tab="基本信息" />
+              <a-tab-pane key="operationLog" :tab="`操作日志 (${operationLogCount})`" />
+            </a-tabs>
+          </div>
         </div>
 
-        <DetailSectionCard title="基本信息">
-          <a-descriptions bordered size="small" :column="3">
-            <a-descriptions-item label="仓库编号">{{ record.code }}</a-descriptions-item>
-            <a-descriptions-item label="仓库名称">{{ record.name }}</a-descriptions-item>
-            <a-descriptions-item label="仓库类型">{{
-              record.categoryName || '—'
-            }}</a-descriptions-item>
-            <a-descriptions-item label="管理员">{{
-              record.managerName || '—'
-            }}</a-descriptions-item>
-            <a-descriptions-item label="所属工作中心">{{
-              record.workCenter || '—'
-            }}</a-descriptions-item>
-            <a-descriptions-item label="允许负库存">
-              {{ record.allowNegativeInventory ? '是' : '否' }}
-            </a-descriptions-item>
-            <a-descriptions-item label="仓库地址" :span="2">{{
-              record.address || '—'
-            }}</a-descriptions-item>
-            <a-descriptions-item label="排序">{{ record.sortOrder ?? '—' }}</a-descriptions-item>
-            <a-descriptions-item label="备注" :span="3">{{
-              record.remark || '—'
-            }}</a-descriptions-item>
-            <a-descriptions-item label="创建日期">{{
-              record.createdAt || '—'
-            }}</a-descriptions-item>
-          </a-descriptions>
-        </DetailSectionCard>
+        <div class="tab-body">
+          <div v-show="activeTab === 'basic'">
+            <DetailSectionCard title="基本信息">
+              <a-descriptions bordered size="small" :column="3">
+                <a-descriptions-item label="仓库编号">{{ record.code }}</a-descriptions-item>
+                <a-descriptions-item label="仓库名称">{{ record.name }}</a-descriptions-item>
+                <a-descriptions-item label="仓库类型">{{
+                  record.categoryName || '—'
+                }}</a-descriptions-item>
+                <a-descriptions-item label="管理员">{{
+                  record.managerName || '—'
+                }}</a-descriptions-item>
+                <a-descriptions-item label="所属工作中心">{{
+                  record.workCenter || '—'
+                }}</a-descriptions-item>
+                <a-descriptions-item label="允许负库存">
+                  {{ record.allowNegativeInventory ? '是' : '否' }}
+                </a-descriptions-item>
+                <a-descriptions-item label="仓库地址" :span="2">{{
+                  record.address || '—'
+                }}</a-descriptions-item>
+                <a-descriptions-item label="排序">{{
+                  record.sortOrder ?? '—'
+                }}</a-descriptions-item>
+                <a-descriptions-item label="备注" :span="3">{{
+                  record.remark || '—'
+                }}</a-descriptions-item>
+                <a-descriptions-item label="创建日期">{{
+                  record.createdAt || '—'
+                }}</a-descriptions-item>
+              </a-descriptions>
+            </DetailSectionCard>
 
-        <DetailSectionCard>
-          <template #title>
-            默认存放物品
-            <span class="item-count">（{{ storedItems.length }} 项）</span>
-          </template>
-          <a-table
-            :columns="itemColumns"
-            :data-source="storedItems"
-            row-key="rowKey"
-            size="small"
-            bordered
-            :pagination="{ pageSize: 10, size: 'small', showTotal: (t) => `共 ${t} 条` }"
-            :scroll="{ x: 1000 }"
-          >
-            <template #bodyCell="{ column, record, index }">
-              <template v-if="column.key === 'index'">{{ index + 1 }}</template>
-              <template v-else-if="column.key === 'itemType'">
-                <a-tag :color="record.itemType === '产品' ? 'blue' : 'green'">{{
-                  record.itemType
-                }}</a-tag>
+            <DetailSectionCard>
+              <template #title>
+                默认存放物品
+                <span class="item-count">（{{ storedItems.length }} 项）</span>
               </template>
-            </template>
-            <template #emptyText>
-              <a-empty :image="false" description="暂未配置存放物品" />
-            </template>
-          </a-table>
-        </DetailSectionCard>
+              <a-table
+                :columns="itemColumns"
+                :data-source="storedItems"
+                row-key="rowKey"
+                size="small"
+                bordered
+                :pagination="{ pageSize: 10, size: 'small', showTotal: (t) => `共 ${t} 条` }"
+                :scroll="{ x: 1000 }"
+              >
+                <template #bodyCell="{ column, record, index }">
+                  <template v-if="column.key === 'index'">{{ index + 1 }}</template>
+                  <template v-else-if="column.key === 'itemType'">
+                    <a-tag :color="record.itemType === '产品' ? 'blue' : 'green'">{{
+                      record.itemType
+                    }}</a-tag>
+                  </template>
+                </template>
+                <template #emptyText>
+                  <a-empty :image="false" description="暂未配置存放物品" />
+                </template>
+              </a-table>
+            </DetailSectionCard>
 
-        <DetailSectionCard>
-          <template #title>
-            货位
-            <span class="item-count">（{{ locationRows.length }} 个）</span>
-          </template>
-          <a-table
-            :columns="locationColumns"
-            :data-source="locationRows"
-            row-key="id"
-            size="small"
-            bordered
-            :pagination="{ pageSize: 8, size: 'small', showTotal: (t) => `共 ${t} 条` }"
-          >
-            <template #bodyCell="{ column, record: loc }">
-              <template v-if="column.key === 'enabled'">
-                <a-tag :color="loc.enabled === false ? 'default' : 'success'">
-                  {{ loc.enabled === false ? '停用' : '启用' }}
-                </a-tag>
+            <DetailSectionCard>
+              <template #title>
+                货位
+                <span class="item-count">（{{ locationRows.length }} 个）</span>
               </template>
-              <template v-else-if="column.key === 'occupyStatus'">
-                {{ loc.occupyStatus || '空闲' }}
-              </template>
-            </template>
-            <template #emptyText>
-              <a-empty :image="false" description="暂未维护货位" />
-            </template>
-          </a-table>
-        </DetailSectionCard>
+              <a-table
+                :columns="locationColumns"
+                :data-source="locationRows"
+                row-key="id"
+                size="small"
+                bordered
+                :pagination="{ pageSize: 8, size: 'small', showTotal: (t) => `共 ${t} 条` }"
+              >
+                <template #bodyCell="{ column, record: loc }">
+                  <template v-if="column.key === 'enabled'">
+                    <a-tag :color="loc.enabled === false ? 'default' : 'success'">
+                      {{ loc.enabled === false ? '停用' : '启用' }}
+                    </a-tag>
+                  </template>
+                  <template v-else-if="column.key === 'occupyStatus'">
+                    {{ loc.occupyStatus || '空闲' }}
+                  </template>
+                </template>
+                <template #emptyText>
+                  <a-empty :image="false" description="暂未维护货位" />
+                </template>
+              </a-table>
+            </DetailSectionCard>
+          </div>
+          <DetailOperationLogTab
+            v-if="activeTab === 'operationLog'"
+            :record="record"
+            doc-label="仓库"
+          />
+        </div>
       </template>
       <a-empty v-else-if="!loading" description="未找到该仓库" />
     </a-spin>
@@ -115,6 +137,8 @@ export default { name: 'WarehouseDetailView' }
 
 <script setup>
 import DetailSectionCard from '@/components/DetailSectionCard.vue'
+import DetailOperationLogTab from '@/components/DetailOperationLogTab.vue'
+import { ensureDocumentOperationLogs } from '@/utils/documentOperationLog'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getWarehouseById } from '@/store/warehouseStore'
@@ -130,6 +154,10 @@ const loading = ref(false)
 const record = ref(null)
 const editOpen = ref(false)
 const storageOpen = ref(false)
+const activeTab = ref('basic')
+const operationLogCount = computed(
+  () => ensureDocumentOperationLogs(record.value, { docLabel: '仓库' }).length,
+)
 
 const itemColumns = [
   { title: '#', key: 'index', width: 48, align: 'center' },
@@ -243,6 +271,27 @@ function openStorage() {
     font-weight: normal;
     color: #8c8c8c;
     font-size: 13px;
+  }
+
+  .detail-sticky-bar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    margin-bottom: 8px;
+    background: var(--page-bg, #f0f2f5);
+
+    .page-header {
+      margin-bottom: 8px;
+    }
+
+    .detail-tabs-wrap {
+      border: 1px solid #e5e6eb;
+      border-radius: 8px;
+    }
+  }
+
+  .tab-body {
+    min-width: 0;
   }
 }
 </style>

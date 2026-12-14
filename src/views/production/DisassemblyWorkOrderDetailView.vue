@@ -94,9 +94,16 @@
           <a-tab-pane key="material" tab="拆解物料明细" />
           <a-tab-pane key="inbound" tab="入库明细" />
           <a-tab-pane key="scrap" tab="报废明细" />
+          <a-tab-pane key="operationLog" :tab="`操作日志 (${operationLogCount})`" />
         </a-tabs>
 
         <div class="tab-body">
+          <DetailOperationLogTab
+            v-if="activeTab === 'operationLog'"
+            :record="order"
+            doc-label="拆解工单"
+          />
+
           <template v-if="activeTab === 'product'">
             <a-table
               :columns="productColumns"
@@ -217,6 +224,8 @@ export default { name: 'DisassemblyWorkOrderDetailView' }
 
 <script setup>
 import DetailSectionCard from '@/components/DetailSectionCard.vue'
+import DetailOperationLogTab from '@/components/DetailOperationLogTab.vue'
+import { ensureDocumentOperationLogs } from '@/utils/documentOperationLog'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Modal, message } from 'ant-design-vue'
@@ -381,6 +390,10 @@ function confirmDelete() {
     },
   })
 }
+
+const operationLogCount = computed(
+  () => ensureDocumentOperationLogs(order.value, { docLabel: '拆解工单' }).length,
+)
 </script>
 
 <style scoped>

@@ -26,10 +26,26 @@
               <a-button size="small" @click="handleBack">返回列表</a-button>
             </a-space>
           </div>
+          <div class="detail-tabs-wrap">
+            <a-tabs
+              v-model:active-key="activeTab"
+              class="detail-tabs detail-tabs-pill detail-tabs-pill--nav-only"
+            >
+              <a-tab-pane key="basic" tab="基本信息" />
+              <a-tab-pane key="operationLog" :tab="`操作日志 (${operationLogCount})`" />
+            </a-tabs>
+          </div>
         </div>
 
         <div class="tab-body">
-          <EquipmentPatrolRouteDetailPanel :record="record" />
+          <div v-show="activeTab === 'basic'">
+            <EquipmentPatrolRouteDetailPanel :record="record" />
+          </div>
+          <DetailOperationLogTab
+            v-if="activeTab === 'operationLog'"
+            :record="record"
+            doc-label="巡检路线"
+          />
         </div>
       </template>
     </a-spin>
@@ -52,6 +68,8 @@ import {
   getPatrolRouteById,
   setPatrolRouteEnabled,
 } from '@/store/equipmentStore'
+import DetailOperationLogTab from '@/components/DetailOperationLogTab.vue'
+import { ensureDocumentOperationLogs } from '@/utils/documentOperationLog'
 import EquipmentPatrolRouteDetailPanel from './components/EquipmentPatrolRouteDetailPanel.vue'
 
 const LIST_PATH = '/equipment/patrol-routes'
@@ -62,6 +80,10 @@ const createPage = findCreatePageByListPath(LIST_PATH)
 
 const loading = ref(false)
 const record = ref(null)
+const activeTab = ref('basic')
+const operationLogCount = computed(
+  () => ensureDocumentOperationLogs(record.value, { docLabel: '巡检路线' }).length,
+)
 
 const pageTitle = computed(() => {
   const code = record.value?.code
@@ -175,5 +197,11 @@ watch(
 
 .tab-body {
   padding: 8px 12px 12px;
+}
+
+.detail-sticky-bar .detail-tabs-wrap {
+  border: 1px solid #e5e6eb;
+  border-top: none;
+  border-radius: 0 0 8px 8px;
 }
 </style>

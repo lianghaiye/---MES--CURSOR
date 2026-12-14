@@ -34,117 +34,133 @@
         <a-button size="small" @click="goBack">返回列表</a-button>
       </a-space>
     </div>
+    <div v-if="record" class="detail-tabs-wrap">
+      <a-tabs
+        v-model:active-key="activeTab"
+        class="detail-tabs detail-tabs-pill detail-tabs-pill--nav-only"
+      >
+        <a-tab-pane key="basic" tab="基本信息" />
+        <a-tab-pane key="operationLog" :tab="`操作日志 (${operationLogCount})`" />
+      </a-tabs>
+    </div>
 
     <div class="page-body">
       <a-empty v-if="!record" description="扣减记录不存在或已删除" />
 
       <template v-else>
-        <a-alert
-          v-if="record.status === STATUS.PENDING"
-          type="info"
-          show-icon
-          class="phase-alert"
-          message="当前为预扣状态：需在本单实扣的物料按 BOM×完工数量锁定扣减仓库存；「下料结算扣减」行仅展示，线边消耗在下料结算完成。确认后正式实扣；库存不足则该行失败。"
-        />
-        <a-alert
-          v-else-if="locked"
-          type="warning"
-          show-icon
-          class="phase-alert"
-          message="确认已超过 30 天，单据已锁定，不可再撤销、作废或重试。"
-        />
-        <a-alert
-          v-else-if="isConfirmedStatus"
-          type="success"
-          show-icon
-          class="phase-alert"
-          message="已确认实扣：库存已从预扣冻结转为正式扣减。"
-        />
-        <a-alert
-          v-else-if="record.status === STATUS.VOIDED"
-          type="warning"
-          show-icon
-          class="phase-alert"
-          message="单据已作废：预扣已解冻退回，不可再重新发起。"
-        />
-
-        <DetailSectionCard title="基本信息">
-          <InventoryDeductBasicInfoSection
-            :record="record"
-            :status-class="statusClass(record.status)"
-            @open-doc="openSourceDoc"
+        <template v-if="activeTab === 'basic'">
+          <a-alert
+            v-if="record.status === STATUS.PENDING"
+            type="info"
+            show-icon
+            class="phase-alert"
+            message="当前为预扣状态：需在本单实扣的物料按 BOM×完工数量锁定扣减仓库存；「下料结算扣减」行仅展示，线边消耗在下料结算完成。确认后正式实扣；库存不足则该行失败。"
           />
-        </DetailSectionCard>
+          <a-alert
+            v-else-if="locked"
+            type="warning"
+            show-icon
+            class="phase-alert"
+            message="确认已超过 30 天，单据已锁定，不可再撤销、作废或重试。"
+          />
+          <a-alert
+            v-else-if="isConfirmedStatus"
+            type="success"
+            show-icon
+            class="phase-alert"
+            message="已确认实扣：库存已从预扣冻结转为正式扣减。"
+          />
+          <a-alert
+            v-else-if="record.status === STATUS.VOIDED"
+            type="warning"
+            show-icon
+            class="phase-alert"
+            message="单据已作废：预扣已解冻退回，不可再重新发起。"
+          />
 
-        <DetailSectionCard :title="`扣减明细（${record.lines?.length || 0}）`">
-          <a-table
-            :columns="lineColumns"
-            :data-source="record.lines || []"
-            row-key="id"
-            size="small"
-            bordered
-            :pagination="false"
-            :scroll="{ x: 1680 }"
-            :locale="{ emptyText: '暂无扣减明细' }"
-          >
-            <template #headerCell="{ column }">
-              <template v-if="column.key === 'stockDisplay'">
-                <span class="col-title-with-tip">
-                  当前库存量
-                  <a-tooltip :title="STOCK_DISPLAY_TIP">
-                    <InfoCircleOutlined class="col-tip-icon" />
-                  </a-tooltip>
-                </span>
+          <DetailSectionCard title="基本信息">
+            <InventoryDeductBasicInfoSection
+              :record="record"
+              :status-class="statusClass(record.status)"
+              @open-doc="openSourceDoc"
+            />
+          </DetailSectionCard>
+
+          <DetailSectionCard :title="`扣减明细（${record.lines?.length || 0}）`">
+            <a-table
+              :columns="lineColumns"
+              :data-source="record.lines || []"
+              row-key="id"
+              size="small"
+              bordered
+              :pagination="false"
+              :scroll="{ x: 1680 }"
+              :locale="{ emptyText: '暂无扣减明细' }"
+            >
+              <template #headerCell="{ column }">
+                <template v-if="column.key === 'stockDisplay'">
+                  <span class="col-title-with-tip">
+                    当前库存量
+                    <a-tooltip :title="STOCK_DISPLAY_TIP">
+                      <InfoCircleOutlined class="col-tip-icon" />
+                    </a-tooltip>
+                  </span>
+                </template>
+                <template v-else>{{ column.title }}</template>
               </template>
-              <template v-else>{{ column.title }}</template>
-            </template>
-            <template #bodyCell="{ column, record: line, index }">
-              <template v-if="column.key === 'index'">
-                {{ index + 1 }}
+              <template #bodyCell="{ column, record: line, index }">
+                <template v-if="column.key === 'index'">
+                  {{ index + 1 }}
+                </template>
+                <template v-else-if="column.key === 'lineStatus'">
+                  <span class="status-tag sm" :class="lineStatusClass(line.status)">
+                    {{ lineStatusLabel(line.status) }}
+                  </span>
+                </template>
+                <template v-else-if="column.key === 'issueMode'">
+                  <a-tag :color="lineIssueMode(line) === '倒冲' ? 'orange' : 'blue'" size="small">
+                    {{ lineIssueMode(line) }}
+                  </a-tag>
+                </template>
+                <template v-else-if="column.key === 'specModel'">
+                  {{ line.specModel || '—' }}
+                </template>
+                <template v-else-if="column.key === 'material'">
+                  {{ line.material || '—' }}
+                </template>
+                <template v-else-if="column.key === 'drawingNo'">
+                  {{ line.drawingNo || '—' }}
+                </template>
+                <template v-else-if="column.key === 'variantAttr'">
+                  {{ lineVariantText(line) || '—' }}
+                </template>
+                <template v-else-if="column.key === 'blankSizeText'">
+                  {{ line.blankSizeText || '—' }}
+                </template>
+                <template v-else-if="column.key === 'stockDisplay'">
+                  <span class="stock-display">{{ formatStockDisplay(line) }}</span>
+                </template>
+                <template v-else-if="column.key === 'unitUsage'">
+                  {{ formatUnitUsage(line) }}
+                </template>
+                <template v-else-if="column.key === 'shouldQty'">
+                  {{ formatShouldQty(line) }}
+                </template>
+                <template v-else-if="column.key === 'planQty'">
+                  {{ formatQty(line.planQty) }}
+                </template>
+                <template v-else-if="column.key === 'failReason'">
+                  {{ line.failReason || '—' }}
+                </template>
               </template>
-              <template v-else-if="column.key === 'lineStatus'">
-                <span class="status-tag sm" :class="lineStatusClass(line.status)">
-                  {{ lineStatusLabel(line.status) }}
-                </span>
-              </template>
-              <template v-else-if="column.key === 'issueMode'">
-                <a-tag :color="lineIssueMode(line) === '倒冲' ? 'orange' : 'blue'" size="small">
-                  {{ lineIssueMode(line) }}
-                </a-tag>
-              </template>
-              <template v-else-if="column.key === 'specModel'">
-                {{ line.specModel || '—' }}
-              </template>
-              <template v-else-if="column.key === 'material'">
-                {{ line.material || '—' }}
-              </template>
-              <template v-else-if="column.key === 'drawingNo'">
-                {{ line.drawingNo || '—' }}
-              </template>
-              <template v-else-if="column.key === 'variantAttr'">
-                {{ lineVariantText(line) || '—' }}
-              </template>
-              <template v-else-if="column.key === 'blankSizeText'">
-                {{ line.blankSizeText || '—' }}
-              </template>
-              <template v-else-if="column.key === 'stockDisplay'">
-                <span class="stock-display">{{ formatStockDisplay(line) }}</span>
-              </template>
-              <template v-else-if="column.key === 'unitUsage'">
-                {{ formatUnitUsage(line) }}
-              </template>
-              <template v-else-if="column.key === 'shouldQty'">
-                {{ formatShouldQty(line) }}
-              </template>
-              <template v-else-if="column.key === 'planQty'">
-                {{ formatQty(line.planQty) }}
-              </template>
-              <template v-else-if="column.key === 'failReason'">
-                {{ line.failReason || '—' }}
-              </template>
-            </template>
-          </a-table>
-        </DetailSectionCard>
+            </a-table>
+          </DetailSectionCard>
+        </template>
+        <DetailOperationLogTab
+          v-else-if="activeTab === 'operationLog'"
+          :record="record"
+          doc-label="库存扣减"
+        />
       </template>
     </div>
   </div>
@@ -156,6 +172,8 @@ export default { name: 'InventoryDeductDetailView' }
 
 <script setup>
 import DetailSectionCard from '@/components/DetailSectionCard.vue'
+import DetailOperationLogTab from '@/components/DetailOperationLogTab.vue'
+import { ensureDocumentOperationLogs } from '@/utils/documentOperationLog'
 import InventoryDeductBasicInfoSection from './components/InventoryDeductBasicInfoSection.vue'
 import { computed, createVNode, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -412,6 +430,11 @@ function onRetry() {
   message.success(`已重试，状态：${res.record.status}`)
   refresh()
 }
+
+const activeTab = ref('basic')
+const operationLogCount = computed(
+  () => ensureDocumentOperationLogs(record.value, { docLabel: '库存扣减' }).length,
+)
 </script>
 
 <style lang="less" scoped>
@@ -535,5 +558,9 @@ function onRetry() {
 .stock-display {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+.detail-tabs-wrap {
+  flex-shrink: 0;
 }
 </style>

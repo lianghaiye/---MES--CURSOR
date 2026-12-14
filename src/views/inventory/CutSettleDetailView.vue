@@ -1,111 +1,131 @@
 <template>
   <div class="cut-settle-detail-page">
-    <div class="page-header">
-      <div class="header-left">
-        <template v-if="record">
-          <span class="page-title">{{
-            isConfirmMode ? `确认结算 ${record.docNo}` : record.docNo
-          }}</span>
-          <a-tag :color="record.status === '已确认' ? 'green' : 'orange'">{{
-            record.status
-          }}</a-tag>
-        </template>
-        <span v-else class="page-title">下料结算详情</span>
+    <div class="detail-sticky-bar">
+      <div class="page-header">
+        <div class="header-left">
+          <template v-if="record">
+            <span class="page-title">{{
+              isConfirmMode ? `确认结算 ${record.docNo}` : record.docNo
+            }}</span>
+            <a-tag :color="record.status === '已确认' ? 'green' : 'orange'">{{
+              record.status
+            }}</a-tag>
+          </template>
+          <span v-else class="page-title">下料结算详情</span>
+        </div>
+        <a-space>
+          <a-button size="small" @click="goBack">返回列表</a-button>
+        </a-space>
       </div>
-      <a-space>
-        <a-button size="small" @click="goBack">返回列表</a-button>
-      </a-space>
+      <div v-if="record" class="detail-tabs-wrap">
+        <a-tabs
+          v-model:active-key="activeTab"
+          class="detail-tabs detail-tabs-pill detail-tabs-pill--nav-only"
+        >
+          <a-tab-pane key="basic" tab="基本信息" />
+          <a-tab-pane key="operationLog" :tab="`操作日志 (${operationLogCount})`" />
+        </a-tabs>
+      </div>
     </div>
 
     <a-empty v-if="!record" description="结算单不存在或已删除" />
 
     <template v-else>
-      <DetailSectionCard title="基本信息">
-        <a-descriptions size="small" bordered :column="3">
-          <a-descriptions-item label="状态">{{ record.status }}</a-descriptions-item>
-          <a-descriptions-item label="结算单号">{{ record.docNo }}</a-descriptions-item>
-          <a-descriptions-item label="出库单号">{{
-            record.outboundDocNo || '—'
-          }}</a-descriptions-item>
-          <a-descriptions-item label="工单号">{{ workOrderNos }}</a-descriptions-item>
-          <a-descriptions-item label="出库仓库">{{
-            record.shipWarehouse || record.lines?.[0]?.shipWarehouse || '—'
-          }}</a-descriptions-item>
-          <a-descriptions-item label="领入仓库">{{
-            record.receiveWarehouse || record.lines?.[0]?.warehouse || '—'
-          }}</a-descriptions-item>
-          <a-descriptions-item label="出库时间">{{
-            record.outboundTime || '—'
-          }}</a-descriptions-item>
-          <a-descriptions-item v-if="record.remnantInboundDocNo" label="余料入库单">
-            {{ record.remnantInboundDocNo }}
-          </a-descriptions-item>
-          <a-descriptions-item v-if="remnantDispositionLabel" label="余料处置">
-            {{ remnantDispositionLabel }}
-          </a-descriptions-item>
-          <a-descriptions-item v-if="record.remark" label="备注" :span="2">
-            {{ record.remark }}
-          </a-descriptions-item>
-        </a-descriptions>
-      </DetailSectionCard>
+      <div class="tab-body">
+        <template v-if="activeTab === 'basic'">
+          <DetailSectionCard title="基本信息">
+            <a-descriptions size="small" bordered :column="3">
+              <a-descriptions-item label="状态">{{ record.status }}</a-descriptions-item>
+              <a-descriptions-item label="结算单号">{{ record.docNo }}</a-descriptions-item>
+              <a-descriptions-item label="出库单号">{{
+                record.outboundDocNo || '—'
+              }}</a-descriptions-item>
+              <a-descriptions-item label="工单号">{{ workOrderNos }}</a-descriptions-item>
+              <a-descriptions-item label="出库仓库">{{
+                record.shipWarehouse || record.lines?.[0]?.shipWarehouse || '—'
+              }}</a-descriptions-item>
+              <a-descriptions-item label="领入仓库">{{
+                record.receiveWarehouse || record.lines?.[0]?.warehouse || '—'
+              }}</a-descriptions-item>
+              <a-descriptions-item label="出库时间">{{
+                record.outboundTime || '—'
+              }}</a-descriptions-item>
+              <a-descriptions-item v-if="record.remnantInboundDocNo" label="余料入库单">
+                {{ record.remnantInboundDocNo }}
+              </a-descriptions-item>
+              <a-descriptions-item v-if="remnantDispositionLabel" label="余料处置">
+                {{ remnantDispositionLabel }}
+              </a-descriptions-item>
+              <a-descriptions-item v-if="record.remark" label="备注" :span="2">
+                {{ record.remark }}
+              </a-descriptions-item>
+            </a-descriptions>
+          </DetailSectionCard>
 
-      <DetailSectionCard :title="`结算明细（${record.lines?.length || 0}）`">
-        <a-table
-          :columns="lineColumns"
-          :data-source="record.lines || []"
-          row-key="id"
-          size="small"
-          bordered
-          :pagination="false"
-          :scroll="{ x: 1540 }"
-        >
-          <template #bodyCell="{ column, record: line, index }">
-            <template v-if="column.key === 'index'">{{ index + 1 }}</template>
-            <template v-else-if="column.key === 'blankSizeText'">
-              {{ line.blankSizeText || '—' }}
-            </template>
-            <template v-else-if="column.key === 'specModel'">{{ line.specModel || '—' }}</template>
-            <template v-else-if="column.key === 'drawingNo'">{{ line.drawingNo || '—' }}</template>
-            <template v-else-if="column.key === 'material'">{{ line.material || '—' }}</template>
-            <template v-else-if="column.key === 'pickedLength'">
-              {{ formatQtyWithUnit(line.pickedLength, lineUnit(line)) }}
-            </template>
-            <template v-else-if="column.key === 'demandMeters'">
-              {{ formatQtyWithUnit(line.demandMeters, lineUnit(line)) }}
-            </template>
-            <template v-else-if="column.key === 'actualConsumeMeters'">
-              <a-input-number
-                v-if="isConfirmMode"
-                v-model:value="line.actualConsumeMeters"
-                :min="0.001"
-                :max="Number(line.pickedLength) || undefined"
-                :precision="3"
-                size="small"
-                style="width: 100%"
-                :addon-after="lineUnit(line)"
-                @change="() => recalcRemnant(line)"
-              />
-              <span v-else>{{ formatQtyWithUnit(line.actualConsumeMeters, lineUnit(line)) }}</span>
-            </template>
-            <template v-else-if="column.key === 'remnantLength'">
-              {{ formatQtyWithUnit(line.remnantLength, lineUnit(line)) }}
-            </template>
-            <template v-else-if="column.key === 'pickedBatchNo'">
-              {{ line.pickedBatchNo || '—' }}
-            </template>
-            <template v-else-if="column.key === 'remnantBatchNo'">
-              {{ line.remnantBatchNo || '—' }}
-            </template>
-          </template>
-        </a-table>
-      </DetailSectionCard>
+          <DetailSectionCard :title="`结算明细（${record.lines?.length || 0}）`">
+            <a-table
+              :columns="lineColumns"
+              :data-source="record.lines || []"
+              row-key="id"
+              size="small"
+              bordered
+              :pagination="false"
+              :scroll="{ x: 1540 }"
+            >
+              <template #bodyCell="{ column, record: line, index }">
+                <template v-if="column.key === 'index'">{{ index + 1 }}</template>
+                <template v-else-if="column.key === 'blankSizeText'">
+                  {{ line.blankSizeText || '—' }}
+                </template>
+                <template v-else-if="column.key === 'specModel'">{{ line.specModel || '—' }}</template>
+                <template v-else-if="column.key === 'drawingNo'">{{ line.drawingNo || '—' }}</template>
+                <template v-else-if="column.key === 'material'">{{ line.material || '—' }}</template>
+                <template v-else-if="column.key === 'pickedLength'">
+                  {{ formatQtyWithUnit(line.pickedLength, lineUnit(line)) }}
+                </template>
+                <template v-else-if="column.key === 'demandMeters'">
+                  {{ formatQtyWithUnit(line.demandMeters, lineUnit(line)) }}
+                </template>
+                <template v-else-if="column.key === 'actualConsumeMeters'">
+                  <a-input-number
+                    v-if="isConfirmMode"
+                    v-model:value="line.actualConsumeMeters"
+                    :min="0.001"
+                    :max="Number(line.pickedLength) || undefined"
+                    :precision="3"
+                    size="small"
+                    style="width: 100%"
+                    :addon-after="lineUnit(line)"
+                    @change="() => recalcRemnant(line)"
+                  />
+                  <span v-else>{{ formatQtyWithUnit(line.actualConsumeMeters, lineUnit(line)) }}</span>
+                </template>
+                <template v-else-if="column.key === 'remnantLength'">
+                  {{ formatQtyWithUnit(line.remnantLength, lineUnit(line)) }}
+                </template>
+                <template v-else-if="column.key === 'pickedBatchNo'">
+                  {{ line.pickedBatchNo || '—' }}
+                </template>
+                <template v-else-if="column.key === 'remnantBatchNo'">
+                  {{ line.remnantBatchNo || '—' }}
+                </template>
+              </template>
+            </a-table>
+          </DetailSectionCard>
 
-      <div v-if="isConfirmMode" class="page-footer">
-        <a-button @click="goBack">取消</a-button>
-        <a-button @click="submitConfirm('return_to_ship')">确认结算（余料退回发料仓）</a-button>
-        <a-button type="primary" @click="submitConfirm('keep_line_side')"
-          >确认结算（余料留线边）</a-button
-        >
+          <div v-if="isConfirmMode" class="page-footer">
+            <a-button @click="goBack">取消</a-button>
+            <a-button @click="submitConfirm('return_to_ship')">确认结算（余料退回发料仓）</a-button>
+            <a-button type="primary" @click="submitConfirm('keep_line_side')"
+              >确认结算（余料留线边）</a-button
+            >
+          </div>
+        </template>
+        <DetailOperationLogTab
+          v-else-if="activeTab === 'operationLog'"
+          :record="record"
+          doc-label="下料结算"
+        />
       </div>
     </template>
   </div>
@@ -117,6 +137,8 @@ export default { name: 'CutSettleDetailView' }
 
 <script setup>
 import DetailSectionCard from '@/components/DetailSectionCard.vue'
+import DetailOperationLogTab from '@/components/DetailOperationLogTab.vue'
+import { ensureDocumentOperationLogs } from '@/utils/documentOperationLog'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'
@@ -239,6 +261,11 @@ function submitConfirm(disposition) {
     },
   })
 }
+
+const activeTab = ref('basic')
+const operationLogCount = computed(
+  () => ensureDocumentOperationLogs(record.value, { docLabel: '下料结算' }).length,
+)
 </script>
 
 <style scoped>
@@ -276,5 +303,21 @@ function submitConfirm(disposition) {
   justify-content: flex-end;
   gap: 8px;
   border-top: 1px solid #f0f0f0;
+}
+
+/* 操作日志 Tab：sticky 页头 + 胶囊 Tab */
+.detail-sticky-bar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  margin-bottom: 8px;
+  background: #fff;
+}
+.detail-sticky-bar .page-header {
+  margin-bottom: 0;
+  padding-bottom: 8px;
+}
+.detail-sticky-bar .detail-tabs-wrap {
+  padding: 0 0 8px;
 }
 </style>

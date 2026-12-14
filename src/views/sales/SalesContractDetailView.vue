@@ -92,6 +92,7 @@
               <a-tab-pane key="changes" :tab="`变更记录 (${changeList.length})`" />
               <a-tab-pane key="attachments" :tab="`附件 (${(record.attachments || []).length})`" />
               <a-tab-pane key="approval" tab="审批信息" />
+              <a-tab-pane key="operationLog" :tab="`操作日志 (${operationLogCount})`" />
             </a-tabs>
           </div>
         </div>
@@ -520,6 +521,12 @@
               change-empty="还没有合同变更审批记录"
             />
           </template>
+
+          <DetailOperationLogTab
+            v-else-if="activeTab === 'operationLog'"
+            :record="record"
+            doc-label="销售合同"
+          />
         </div>
 
         <SalesContractFormModal v-model:open="editOpen" :record="record" @saved="refresh" />
@@ -535,6 +542,8 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Modal, message } from 'ant-design-vue'
 import DetailSectionCard from '@/components/DetailSectionCard.vue'
+import DetailOperationLogTab from '@/components/DetailOperationLogTab.vue'
+import { ensureDocumentOperationLogs } from '@/utils/documentOperationLog'
 import {
   canApproveSalesContract,
   canCompleteSalesContract,
@@ -608,6 +617,9 @@ const record = computed(() => {
   void tick.value
   return getSalesContractById(route.params.id)
 })
+const operationLogCount = computed(
+  () => ensureDocumentOperationLogs(record.value, { docLabel: '销售合同' }).length,
+)
 
 const isFramework = computed(() => record.value?.contractType === CONTRACT_TYPE.FRAMEWORK)
 const isExpense = computed(() => isExpenseContract(record.value || {}))

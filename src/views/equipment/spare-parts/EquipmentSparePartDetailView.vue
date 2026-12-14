@@ -22,43 +22,59 @@
               <a-button size="small" @click="handleBack">返回列表</a-button>
             </a-space>
           </div>
+          <div class="detail-tabs-wrap">
+            <a-tabs
+              v-model:active-key="activeTab"
+              class="detail-tabs detail-tabs-pill detail-tabs-pill--nav-only"
+            >
+              <a-tab-pane key="basic" tab="基本信息" />
+              <a-tab-pane key="operationLog" :tab="`操作日志 (${operationLogCount})`" />
+            </a-tabs>
+          </div>
         </div>
 
         <div class="tab-body">
-          <DetailSectionCard title="基本信息">
-            <DetailInfoGrid :meta-items="metaItems" :fields="basicFields" flush />
-          </DetailSectionCard>
+          <div v-show="activeTab === 'basic'">
+            <DetailSectionCard title="基本信息">
+              <DetailInfoGrid :meta-items="metaItems" :fields="basicFields" flush />
+            </DetailSectionCard>
 
-          <DetailSectionCard title="采购">
-            <DetailInfoGrid :fields="purchaseFields" flush />
-            <a-table
-              class="detail-sub-table"
-              :columns="supplierColumns"
-              :data-source="purchaseSuppliers"
-              row-key="id"
-              size="small"
-              bordered
-              :pagination="false"
-              :locale="{ emptyText: '暂无供应商' }"
-            >
-              <template #bodyCell="{ column, record: row }">
-                <template v-if="column.key === 'unitPriceInclTax'">
-                  {{ displayMoney(calcPurchasePriceInclTax(row.unitPriceExTax, record.inputTaxRate)) }}
+            <DetailSectionCard title="采购">
+              <DetailInfoGrid :fields="purchaseFields" flush />
+              <a-table
+                class="detail-sub-table"
+                :columns="supplierColumns"
+                :data-source="purchaseSuppliers"
+                row-key="id"
+                size="small"
+                bordered
+                :pagination="false"
+                :locale="{ emptyText: '暂无供应商' }"
+              >
+                <template #bodyCell="{ column, record: row }">
+                  <template v-if="column.key === 'unitPriceInclTax'">
+                    {{ displayMoney(calcPurchasePriceInclTax(row.unitPriceExTax, record.inputTaxRate)) }}
+                  </template>
+                  <template v-else>
+                    {{ display(row[column.dataIndex] ?? row[column.key]) }}
+                  </template>
                 </template>
-                <template v-else>
-                  {{ display(row[column.dataIndex] ?? row[column.key]) }}
-                </template>
-              </template>
-            </a-table>
-          </DetailSectionCard>
+              </a-table>
+            </DetailSectionCard>
 
-          <DetailSectionCard title="库存信息">
-            <DetailInfoGrid :fields="stockFields" flush />
-          </DetailSectionCard>
+            <DetailSectionCard title="库存信息">
+              <DetailInfoGrid :fields="stockFields" flush />
+            </DetailSectionCard>
 
-          <DetailSectionCard title="预警信息">
-            <DetailInfoGrid :fields="alertFields" flush />
-          </DetailSectionCard>
+            <DetailSectionCard title="预警信息">
+              <DetailInfoGrid :fields="alertFields" flush />
+            </DetailSectionCard>
+          </div>
+          <DetailOperationLogTab
+            v-if="activeTab === 'operationLog'"
+            :record="record"
+            doc-label="备件台账"
+          />
         </div>
       </template>
     </a-spin>
@@ -74,6 +90,8 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeftOutlined } from '@ant-design/icons-vue'
 import DetailSectionCard from '@/components/DetailSectionCard.vue'
+import DetailOperationLogTab from '@/components/DetailOperationLogTab.vue'
+import { ensureDocumentOperationLogs } from '@/utils/documentOperationLog'
 import DetailInfoGrid from '@/views/product-process/components/DetailInfoGrid.vue'
 import { openCreateTab } from '@/utils/openCreateTab'
 import { useTabs } from '@/composables/useTabs'
@@ -94,6 +112,10 @@ const { openTab, closeTab } = useTabs()
 
 const loading = ref(false)
 const record = ref(null)
+const activeTab = ref('basic')
+const operationLogCount = computed(
+  () => ensureDocumentOperationLogs(record.value, { docLabel: '备件台账' }).length,
+)
 
 const metaItems = computed(() => {
   const row = record.value
@@ -330,5 +352,11 @@ watch(
 
 .detail-sub-table {
   margin-top: 12px;
+}
+
+.detail-sticky-bar .detail-tabs-wrap {
+  border: 1px solid #e5e6eb;
+  border-top: none;
+  border-radius: 0 0 8px 8px;
 }
 </style>

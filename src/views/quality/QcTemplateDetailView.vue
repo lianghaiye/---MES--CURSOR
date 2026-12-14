@@ -32,12 +32,23 @@
             >
               <a-tab-pane key="detail" tab="模板详情" />
               <a-tab-pane key="fill" tab="填写预览" />
+              <a-tab-pane key="operationLog" :tab="`操作日志 (${operationLogCount})`" />
             </a-tabs>
           </div>
         </div>
 
         <div class="tab-body">
-          <QcTemplateDetailPanel :record="record" :active-tab="activeTab" :table-scroll-y="560" />
+          <DetailOperationLogTab
+            v-if="activeTab === 'operationLog'"
+            :record="record"
+            doc-label="质检模板"
+          />
+          <QcTemplateDetailPanel
+            v-else
+            :record="record"
+            :active-tab="activeTab"
+            :table-scroll-y="560"
+          />
         </div>
       </template>
     </a-spin>
@@ -61,6 +72,8 @@ import { ensureQcLibraryDemoSeed } from '@/store/qcFieldLibraryStore'
 import { findCreatePageByListPath } from '@/config/createPages'
 import { openCreateTab } from '@/utils/openCreateTab'
 import { useTabs } from '@/composables/useTabs'
+import DetailOperationLogTab from '@/components/DetailOperationLogTab.vue'
+import { ensureDocumentOperationLogs } from '@/utils/documentOperationLog'
 import QcTemplateDetailPanel from './components/QcTemplateDetailPanel.vue'
 
 const route = useRoute()
@@ -71,6 +84,9 @@ const qcTemplateCreatePage = findCreatePageByListPath('/quality/qc-template')
 const loading = ref(false)
 const record = ref(null)
 const activeTab = ref('detail')
+const operationLogCount = computed(
+  () => ensureDocumentOperationLogs(record.value, { docLabel: '质检模板' }).length,
+)
 
 const pageTitle = computed(() => {
   const code = record.value?.code

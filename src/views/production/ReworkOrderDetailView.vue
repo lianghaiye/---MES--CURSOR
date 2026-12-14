@@ -37,11 +37,18 @@
           >
             <a-tab-pane key="overview" tab="概览" />
             <a-tab-pane key="tasks" :tab="`返工任务 (${taskRows.length})`" />
+            <a-tab-pane key="operationLog" :tab="`操作日志 (${operationLogCount})`" />
           </a-tabs>
         </div>
       </div>
 
       <div class="tab-body">
+        <DetailOperationLogTab
+          v-if="activeTab === 'operationLog'"
+          :record="record"
+          doc-label="返工单"
+        />
+
         <template v-if="activeTab === 'overview'">
           <DetailSectionCard title="基本信息">
             <DetailInfoGrid :meta-items="metaItems" :fields="basicFields" flush />
@@ -125,6 +132,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { Modal, message } from 'ant-design-vue'
 import { QuestionCircleOutlined } from '@ant-design/icons-vue'
 import DetailSectionCard from '@/components/DetailSectionCard.vue'
+import DetailOperationLogTab from '@/components/DetailOperationLogTab.vue'
+import { ensureDocumentOperationLogs } from '@/utils/documentOperationLog'
 import DetailInfoGrid from '@/views/product-process/components/DetailInfoGrid.vue'
 import { getReworkOrderById, closeReworkOrder, reworkOrderState } from '@/store/reworkOrderStore'
 import {
@@ -279,6 +288,10 @@ function goBack() {
   closeTab(path)
   router.push({ name: 'production-rework-orders' })
 }
+
+const operationLogCount = computed(
+  () => ensureDocumentOperationLogs(record.value, { docLabel: '返工单' }).length,
+)
 </script>
 
 <style lang="less" scoped>

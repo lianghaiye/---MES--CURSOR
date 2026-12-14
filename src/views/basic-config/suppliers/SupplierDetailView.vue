@@ -26,9 +26,10 @@
           <a-tab-pane key="contact" tab="联系信息" />
           <a-tab-pane key="finance" tab="财务信息" />
           <a-tab-pane key="system" tab="系统信息" />
+          <a-tab-pane key="operationLog" :tab="`操作日志 (${operationLogCount})`" />
         </a-tabs>
 
-        <DetailSectionCard title="供应商信息">
+        <DetailSectionCard v-if="activeTab !== 'operationLog'" title="供应商信息">
           <template v-if="activeTab === 'basic'">
             <a-descriptions bordered size="small" :column="3">
               <a-descriptions-item label="供应商编码">{{ record.code }}</a-descriptions-item>
@@ -188,6 +189,7 @@
             </a-descriptions>
           </template>
         </DetailSectionCard>
+        <DetailOperationLogTab v-else :record="record" doc-label="供应商" />
       </template>
       <a-empty v-else description="供应商不存在" />
     </a-spin>
@@ -196,6 +198,8 @@
 
 <script setup>
 import DetailSectionCard from '@/components/DetailSectionCard.vue'
+import DetailOperationLogTab from '@/components/DetailOperationLogTab.vue'
+import { ensureDocumentOperationLogs } from '@/utils/documentOperationLog'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getSupplierById } from '@/store/supplierStore'
@@ -213,6 +217,10 @@ const loading = ref(false)
 const activeTab = ref('basic')
 
 const record = computed(() => getSupplierById(route.params.id))
+
+const operationLogCount = computed(
+  () => ensureDocumentOperationLogs(record.value, { docLabel: '供应商' }).length,
+)
 
 const categoryName = computed(
   () => getSupplierCategoryById(record.value?.supplierCategoryId)?.name || '—',

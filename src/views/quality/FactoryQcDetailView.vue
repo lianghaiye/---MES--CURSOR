@@ -2,145 +2,165 @@
   <div class="qc-task-detail-page">
     <a-spin :spinning="loading">
       <template v-if="record">
-        <div class="page-header">
-          <div class="header-left">
-            <a-button type="text" size="small" class="back-btn" @click="handleBack">
-              <ArrowLeftOutlined />
-            </a-button>
-            <span class="page-title">{{ record.qcNo || '出厂质检详情' }}</span>
-            <a-tag :color="statusColor(record.qcStatus)">{{ record.qcStatus }}</a-tag>
-            <a-tag v-if="record.qcResult" :color="resultColor(record.qcResult)">{{
-              record.qcResult
-            }}</a-tag>
+        <div class="detail-sticky-bar">
+          <div class="page-header">
+            <div class="header-left">
+              <a-button type="text" size="small" class="back-btn" @click="handleBack">
+                <ArrowLeftOutlined />
+              </a-button>
+              <span class="page-title">{{ record.qcNo || '出厂质检详情' }}</span>
+              <a-tag :color="statusColor(record.qcStatus)">{{ record.qcStatus }}</a-tag>
+              <a-tag v-if="record.qcResult" :color="resultColor(record.qcResult)">{{
+                record.qcResult
+              }}</a-tag>
+            </div>
+            <a-space :size="8">
+              <a-button v-if="canInspect(record)" type="primary" size="small" @click="openInspect">
+                质检
+              </a-button>
+              <a-button size="small" @click="openPrint">打印</a-button>
+              <a-button size="small" @click="handleBack">返回列表</a-button>
+            </a-space>
           </div>
-          <a-space :size="8">
-            <a-button v-if="canInspect(record)" type="primary" size="small" @click="openInspect">
-              质检
-            </a-button>
-            <a-button size="small" @click="openPrint">打印</a-button>
-            <a-button size="small" @click="handleBack">返回列表</a-button>
-          </a-space>
+          <div class="detail-tabs-wrap">
+            <a-tabs
+              v-model:active-key="activeTab"
+              class="detail-tabs detail-tabs-pill detail-tabs-pill--nav-only"
+            >
+              <a-tab-pane key="basic" tab="基本信息" />
+              <a-tab-pane key="operationLog" :tab="`操作日志 (${operationLogCount})`" />
+            </a-tabs>
+          </div>
         </div>
 
-        <DetailSectionCard title="基本信息">
-          <div class="basic-info-panel">
-            <div class="meta-bar">
-              <a-space :size="32" wrap>
-                <span class="meta-item">
-                  <span class="meta-label">创建人</span>
-                  {{ displayText(record.creator) }}
-                </span>
-                <span class="meta-item">
-                  <span class="meta-label">创建时间</span>
-                  {{ formatDateTimeMinute(record.createdAt) || '—' }}
-                </span>
-                <span class="meta-item">
-                  <span class="meta-label">质检人</span>
-                  {{ displayText(record.inspector) }}
-                </span>
-                <span class="meta-item">
-                  <span class="meta-label">质检时间</span>
-                  {{ formatDateTimeMinute(record.inspectedAt) || '—' }}
-                </span>
-                <span class="meta-item">
-                  <span class="meta-label">录入端</span>
-                  {{ channelLabel(record.entryChannel) }}
-                </span>
-              </a-space>
-            </div>
-
-            <a-form layout="inline" class="horizontal-form">
-              <a-row :gutter="[8, 4]" style="width: 100%">
-                <a-col v-for="field in basicFields" :key="field.key" :span="field.span || 6">
-                  <a-form-item :label="field.label" :class="{ 'multiline-item': field.multiline }">
-                    <span
-                      class="field-text"
-                      :class="{ 'field-text-multiline': field.multiline }"
-                      :title="fieldText(field)"
-                    >
-                      <template v-if="field.key === 'qcStatus'">
-                        <a-tag :color="statusColor(record.qcStatus)">{{
-                          record.qcStatus || '—'
-                        }}</a-tag>
-                      </template>
-                      <template v-else-if="field.key === 'qcResult'">
-                        <a-tag v-if="record.qcResult" :color="resultColor(record.qcResult)">{{
-                          record.qcResult
-                        }}</a-tag>
-                        <template v-else>—</template>
-                      </template>
-                      <template v-else>{{ fieldText(field) }}</template>
+        <div class="tab-body">
+          <template v-if="activeTab === 'basic'">
+            <DetailSectionCard title="基本信息">
+              <div class="basic-info-panel">
+                <div class="meta-bar">
+                  <a-space :size="32" wrap>
+                    <span class="meta-item">
+                      <span class="meta-label">创建人</span>
+                      {{ displayText(record.creator) }}
                     </span>
-                  </a-form-item>
-                </a-col>
-              </a-row>
-            </a-form>
-          </div>
-        </DetailSectionCard>
+                    <span class="meta-item">
+                      <span class="meta-label">创建时间</span>
+                      {{ formatDateTimeMinute(record.createdAt) || '—' }}
+                    </span>
+                    <span class="meta-item">
+                      <span class="meta-label">质检人</span>
+                      {{ displayText(record.inspector) }}
+                    </span>
+                    <span class="meta-item">
+                      <span class="meta-label">质检时间</span>
+                      {{ formatDateTimeMinute(record.inspectedAt) || '—' }}
+                    </span>
+                    <span class="meta-item">
+                      <span class="meta-label">录入端</span>
+                      {{ channelLabel(record.entryChannel) }}
+                    </span>
+                  </a-space>
+                </div>
 
-        <DetailSectionCard title="质检明细">
-          <a-table
-            class="detail-lines-table"
-            :columns="lineColumns"
-            :data-source="record.lineItems || []"
-            row-key="id"
-            size="small"
-            bordered
-            :pagination="false"
-            :scroll="{ x: 1400 }"
-            :sticky="tableSticky"
-            v-model:expandedRowKeys="expandedKeys"
-          >
-            <template #expandIcon="{ expanded, onExpand: onExp, record: line }">
-              <button
-                type="button"
-                class="line-expand-btn"
-                :aria-label="expanded ? '收起检验项' : '展开检验项'"
-                @click="(e) => onExp(line, e)"
-              >
-                <DownOutlined v-if="expanded" />
-                <RightOutlined v-else />
-              </button>
-            </template>
-            <template #expandedRowRender="{ record: line }">
-              <div class="expand-panel">
-                <a-alert
-                  v-if="canInspect(record) && !hasEnteredValues(line)"
-                  type="info"
-                  show-icon
-                  class="enter-tip"
-                  message="尚未录入实测值。点击右上角「质检」进入录入页，可填写普通项 / 复合子项 / 多点测点。"
-                />
-                <QcLineFieldValuesReadonly
-                  :line="line"
-                  :task="readonlyTask"
-                  empty-text="该行模板暂无自定义检验项"
-                />
+                <a-form layout="inline" class="horizontal-form">
+                  <a-row :gutter="[8, 4]" style="width: 100%">
+                    <a-col v-for="field in basicFields" :key="field.key" :span="field.span || 6">
+                      <a-form-item :label="field.label" :class="{ 'multiline-item': field.multiline }">
+                        <span
+                          class="field-text"
+                          :class="{ 'field-text-multiline': field.multiline }"
+                          :title="fieldText(field)"
+                        >
+                          <template v-if="field.key === 'qcStatus'">
+                            <a-tag :color="statusColor(record.qcStatus)">{{
+                              record.qcStatus || '—'
+                            }}</a-tag>
+                          </template>
+                          <template v-else-if="field.key === 'qcResult'">
+                            <a-tag v-if="record.qcResult" :color="resultColor(record.qcResult)">{{
+                              record.qcResult
+                            }}</a-tag>
+                            <template v-else>—</template>
+                          </template>
+                          <template v-else>{{ fieldText(field) }}</template>
+                        </span>
+                      </a-form-item>
+                    </a-col>
+                  </a-row>
+                </a-form>
               </div>
-            </template>
-            <template #bodyCell="{ column, record: line, index }">
-              <template v-if="column.key === 'index'">{{ index + 1 }}</template>
-              <template v-else-if="column.key === 'productInfo'">
-                <span :title="formatProductInfo(line)">{{ formatProductInfo(line) }}</span>
-              </template>
-              <template v-else-if="column.key === 'shipQty'">
-                {{ formatQty(line.shipQty) }}
-              </template>
-              <template v-else-if="column.key === 'inspectQty'">
-                {{ formatQty(line.inspectQty) }}
-              </template>
-              <template v-else-if="column.key === 'lineQcResult'">
-                <a-tag v-if="line.lineQcResult" :color="resultColor(line.lineQcResult)">
-                  {{ line.lineQcResult }}
-                </a-tag>
-                <span v-else>—</span>
-              </template>
-              <template v-else>
-                {{ line[column.dataIndex] ?? '—' }}
-              </template>
-            </template>
-          </a-table>
-        </DetailSectionCard>
+            </DetailSectionCard>
+
+            <DetailSectionCard title="质检明细">
+              <a-table
+                class="detail-lines-table"
+                :columns="lineColumns"
+                :data-source="record.lineItems || []"
+                row-key="id"
+                size="small"
+                bordered
+                :pagination="false"
+                :scroll="{ x: 1400 }"
+                :sticky="tableSticky"
+                v-model:expandedRowKeys="expandedKeys"
+              >
+                <template #expandIcon="{ expanded, onExpand: onExp, record: line }">
+                  <button
+                    type="button"
+                    class="line-expand-btn"
+                    :aria-label="expanded ? '收起检验项' : '展开检验项'"
+                    @click="(e) => onExp(line, e)"
+                  >
+                    <DownOutlined v-if="expanded" />
+                    <RightOutlined v-else />
+                  </button>
+                </template>
+                <template #expandedRowRender="{ record: line }">
+                  <div class="expand-panel">
+                    <a-alert
+                      v-if="canInspect(record) && !hasEnteredValues(line)"
+                      type="info"
+                      show-icon
+                      class="enter-tip"
+                      message="尚未录入实测值。点击右上角「质检」进入录入页，可填写普通项 / 复合子项 / 多点测点。"
+                    />
+                    <QcLineFieldValuesReadonly
+                      :line="line"
+                      :task="readonlyTask"
+                      empty-text="该行模板暂无自定义检验项"
+                    />
+                  </div>
+                </template>
+                <template #bodyCell="{ column, record: line, index }">
+                  <template v-if="column.key === 'index'">{{ index + 1 }}</template>
+                  <template v-else-if="column.key === 'productInfo'">
+                    <span :title="formatProductInfo(line)">{{ formatProductInfo(line) }}</span>
+                  </template>
+                  <template v-else-if="column.key === 'shipQty'">
+                    {{ formatQty(line.shipQty) }}
+                  </template>
+                  <template v-else-if="column.key === 'inspectQty'">
+                    {{ formatQty(line.inspectQty) }}
+                  </template>
+                  <template v-else-if="column.key === 'lineQcResult'">
+                    <a-tag v-if="line.lineQcResult" :color="resultColor(line.lineQcResult)">
+                      {{ line.lineQcResult }}
+                    </a-tag>
+                    <span v-else>—</span>
+                  </template>
+                  <template v-else>
+                    {{ line[column.dataIndex] ?? '—' }}
+                  </template>
+                </template>
+              </a-table>
+            </DetailSectionCard>
+          </template>
+          <DetailOperationLogTab
+            v-else-if="activeTab === 'operationLog'"
+            :record="record"
+            doc-label="出厂质检单"
+          />
+        </div>
       </template>
       <a-empty v-else-if="!loading" description="未找到该出厂质检单" />
     </a-spin>
@@ -155,6 +175,8 @@ export default { name: 'FactoryQcDetailView' }
 
 <script setup>
 import DetailSectionCard from '@/components/DetailSectionCard.vue'
+import DetailOperationLogTab from '@/components/DetailOperationLogTab.vue'
+import { ensureDocumentOperationLogs } from '@/utils/documentOperationLog'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeftOutlined, DownOutlined, RightOutlined } from '@ant-design/icons-vue'
@@ -301,6 +323,11 @@ function openPrint() {
   if (!record.value) return
   printModalOpen.value = true
 }
+
+const activeTab = ref('basic')
+const operationLogCount = computed(
+  () => ensureDocumentOperationLogs(record.value, { docLabel: '出厂质检单' }).length,
+)
 </script>
 
 <style lang="less" scoped>
@@ -466,5 +493,28 @@ function openPrint() {
 .line-expand-btn:hover {
   color: #1677ff;
   background: #e6f4ff;
+}
+
+/* 操作日志 Tab：sticky 页头 + 胶囊 Tab */
+.detail-sticky-bar {
+  flex-shrink: 0;
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  margin-bottom: 8px;
+  background: var(--page-bg, #f0f2f5);
+}
+
+.detail-sticky-bar .page-header {
+  margin-bottom: 0;
+  border-bottom: 1px solid #f0f0f0;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.detail-sticky-bar .detail-tabs-wrap {
+  border: 1px solid #e5e6eb;
+  border-top: none;
+  border-radius: 0 0 8px 8px;
 }
 </style>

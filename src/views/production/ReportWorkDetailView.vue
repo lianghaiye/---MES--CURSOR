@@ -2,170 +2,210 @@
   <div class="report-work-detail-page">
     <a-spin :spinning="loading">
       <template v-if="bundle">
-        <div class="page-header">
-          <div class="header-left">
-            <span class="page-title">【{{ bundle.materialName }}】</span>
-            <a-tag>{{ bundle.registerMode }}</a-tag>
-            <a-tag :color="record?.confirmStatus === '已确认' ? 'success' : 'warning'">
-              {{ record?.confirmStatus }}
-            </a-tag>
+        <div class="detail-sticky-bar">
+          <div class="page-header">
+            <div class="header-left">
+              <span class="page-title">【{{ bundle.materialName }}】</span>
+              <a-tag>{{ bundle.registerMode }}</a-tag>
+              <a-tag :color="record?.confirmStatus === '已确认' ? 'success' : 'warning'">
+                {{ record?.confirmStatus }}
+              </a-tag>
+            </div>
+            <a-space>
+              <template v-if="record?.confirmStatus === '待确认'">
+                <a-button size="small" @click="openEdit">编辑</a-button>
+                <a-button size="small" danger @click="handleDelete">删除</a-button>
+                <a-button type="primary" size="small" @click="handleConfirm">确认</a-button>
+              </template>
+              <a-button size="small" @click="reload">刷新</a-button>
+              <a-button size="small" @click="handleBack">返回列表</a-button>
+            </a-space>
           </div>
-          <a-space>
-            <template v-if="record?.confirmStatus === '待确认'">
-              <a-button size="small" @click="openEdit">编辑</a-button>
-              <a-button size="small" danger @click="handleDelete">删除</a-button>
-              <a-button type="primary" size="small" @click="handleConfirm">确认</a-button>
-            </template>
-            <a-button size="small" @click="reload">刷新</a-button>
-            <a-button size="small" @click="handleBack">返回列表</a-button>
-          </a-space>
+          <div class="detail-tabs-wrap">
+            <a-tabs
+              v-model:active-key="activeTab"
+              class="detail-tabs detail-tabs-pill detail-tabs-pill--nav-only"
+            >
+              <a-tab-pane key="basic" tab="基本信息" />
+              <a-tab-pane key="operationLog" :tab="`操作日志 (${operationLogCount})`" />
+            </a-tabs>
+          </div>
         </div>
 
-        <DetailSectionCard title="基础信息">
-          <a-descriptions bordered size="small" :column="3">
-            <a-descriptions-item v-if="bundle.isWorkOrderRegistration" label="工单编号">
-              <a-space :size="6">
-                <span>{{ bundle.workOrderCode }}</span>
-                <a-button type="link" size="small" @click="copyWorkOrderCode">复制</a-button>
-              </a-space>
-            </a-descriptions-item>
-            <a-descriptions-item label="物品编码">{{ bundle.materialCode }}</a-descriptions-item>
-            <a-descriptions-item label="物品名称">{{ bundle.materialName }}</a-descriptions-item>
-            <a-descriptions-item label="规格型号">{{ bundle.specModel }}</a-descriptions-item>
-            <a-descriptions-item label="工作中心">{{ bundle.workCenter }}</a-descriptions-item>
-            <a-descriptions-item label="负责人">{{ bundle.owner }}</a-descriptions-item>
-            <a-descriptions-item label="工艺路线">{{
-              bundle.processRouteName
-            }}</a-descriptions-item>
-            <a-descriptions-item label="EBOM" :span="3">{{ bundle.ebomLabel }}</a-descriptions-item>
-          </a-descriptions>
-        </DetailSectionCard>
+        <div class="tab-body">
+          <template v-if="activeTab === 'basic'">
+            <DetailSectionCard title="基础信息">
+              <a-descriptions bordered size="small" :column="3">
+                <a-descriptions-item v-if="bundle.isWorkOrderRegistration" label="工单编号">
+                  <a-space :size="6">
+                    <span>{{ bundle.workOrderCode }}</span>
+                    <a-button type="link" size="small" @click="copyWorkOrderCode">复制</a-button>
+                  </a-space>
+                </a-descriptions-item>
+                <a-descriptions-item label="物品编码">{{ bundle.materialCode }}</a-descriptions-item>
+                <a-descriptions-item label="物品名称">{{ bundle.materialName }}</a-descriptions-item>
+                <a-descriptions-item label="规格型号">{{ bundle.specModel }}</a-descriptions-item>
+                <a-descriptions-item label="工作中心">{{ bundle.workCenter }}</a-descriptions-item>
+                <a-descriptions-item label="负责人">{{ bundle.owner }}</a-descriptions-item>
+                <a-descriptions-item label="工艺路线">{{
+                  bundle.processRouteName
+                }}</a-descriptions-item>
+                <a-descriptions-item label="EBOM" :span="3">{{ bundle.ebomLabel }}</a-descriptions-item>
+              </a-descriptions>
+            </DetailSectionCard>
 
-        <DetailSectionCard title="报工详情">
-          <a-table
-            :columns="lineColumns"
-            :data-source="bundle.lines"
-            row-key="id"
-            size="small"
-            bordered
-            :pagination="false"
-            :scroll="{ x: 1700 }"
-            :custom-row="customRow"
-            :row-class-name="rowClassName"
-          >
-            <template #bodyCell="{ column, record: line, index }">
-              <template v-if="column.key === 'index'">{{ index + 1 }}</template>
-              <template v-else-if="column.key === 'salaryAmount'">
-                {{ formatMoney(line.salaryAmount) }}
-              </template>
-              <template v-else-if="column.key === 'action'">
-                <a-button type="link" size="small" @click.stop="openSubsidy(line)">补贴</a-button>
-              </template>
-              <template v-else>
-                {{ formatLineCell(line, column) }}
-              </template>
-            </template>
-            <template #summary>
-              <a-table-summary>
-                <a-table-summary-row>
-                  <a-table-summary-cell
-                    v-for="cell in summaryCells"
-                    :key="cell.index"
-                    :index="cell.index"
-                    :align="cell.align"
-                    :class="{ 'summary-label-cell': cell.index === 0 }"
-                  >
-                    {{ cell.content }}
-                  </a-table-summary-cell>
-                </a-table-summary-row>
-              </a-table-summary>
-            </template>
-          </a-table>
+            <DetailSectionCard title="报工详情">
+              <a-table
+                :columns="lineColumns"
+                :data-source="bundle.lines"
+                row-key="id"
+                size="small"
+                bordered
+                :pagination="false"
+                :scroll="{ x: 1700 }"
+                :custom-row="customRow"
+                :row-class-name="rowClassName"
+              >
+                <template #bodyCell="{ column, record: line, index }">
+                  <template v-if="column.key === 'index'">{{ index + 1 }}</template>
+                  <template v-else-if="column.key === 'salaryAmount'">
+                    {{ formatMoney(line.salaryAmount) }}
+                  </template>
+                  <template v-else-if="column.key === 'action'">
+                    <a-button type="link" size="small" @click.stop="openSubsidy(line)">补贴</a-button>
+                  </template>
+                  <template v-else>
+                    {{ formatLineCell(line, column) }}
+                  </template>
+                </template>
+                <template #summary>
+                  <a-table-summary>
+                    <a-table-summary-row>
+                      <a-table-summary-cell
+                        v-for="cell in summaryCells"
+                        :key="cell.index"
+                        :index="cell.index"
+                        :align="cell.align"
+                        :class="{ 'summary-label-cell': cell.index === 0 }"
+                      >
+                        {{ cell.content }}
+                      </a-table-summary-cell>
+                    </a-table-summary-row>
+                  </a-table-summary>
+                </template>
+              </a-table>
 
-          <div v-if="summaryLine" class="wage-summary-wrap">
-            <ProcessReportWageSummary :line="summaryLine" />
-          </div>
-        </DetailSectionCard>
+              <div v-if="summaryLine" class="wage-summary-wrap">
+                <ProcessReportWageSummary :line="summaryLine" />
+              </div>
+            </DetailSectionCard>
+          </template>
+          <DetailOperationLogTab
+            v-else-if="activeTab === 'operationLog'"
+            :record="record"
+            doc-label="报工登记"
+          />
+        </div>
       </template>
 
       <template v-else-if="record">
-        <div class="page-header">
-          <div class="header-left">
-            <span class="page-title">{{ record.workOrderNo }}</span>
-            <a-tag :color="record.confirmStatus === '已确认' ? 'success' : 'warning'">
-              {{ record.confirmStatus }}
-            </a-tag>
-            <a-tag>{{ record.registerMode }}</a-tag>
+        <div class="detail-sticky-bar">
+          <div class="page-header">
+            <div class="header-left">
+              <span class="page-title">{{ record.workOrderNo }}</span>
+              <a-tag :color="record.confirmStatus === '已确认' ? 'success' : 'warning'">
+                {{ record.confirmStatus }}
+              </a-tag>
+              <a-tag>{{ record.registerMode }}</a-tag>
+            </div>
+            <a-space>
+              <template v-if="record.confirmStatus === '待确认'">
+                <a-button size="small" @click="openEdit">编辑</a-button>
+                <a-button size="small" danger @click="handleDelete">删除</a-button>
+                <a-button type="primary" size="small" @click="handleConfirm">确认</a-button>
+              </template>
+              <a-button size="small" @click="handleBack">返回列表</a-button>
+            </a-space>
           </div>
-          <a-space>
-            <template v-if="record.confirmStatus === '待确认'">
-              <a-button size="small" @click="openEdit">编辑</a-button>
-              <a-button size="small" danger @click="handleDelete">删除</a-button>
-              <a-button type="primary" size="small" @click="handleConfirm">确认</a-button>
-            </template>
-            <a-button size="small" @click="handleBack">返回列表</a-button>
-          </a-space>
+          <div class="detail-tabs-wrap">
+            <a-tabs
+              v-model:active-key="activeTab"
+              class="detail-tabs detail-tabs-pill detail-tabs-pill--nav-only"
+            >
+              <a-tab-pane key="basic" tab="基本信息" />
+              <a-tab-pane key="operationLog" :tab="`操作日志 (${operationLogCount})`" />
+            </a-tabs>
+          </div>
         </div>
 
-        <DetailSectionCard v-if="isWorkOrderRegistration" title="工单信息">
-          <a-descriptions bordered size="small" :column="3">
-            <a-descriptions-item label="工单编号">{{ record.workOrderNo }}</a-descriptions-item>
-            <a-descriptions-item label="产品">{{ record.productName }}</a-descriptions-item>
-            <a-descriptions-item label="登记类型">{{
-              record.registrationType
-            }}</a-descriptions-item>
-          </a-descriptions>
-        </DetailSectionCard>
+        <div class="tab-body">
+          <template v-if="activeTab === 'basic'">
+            <DetailSectionCard v-if="isWorkOrderRegistration" title="工单信息">
+              <a-descriptions bordered size="small" :column="3">
+                <a-descriptions-item label="工单编号">{{ record.workOrderNo }}</a-descriptions-item>
+                <a-descriptions-item label="产品">{{ record.productName }}</a-descriptions-item>
+                <a-descriptions-item label="登记类型">{{
+                  record.registrationType
+                }}</a-descriptions-item>
+              </a-descriptions>
+            </DetailSectionCard>
 
-        <DetailSectionCard title="基础信息">
-          <a-descriptions bordered size="small" :column="3">
-            <a-descriptions-item v-if="!isWorkOrderRegistration" label="产品名称">
-              {{ record.productName }}
-            </a-descriptions-item>
-            <a-descriptions-item label="产品编码">{{
-              record.productCode || '—'
-            }}</a-descriptions-item>
-            <a-descriptions-item label="登记类型">{{
-              record.registrationType
-            }}</a-descriptions-item>
-            <a-descriptions-item label="登记方式">{{ record.registerMode }}</a-descriptions-item>
-            <a-descriptions-item label="状态">{{ record.confirmStatus }}</a-descriptions-item>
-            <a-descriptions-item label="登记人">{{ record.reporter || '—' }}</a-descriptions-item>
-            <a-descriptions-item label="登记日期">{{
-              record.registeredDate || '—'
-            }}</a-descriptions-item>
-            <a-descriptions-item label="登记时间">{{
-              record.createdAt || '—'
-            }}</a-descriptions-item>
-          </a-descriptions>
-        </DetailSectionCard>
+            <DetailSectionCard title="基础信息">
+              <a-descriptions bordered size="small" :column="3">
+                <a-descriptions-item v-if="!isWorkOrderRegistration" label="产品名称">
+                  {{ record.productName }}
+                </a-descriptions-item>
+                <a-descriptions-item label="产品编码">{{
+                  record.productCode || '—'
+                }}</a-descriptions-item>
+                <a-descriptions-item label="登记类型">{{
+                  record.registrationType
+                }}</a-descriptions-item>
+                <a-descriptions-item label="登记方式">{{ record.registerMode }}</a-descriptions-item>
+                <a-descriptions-item label="状态">{{ record.confirmStatus }}</a-descriptions-item>
+                <a-descriptions-item label="登记人">{{ record.reporter || '—' }}</a-descriptions-item>
+                <a-descriptions-item label="登记日期">{{
+                  record.registeredDate || '—'
+                }}</a-descriptions-item>
+                <a-descriptions-item label="登记时间">{{
+                  record.createdAt || '—'
+                }}</a-descriptions-item>
+              </a-descriptions>
+            </DetailSectionCard>
 
-        <DetailSectionCard title="报工信息">
-          <a-alert
-            type="warning"
-            show-icon
-            message="整体登记不支持工时工资的核算"
-            class="overall-alert"
+            <DetailSectionCard title="报工信息">
+              <a-alert
+                type="warning"
+                show-icon
+                message="整体登记不支持工时工资的核算"
+                class="overall-alert"
+              />
+              <a-descriptions bordered size="small" :column="3" class="info-desc">
+                <a-descriptions-item label="生产日期">
+                  {{ record.productionDate || record.reportDate || '—' }}
+                </a-descriptions-item>
+                <a-descriptions-item label="良品数">
+                  {{ record.goodQty ?? record.finishedQty }} 件
+                </a-descriptions-item>
+                <a-descriptions-item label="不良品数"
+                  >{{ record.defectQty || 0 }} 件</a-descriptions-item
+                >
+                <a-descriptions-item label="合计完工">{{ record.finishedQty }} 件</a-descriptions-item>
+                <a-descriptions-item label="操作人员" :span="3">
+                  {{ record.operators?.length ? record.operators.join('、') : '—' }}
+                </a-descriptions-item>
+                <a-descriptions-item label="备注" :span="3">{{
+                  record.remark || '—'
+                }}</a-descriptions-item>
+              </a-descriptions>
+            </DetailSectionCard>
+          </template>
+          <DetailOperationLogTab
+            v-else-if="activeTab === 'operationLog'"
+            :record="record"
+            doc-label="报工登记"
           />
-          <a-descriptions bordered size="small" :column="3" class="info-desc">
-            <a-descriptions-item label="生产日期">
-              {{ record.productionDate || record.reportDate || '—' }}
-            </a-descriptions-item>
-            <a-descriptions-item label="良品数">
-              {{ record.goodQty ?? record.finishedQty }} 件
-            </a-descriptions-item>
-            <a-descriptions-item label="不良品数"
-              >{{ record.defectQty || 0 }} 件</a-descriptions-item
-            >
-            <a-descriptions-item label="合计完工">{{ record.finishedQty }} 件</a-descriptions-item>
-            <a-descriptions-item label="操作人员" :span="3">
-              {{ record.operators?.length ? record.operators.join('、') : '—' }}
-            </a-descriptions-item>
-            <a-descriptions-item label="备注" :span="3">{{
-              record.remark || '—'
-            }}</a-descriptions-item>
-          </a-descriptions>
-        </DetailSectionCard>
+        </div>
       </template>
 
       <a-empty v-else-if="!loading" description="未找到该登记记录" />
@@ -193,6 +233,8 @@ export default { name: 'ReportWorkDetailView' }
 
 <script setup>
 import DetailSectionCard from '@/components/DetailSectionCard.vue'
+import DetailOperationLogTab from '@/components/DetailOperationLogTab.vue'
+import { ensureDocumentOperationLogs } from '@/utils/documentOperationLog'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'
@@ -406,6 +448,11 @@ function onFormSaved() {
   editId.value = ''
   reload()
 }
+
+const activeTab = ref('basic')
+const operationLogCount = computed(
+  () => ensureDocumentOperationLogs(record.value, { docLabel: '报工登记' }).length,
+)
 </script>
 
 <style lang="less" scoped>
@@ -459,5 +506,21 @@ function onFormSaved() {
       background: #e6f4ff !important;
     }
   }
+}
+
+/* 操作日志 Tab：sticky 页头 + 胶囊 Tab */
+.detail-sticky-bar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  margin-bottom: 8px;
+  background: #fff;
+}
+.detail-sticky-bar .page-header {
+  margin-bottom: 0;
+  padding-bottom: 8px;
+}
+.detail-sticky-bar .detail-tabs-wrap {
+  padding: 0 0 8px;
 }
 </style>

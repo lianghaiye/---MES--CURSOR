@@ -43,11 +43,18 @@
             >
               <a-tab-pane key="basic" tab="基本信息" />
               <a-tab-pane key="purchase" :tab="`采购信息 (${relatedPurchaseOrders.length})`" />
+              <a-tab-pane key="operationLog" :tab="`操作日志 (${operationLogCount})`" />
             </a-tabs>
           </div>
         </div>
 
         <div class="tab-body">
+          <DetailOperationLogTab
+            v-if="activeTab === 'operationLog'"
+            :record="record"
+            doc-label="采购申请"
+          />
+
           <template v-if="activeTab === 'basic'">
             <DetailSectionCard title="基本信息">
               <PurchaseRequisitionBasicInfoSection
@@ -192,6 +199,8 @@ export default { name: 'PurchaseRequisitionDetailView' }
 
 <script setup>
 import DetailSectionCard from '@/components/DetailSectionCard.vue'
+import DetailOperationLogTab from '@/components/DetailOperationLogTab.vue'
+import { ensureDocumentOperationLogs } from '@/utils/documentOperationLog'
 import { computed, ref, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Modal, message } from 'ant-design-vue'
@@ -424,6 +433,10 @@ function openGenerateModal() {
   openTab(path, '生成采购订单')
   router.push(path)
 }
+
+const operationLogCount = computed(
+  () => ensureDocumentOperationLogs(record.value, { docLabel: '采购申请' }).length,
+)
 </script>
 
 <style lang="less" scoped>

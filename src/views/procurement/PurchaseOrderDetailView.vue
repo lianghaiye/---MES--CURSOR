@@ -79,6 +79,7 @@
               <a-tab-pane key="return" :tab="`退货信息 (${relatedReturnLines.length})`" />
               <a-tab-pane key="settle" :tab="`结算信息 (${relatedSettleLines.length})`" />
               <a-tab-pane key="approval" tab="审批信息" />
+              <a-tab-pane key="operationLog" :tab="`操作日志 (${operationLogCount})`" />
             </a-tabs>
           </div>
         </div>
@@ -92,6 +93,12 @@
             :message="`订单变更「${pendingPriceChange.changeNo}」待审核，通过前不可收货 / 入库 / 结算。`"
             style="margin-bottom: 12px"
           />
+          <DetailOperationLogTab
+            v-if="activeTab === 'operationLog'"
+            :record="record"
+            doc-label="采购订单"
+          />
+
           <template v-if="activeTab === 'basic'">
             <DetailSectionCard title="基本信息">
               <PurchaseOrderBasicInfoSection :order="record">
@@ -521,6 +528,8 @@ export default { name: 'PurchaseOrderDetailView' }
 
 <script setup>
 import DetailSectionCard from '@/components/DetailSectionCard.vue'
+import DetailOperationLogTab from '@/components/DetailOperationLogTab.vue'
+import { ensureDocumentOperationLogs } from '@/utils/documentOperationLog'
 import { computed, defineComponent, h, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Modal, message } from 'ant-design-vue'
@@ -1314,6 +1323,10 @@ function openApprove() {
   openTab(path, `审核采购单 ${record.value.orderNo || ''}`.trim())
   router.push({ name: 'procurement-purchase-orders-approve', params: { id: record.value.id } })
 }
+
+const operationLogCount = computed(
+  () => ensureDocumentOperationLogs(record.value, { docLabel: '采购订单' }).length,
+)
 </script>
 
 <style lang="less" scoped>

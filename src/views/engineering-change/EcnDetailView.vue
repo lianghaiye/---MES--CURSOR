@@ -2,63 +2,83 @@
   <div class="ecn-detail-page">
     <a-spin :spinning="!record">
       <template v-if="record">
-        <div class="page-header">
-          <div class="header-left">
-            <span class="page-title">{{ getDocNo(record, moduleConfig) }}</span>
-            <a-tag :color="ecnStatusColor(record.status)">{{ record.status }}</a-tag>
-            <span class="page-sub">{{ record.type }} · {{ record.productName }}</span>
+        <div class="detail-sticky-bar">
+          <div class="page-header">
+            <div class="header-left">
+              <span class="page-title">{{ getDocNo(record, moduleConfig) }}</span>
+              <a-tag :color="ecnStatusColor(record.status)">{{ record.status }}</a-tag>
+              <span class="page-sub">{{ record.type }} · {{ record.productName }}</span>
+            </div>
+            <a-space>
+              <a-button v-if="showExecuteEntry" type="primary" size="small" @click="goPlanImpact">
+                {{ executeEntryLabel }}
+              </a-button>
+              <a-button size="small" @click="printModalOpen = true">
+                <PrinterOutlined />
+                打印
+              </a-button>
+              <a-button size="small" @click="goBack">返回列表</a-button>
+            </a-space>
           </div>
-          <a-space>
-            <a-button v-if="showExecuteEntry" type="primary" size="small" @click="goPlanImpact">
-              {{ executeEntryLabel }}
-            </a-button>
-            <a-button size="small" @click="printModalOpen = true">
-              <PrinterOutlined />
-              打印
-            </a-button>
-            <a-button size="small" @click="goBack">返回列表</a-button>
-          </a-space>
+          <div class="detail-tabs-wrap">
+            <a-tabs
+              v-model:active-key="activeTab"
+              class="detail-tabs detail-tabs-pill detail-tabs-pill--nav-only"
+            >
+              <a-tab-pane key="basic" tab="基本信息" />
+              <a-tab-pane key="operationLog" :tab="`操作日志 (${operationLogCount})`" />
+            </a-tabs>
+          </div>
         </div>
 
-        <DetailSectionCard title="基本信息">
-          <EcnBasicInfoSection :record="record" :module-config="moduleConfig" />
-        </DetailSectionCard>
+        <div class="tab-body">
+          <template v-if="activeTab === 'basic'">
+            <DetailSectionCard title="基本信息">
+              <EcnBasicInfoSection :record="record" :module-config="moduleConfig" />
+            </DetailSectionCard>
 
-        <DetailSectionCard title="变更技术内容">
-          <EcnChangeItemsReadonlyTable :items="changeItems" />
-        </DetailSectionCard>
+            <DetailSectionCard title="变更技术内容">
+              <EcnChangeItemsReadonlyTable :items="changeItems" />
+            </DetailSectionCard>
 
-        <DetailSectionCard v-if="dispositionSnapshot" title="处置操作与执行结果">
-          <EcnDispositionResultSection :snapshot="dispositionSnapshot" :show-title="false" />
-        </DetailSectionCard>
+            <DetailSectionCard v-if="dispositionSnapshot" title="处置操作与执行结果">
+              <EcnDispositionResultSection :snapshot="dispositionSnapshot" :show-title="false" />
+            </DetailSectionCard>
 
-        <template v-if="showPostApprovalSections">
-          <DetailSectionCard title="BOM版本变更信息">
-            <EcnBomVersionTimeline
-              :items="bomVersionHistory"
-              @view-bom="handleViewBom"
-              @compare="handleCompare"
-            />
-          </DetailSectionCard>
+            <template v-if="showPostApprovalSections">
+              <DetailSectionCard title="BOM版本变更信息">
+                <EcnBomVersionTimeline
+                  :items="bomVersionHistory"
+                  @view-bom="handleViewBom"
+                  @compare="handleCompare"
+                />
+              </DetailSectionCard>
 
-          <DetailSectionCard title="审批记录">
-            <a-divider style="margin: 12px 0" />
-            <div v-if="historyRecords.length" class="history-list">
-              <div v-for="(item, idx) in historyRecords" :key="idx" class="history-item">
-                <div class="history-head">
-                  <span class="history-user">{{ item.name }}</span>
-                  <span class="history-role">（{{ item.role }}）</span>
-                  <a-tag :color="approvalResultColor(item.result)" size="small">
-                    {{ item.result }}
-                  </a-tag>
-                  <span class="history-time">{{ item.time }}</span>
+              <DetailSectionCard title="审批记录">
+                <a-divider style="margin: 12px 0" />
+                <div v-if="historyRecords.length" class="history-list">
+                  <div v-for="(item, idx) in historyRecords" :key="idx" class="history-item">
+                    <div class="history-head">
+                      <span class="history-user">{{ item.name }}</span>
+                      <span class="history-role">（{{ item.role }}）</span>
+                      <a-tag :color="approvalResultColor(item.result)" size="small">
+                        {{ item.result }}
+                      </a-tag>
+                      <span class="history-time">{{ item.time }}</span>
+                    </div>
+                    <div v-if="item.opinion" class="history-opinion">{{ item.opinion }}</div>
+                  </div>
                 </div>
-                <div v-if="item.opinion" class="history-opinion">{{ item.opinion }}</div>
-              </div>
-            </div>
-            <a-empty v-else description="暂无审批记录" />
-          </DetailSectionCard>
-        </template>
+                <a-empty v-else description="暂无审批记录" />
+              </DetailSectionCard>
+            </template>
+          </template>
+          <DetailOperationLogTab
+            v-else-if="activeTab === 'operationLog'"
+            :record="record"
+            doc-label="工程变更"
+          />
+        </div>
       </template>
     </a-spin>
 
@@ -72,6 +92,8 @@ export default { name: 'EcnDetailView' }
 
 <script setup>
 import DetailSectionCard from '@/components/DetailSectionCard.vue'
+import DetailOperationLogTab from '@/components/DetailOperationLogTab.vue'
+import { ensureDocumentOperationLogs } from '@/utils/documentOperationLog'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
@@ -163,6 +185,11 @@ function handleViewBom(item) {
 function handleCompare(item) {
   message.info(`对比 ${item.version} 与 ${item.compareVersion}（演示）`)
 }
+
+const activeTab = ref('basic')
+const operationLogCount = computed(
+  () => ensureDocumentOperationLogs(record.value, { docLabel: '工程变更' }).length,
+)
 </script>
 
 <style lang="less" scoped>
@@ -250,5 +277,28 @@ function handleCompare(item) {
   font-size: 13px;
   color: #595959;
   line-height: 1.5;
+}
+
+/* 操作日志 Tab：sticky 页头 + 胶囊 Tab */
+.detail-sticky-bar {
+  flex-shrink: 0;
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  margin-bottom: 8px;
+  background: var(--page-bg, #f0f2f5);
+}
+
+.detail-sticky-bar .page-header {
+  margin-bottom: 0;
+  border-bottom: 1px solid #f0f0f0;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.detail-sticky-bar .detail-tabs-wrap {
+  border: 1px solid #e5e6eb;
+  border-top: none;
+  border-radius: 0 0 8px 8px;
 }
 </style>
