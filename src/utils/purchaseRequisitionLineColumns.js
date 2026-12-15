@@ -27,8 +27,7 @@ export const purchaseRequisitionFormLineColumns = [
   { title: '换算说明', dataIndex: 'convertHint', key: 'convertHint', width: 130, ellipsis: true },
   { title: '库存数', dataIndex: 'stockQty', key: 'stockQty', width: 90, align: 'right' },
   { title: '计划采购数', key: 'planPurchaseQty', width: 120 },
-  { title: '结算单位', dataIndex: 'settleUnit', key: 'settleUnit', width: 80 },
-  { title: '预计结算数量', dataIndex: 'settleQty', key: 'settleQty', width: 110, align: 'right' },
+  { title: '预计结算数量', key: 'settleQty', width: 130 },
   { title: '供应商', key: 'supplierName', width: 160 },
   { title: '收货仓库', key: 'receivingWarehouse', width: 130 },
   { title: '销售单号', dataIndex: 'salesOrderNo', key: 'salesOrderNo', width: 140, ellipsis: true },
@@ -36,7 +35,7 @@ export const purchaseRequisitionFormLineColumns = [
   { title: '操作', key: 'actions', width: 140, fixed: 'right' },
 ]
 
-/** 采购申请详情页明细列（与表单一致，只读，不含操作列） */
+/** 采购申请详情页明细列：只读；采购单位并入计划采购数，不含操作列 */
 export const purchaseRequisitionDetailLineColumns = purchaseRequisitionFormLineColumns.filter(
-  (col) => col.key !== 'actions',
+  (col) => col.key !== 'actions' && col.key !== 'unit',
 )

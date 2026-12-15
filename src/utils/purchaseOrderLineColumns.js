@@ -5,7 +5,6 @@ export const purchaseOrderFormLineColumns = [
   { title: '产品名称', dataIndex: 'productName', key: 'productName', width: 140, ellipsis: true },
   { title: '产品编号', dataIndex: 'productCode', key: 'productCode', width: 120, ellipsis: true },
   { title: '规格型号', dataIndex: 'specModel', key: 'specModel', width: 110, ellipsis: true },
-  { title: '规格属性', dataIndex: 'specAttr', key: 'specAttr', width: 90, ellipsis: true },
   { title: '材质', dataIndex: 'material', key: 'material', width: 80, ellipsis: true },
   {
     title: '变体属性',
@@ -18,10 +17,8 @@ export const purchaseOrderFormLineColumns = [
   { title: '库存数量', dataIndex: 'stockQty', key: 'stockQty', width: 90, align: 'right' },
   { title: '收货仓库', key: 'receivingWarehouse', width: 110 },
   { title: '采购数量', key: 'purchaseQty', width: 100 },
-  { title: '入账状态', dataIndex: 'accountStatus', key: 'accountStatus', width: 90 },
   { title: '采购单位', dataIndex: 'unit', key: 'unit', width: 90 },
-  { title: '结算单位', dataIndex: 'settleUnit', key: 'settleUnit', width: 80 },
-  { title: '预计结算数量', key: 'settleQty', width: 110 },
+  { title: '预计结算数量', key: 'settleQty', width: 130 },
   {
     title: '订货尺寸',
     dataIndex: 'orderSizeText',

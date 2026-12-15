@@ -50,8 +50,19 @@ export function buildPurchaseRequisitionPrintPayload(requisition, options = {}) 
     material: formatPrintFieldValue(line.material),
     drawingNo: formatPrintFieldValue(line.drawingNo),
     orderSizeText: formatPrintFieldValue(line.orderSizeText || line.blankSizeText),
-    planPurchaseQty: formatPrintQty(line.planPurchaseQty),
-    unit: formatPrintFieldValue(line.unit || line.purchaseUnit),
+    planPurchaseQty: (() => {
+      const qty = formatPrintQty(line.planPurchaseQty)
+      const unit = formatPrintFieldValue(line.unit || line.purchaseUnit)
+      if (!qty) return ''
+      return unit ? `${qty} ${unit}` : qty
+    })(),
+    settleQty: (() => {
+      const unit = formatPrintFieldValue(line.settleUnit)
+      if (!unit) return ''
+      const qty = formatPrintQty(line.settleQty)
+      if (!qty) return ''
+      return `${qty} ${unit}`
+    })(),
     unitPriceExTax: formatPrintMoney(line.unitPriceExTax),
     taxRate: formatPrintTaxRate(line.taxRate),
     unitPriceInTax: formatPrintMoney(line.unitPriceInTax),
@@ -66,10 +77,9 @@ export function buildPurchaseRequisitionPrintPayload(requisition, options = {}) 
   const basicFields = [
     { label: '单据状态', value: requisition.docStatus },
     { label: '紧急度', value: requisition.urgency },
-    { label: '销售单号', value: requisition.salesOrderNo },
+    { label: '关联销售订单', value: requisition.salesOrderNo },
     { label: '采购单号', value: requisition.purchaseOrderNo },
     { label: '来源', value: requisition.source },
-    { label: '交货日期', value: requisition.deliveryDate },
     { label: '期望到货日期', value: requisition.estimatedArrivalDate },
     { label: '逾期状态', value: requisition.overdueStatus },
     { label: '创建人', value: requisition.creator },

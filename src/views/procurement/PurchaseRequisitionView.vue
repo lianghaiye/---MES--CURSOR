@@ -134,10 +134,10 @@
                 />
               </a-form-item>
             </template>
-            <template #deliveryDateRange>
-              <a-form-item label="交货日期">
+            <template #estimatedArrivalDateRange>
+              <a-form-item label="期望到货日期">
                 <a-range-picker
-                  v-model:value="filters.deliveryDateRange"
+                  v-model:value="filters.estimatedArrivalDateRange"
                   size="small"
                   style="width: 100%"
                 />
@@ -287,7 +287,14 @@
             <span v-else>—</span>
           </template>
           <template v-else-if="column.key === 'planPurchaseQty'">
-            {{ formatQty(record.planPurchaseQty) }}
+            {{ formatQtyWithUnit(record.planPurchaseQty, record.unit) }}
+          </template>
+          <template v-else-if="column.key === 'settleQty'">
+            {{
+              record.settleUnit && record.settleUnit !== '—'
+                ? formatQtyWithUnit(record.settleQty, record.settleUnit)
+                : '—'
+            }}
           </template>
           <template v-else-if="column.key === 'updater'">
             {{ record.updater || '—' }}
@@ -492,7 +499,7 @@
 </template>
 
 <script>
-import { formatQty } from '@/utils/numberFormat'
+import { formatQty, formatQtyWithUnit } from '@/utils/numberFormat'
 export default { name: 'PurchaseRequisitionView' }
 </script>
 
@@ -591,10 +598,10 @@ const filters = reactive({
   overdueStatus: undefined,
   creator: '',
   createdDateRange: null,
-  deliveryDateRange: null,
+  estimatedArrivalDateRange: null,
 })
 
-/** 搜索条件元数据：顺序与业务清单一致；升 v2 避免旧偏好带回已删除条件 */
+/** 搜索条件元数据：升 v3 去掉交货日期，改为期望到货日期 */
 const filterFieldDefs = [
   { key: 'docStatus', label: '单据状态', defaultVisible: true, clearTo: undefined },
   { key: 'reqNo', label: '申请单号', defaultVisible: true, clearTo: '' },
@@ -602,13 +609,13 @@ const filterFieldDefs = [
   { key: 'productCode', label: '产品编码', defaultVisible: true, clearTo: '' },
   { key: 'specModel', label: '规格型号', defaultVisible: true, clearTo: '' },
   { key: 'material', label: '材质', defaultVisible: true, clearTo: '' },
-  { key: 'salesOrderNo', label: '销售单号', defaultVisible: true, clearTo: '' },
+  { key: 'salesOrderNo', label: '关联销售订单', defaultVisible: true, clearTo: '' },
   { key: 'sourceOrderNo', label: '来源单号', defaultVisible: true, clearTo: '' },
   { key: 'source', label: '来源', defaultVisible: true, clearTo: undefined },
   { key: 'overdueStatus', label: '逾期状态', defaultVisible: true, clearTo: undefined },
   { key: 'creator', label: '创建人', defaultVisible: true, clearTo: '' },
   { key: 'createdDateRange', label: '创建日期', defaultVisible: true, clearTo: null },
-  { key: 'deliveryDateRange', label: '交货日期', defaultVisible: true, clearTo: null },
+  { key: 'estimatedArrivalDateRange', label: '期望到货日期', defaultVisible: true, clearTo: null },
 ]
 
 const {
@@ -619,7 +626,7 @@ const {
   visibleFilterCount,
   applyFilterSettings,
   openFilterSetting,
-} = useListFilterSettings('purchase-req-filter-v2', filterFieldDefs, { filters })
+} = useListFilterSettings('purchase-req-filter-v3', filterFieldDefs, { filters })
 
 const appliedFilters = ref({ ...filters })
 const selectedRowKeys = ref([])
@@ -641,7 +648,13 @@ const baseColumns = [
   { title: '采购类型', dataIndex: 'requestType', width: 120 },
   { title: '紧急度', key: 'urgency', dataIndex: 'urgency', width: 80 },
   // key 与 dataIndex 对齐，便于 bodyCell 渲染销售单号蓝链
-  { title: '销售单号', key: 'salesOrderNo', dataIndex: 'salesOrderNo', width: 140, ellipsis: true },
+  {
+    title: '关联销售订单',
+    key: 'salesOrderNo',
+    dataIndex: 'salesOrderNo',
+    width: 140,
+    ellipsis: true,
+  },
   {
     title: '采购单号/草稿号',
     key: 'purchaseOrderNo',
@@ -651,8 +664,7 @@ const baseColumns = [
   },
   { title: '计划数量', key: 'plannedQty', width: 100, align: 'right' },
   { title: '万元', key: 'amountWan', width: 90, align: 'right' },
-  { title: '交货日期', dataIndex: 'deliveryDate', width: 110 },
-  { title: '预计到货日期', dataIndex: 'estimatedArrivalDate', width: 120 },
+  { title: '期望到货日期', dataIndex: 'estimatedArrivalDate', width: 120 },
   { title: '采购员', dataIndex: 'salesperson', width: 100 },
   { title: '来源', key: 'source', dataIndex: 'source', width: 110 },
   {
@@ -679,7 +691,13 @@ const detailBaseColumns = [
   { title: '申请单号', key: 'reqNo', width: 180, fixed: 'left' },
   { title: '逾期状态', key: 'overdueStatus', width: 90 },
   { title: '紧急度', key: 'urgency', dataIndex: 'urgency', width: 80 },
-  { title: '销售单号', key: 'salesOrderNo', dataIndex: 'salesOrderNo', width: 140, ellipsis: true },
+  {
+    title: '关联销售订单',
+    key: 'salesOrderNo',
+    dataIndex: 'salesOrderNo',
+    width: 140,
+    ellipsis: true,
+  },
   { title: '来源单号', key: 'sourceOrderNo', width: 140, ellipsis: true },
   { title: '来源', key: 'source', width: 110 },
   // —— 行级产品字段（明细视图相对单据视图多出的列）——
@@ -691,10 +709,16 @@ const detailBaseColumns = [
     title: '计划采购数量',
     key: 'planPurchaseQty',
     dataIndex: 'planPurchaseQty',
-    width: 120,
+    width: 130,
     align: 'right',
   },
-  { title: '单位', key: 'unit', dataIndex: 'unit', width: 70 },
+  {
+    title: '预计结算数量',
+    key: 'settleQty',
+    dataIndex: 'settleQty',
+    width: 130,
+    align: 'right',
+  },
   { title: '供应商', key: 'supplierName', dataIndex: 'supplierName', width: 140, ellipsis: true },
   {
     title: '采购单号/草稿号',
@@ -705,8 +729,12 @@ const detailBaseColumns = [
   },
   { title: '计划数量', key: 'plannedQty', width: 100, align: 'right' },
   { title: '万元', key: 'amountWan', width: 90, align: 'right' },
-  { title: '交货日期', key: 'deliveryDate', dataIndex: 'deliveryDate', width: 110 },
-  { title: '预计到货日期', key: 'estimatedArrivalDate', dataIndex: 'estimatedArrivalDate', width: 120 },
+  {
+    title: '期望到货日期',
+    key: 'estimatedArrivalDate',
+    dataIndex: 'estimatedArrivalDate',
+    width: 120,
+  },
   { title: '采购员', key: 'salesperson', dataIndex: 'salesperson', width: 90 },
   { title: '创建人', key: 'creator', dataIndex: 'creator', width: 90 },
   { title: '创建时间', key: 'createdAt', dataIndex: 'createdAt', width: 140 },
@@ -716,14 +744,14 @@ const detailBaseColumns = [
 ]
 
 const { columnSettings, displayColumns, tableScrollX, defaultColumnSettings } =
-  useTableColumnSettings('purchase-req-list-v7', baseColumns)
+  useTableColumnSettings('purchase-req-list-v8', baseColumns)
 
 const {
   columnSettings: detailColumnSettings,
   displayColumns: detailDisplayColumns,
   tableScrollX: detailTableScrollX,
   defaultColumnSettings: detailDefaultColumnSettings,
-} = useTableColumnSettings('purchase-req-detail-v3', detailBaseColumns)
+} = useTableColumnSettings('purchase-req-detail-v4', detailBaseColumns)
 
 /** 列显隐抽屉：随当前视图切换绑定单据 / 明细配置 */
 const columnDrawerOpen = ref(false)
@@ -749,13 +777,13 @@ function normalizeAppliedFilters(raw) {
   } else {
     f.createdDateRange = null
   }
-  if (f.deliveryDateRange?.length === 2) {
-    f.deliveryDateRange = [
-      f.deliveryDateRange[0].format('YYYY-MM-DD'),
-      f.deliveryDateRange[1].format('YYYY-MM-DD'),
+  if (f.estimatedArrivalDateRange?.length === 2) {
+    f.estimatedArrivalDateRange = [
+      f.estimatedArrivalDateRange[0].format('YYYY-MM-DD'),
+      f.estimatedArrivalDateRange[1].format('YYYY-MM-DD'),
     ]
   } else {
-    f.deliveryDateRange = null
+    f.estimatedArrivalDateRange = null
   }
   return f
 }
@@ -841,7 +869,6 @@ const detailRows = computed(() => {
       draftPoNo: r.isGeneratePoDraft ? '' : draftOrderNo(r),
       plannedQty: r.plannedQty,
       amountWan: r.amountWan,
-      deliveryDate: r.deliveryDate || '—',
       estimatedArrivalDate: r.estimatedArrivalDate || '—',
       salesperson: r.salesperson || '—',
       source: r.source,
@@ -864,11 +891,14 @@ const detailRows = computed(() => {
         material: '—',
         planPurchaseQty: null,
         unit: '—',
+        settleQty: null,
+        settleUnit: '—',
         supplierName: '—',
       })
       return
     }
     lines.forEach((line, idx) => {
+      const settleUnit = String(line.settleUnit || '').trim()
       rows.push({
         ...base,
         rowKey: `${r.id}-${line.id || idx}`,
@@ -878,6 +908,8 @@ const detailRows = computed(() => {
         material: line.material || '—',
         planPurchaseQty: line.planPurchaseQty,
         unit: line.unit || line.purchaseUnit || '—',
+        settleQty: settleUnit ? line.settleQty : null,
+        settleUnit: settleUnit || '—',
         supplierName: line.supplierName || '—',
       })
     })
@@ -940,7 +972,6 @@ const DETAIL_MERGE_KEYS = new Set([
   'purchaseOrderNo',
   'plannedQty',
   'amountWan',
-  'deliveryDate',
   'estimatedArrivalDate',
   'salesperson',
   'source',
@@ -1038,7 +1069,7 @@ function handleReset() {
   filters.overdueStatus = undefined
   filters.creator = ''
   filters.createdDateRange = null
-  filters.deliveryDateRange = null
+  filters.estimatedArrivalDateRange = null
   appliedFilters.value = { ...filters }
   pagination.current = 1
 }

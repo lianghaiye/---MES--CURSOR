@@ -77,9 +77,8 @@ const fields = computed(() => {
       format: (row) => display(row.requestType || '生产采购'),
     },
     { key: 'urgency', label: '紧急度' },
-    { key: 'orderDate', label: '订单日期' },
+    { key: 'salesOrderNo', label: '关联销售订单' },
     { key: 'estimatedArrivalDate', label: '期望到货日期' },
-    { key: 'deliveryDate', label: '交货日期' },
     {
       key: 'receivingWarehouse',
       label: '收货仓库',
@@ -96,7 +95,7 @@ const fields = computed(() => {
       label: '来源单号',
       format: (row) => display(row.sourceOrderNo || row.sourceWorkOrderNo),
     },
-    { key: 'salesOrderNo', label: '销售单号' },
+    { key: 'orderDate', label: '订单日期' },
     { key: 'remark', label: '备注', fullRow: true },
   )
   return list

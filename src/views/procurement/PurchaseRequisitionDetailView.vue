@@ -85,8 +85,12 @@
                     {{ lineProductCode(line) }}
                   </template>
                   <template v-else-if="column.key === 'demandQty'">
-                    {{ formatQty(line.demandQty)
-                    }}{{ line.inventoryUnit ? ` ${line.inventoryUnit}` : '' }}
+                    {{
+                      formatQtyWithUnit(
+                        line.demandQty,
+                        line.inventoryUnit || line.stockUnit || '',
+                      )
+                    }}
                   </template>
                   <template v-else-if="column.key === 'convertHint'">
                     {{
@@ -102,14 +106,12 @@
                     {{ formatQty(line.stockQty) }}
                   </template>
                   <template v-else-if="column.key === 'planPurchaseQty'">
-                    {{ formatQty(line.planPurchaseQty) }}{{ line.unit ? ` ${line.unit}` : '' }}
+                    {{ formatQtyWithUnit(line.planPurchaseQty, line.unit || line.purchaseUnit) }}
                   </template>
                   <template v-else-if="column.key === 'settleQty'">
                     {{
-                      line.settleUnit
-                        ? line.settleQty != null && line.settleQty !== ''
-                          ? `${formatQty(line.settleQty)} ${line.settleUnit}`
-                          : '—'
+                      String(line.settleUnit || '').trim()
+                        ? formatQtyWithUnit(line.settleQty, line.settleUnit)
                         : '—'
                     }}
                   </template>
@@ -193,7 +195,7 @@
 </template>
 
 <script>
-import { formatQty } from '@/utils/numberFormat'
+import { formatQty, formatQtyWithUnit } from '@/utils/numberFormat'
 export default { name: 'PurchaseRequisitionDetailView' }
 </script>
 

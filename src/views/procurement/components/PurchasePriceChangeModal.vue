@@ -403,13 +403,35 @@
                 record.taxRate != null && record.taxRate !== '' ? formatNumber(record.taxRate) : '—'
               }}
             </template>
+            <template v-else-if="column.key === 'oldPurchaseQty'">
+              {{ formatNumber(record.oldPurchaseQty) }}
+            </template>
+            <template v-else-if="column.key === 'newPurchaseQty'">
+              <a-input-number
+                v-if="!isLocked && !record.cancelled"
+                v-model:value="record.newPurchaseQty"
+                :min="0"
+                :precision="4"
+                size="small"
+                style="width: 100%"
+                @change="() => onPurchaseQtyChange(record)"
+              />
+              <span v-else>{{ formatNumber(record.newPurchaseQty) }}</span>
+            </template>
+            <template v-else-if="column.key === 'purchaseUnit'">
+              {{ record.purchaseUnit || '—' }}
+            </template>
             <template v-else-if="column.key === 'oldQty'">
               {{ formatNumber(record.oldQty) }}
             </template>
             <template v-else-if="column.key === 'newQty'">
               <a-tooltip
                 v-if="!isLocked && !record.cancelled && isQtyLockedByFullReceipt(record)"
-                title="已收/已入已等于采购数量，不可再改数量"
+                :title="
+                  linesHaveSettleUnit
+                    ? '已收/已入已等于原结算数量，不可再改结算数量'
+                    : '已收/已入已等于原数量，不可再改数量'
+                "
               >
                 <a-input-number
                   :value="record.newQty"
@@ -431,6 +453,12 @@
                 @change="() => onQtyChange(record)"
               />
               <span v-else>{{ formatNumber(record.newQty) }}</span>
+            </template>
+            <template v-else-if="column.key === 'settleUnit'">
+              {{ record.settleUnit || '—' }}
+            </template>
+            <template v-else-if="column.key === 'unit'">
+              {{ record.purchaseUnit || record.unit || '—' }}
             </template>
             <template v-else-if="column.key === 'receivedOrInboundQty'">
               {{ formatNumber(record.receivedOrInboundQty) }}
@@ -509,8 +537,12 @@
           <span v-if="supplierChangedPreview">已换供应商</span>
         </div>
           <p class="hint">
-            新数量须 ≥ 已收/已入；已收/已入已等于采购数量时新数量置灰不可改。「取消行」保留履历；整单换供应商须无任何收货/入库。通过后头部交期
-            = 未取消行最晚交期。
+            {{
+              linesHaveSettleUnit
+                ? '有结算单位时采购数量与结算数量各自实填、互不按换算覆盖；结算数量须 ≥ 已收/已入。'
+                : '新数量须 ≥ 已收/已入；已收/已入已等于原数量时新数量置灰不可改。'
+            }}
+            「取消行」保留履历；整单换供应商须无任何收货/入库。通过后头部交期 = 未取消行最晚交期。
           </p>
         </div>
       </template>
@@ -563,6 +595,7 @@ import {
   snapshotPurchaseOrderChangeHeader,
   summarizePurchasePriceChangeLines,
 } from '@/utils/purchasePriceChange'
+import { hasSettleUnit } from '@/utils/settleUnit'
 import {
   approvePurchasePriceChange,
   canApplyPurchasePriceChange,
@@ -811,7 +844,7 @@ function isMoneyKey(key) {
   return moneyKeys.has(key)
 }
 
-const allColumns = [
+const materialColumns = [
   {
     title: '物料名称',
     key: 'productName',
@@ -823,12 +856,27 @@ const allColumns = [
   { title: '物料编码', dataIndex: 'productCode', width: 120, ellipsis: true },
   { title: '规格型号', dataIndex: 'specModel', width: 120, ellipsis: true },
   { title: '材质', dataIndex: 'material', width: 88, ellipsis: true },
+]
+
+const dualQtyColumns = [
+  { title: '原采购数量', key: 'oldPurchaseQty', width: 96, align: 'right' },
+  { title: '新采购数量', key: 'newPurchaseQty', width: 110, align: 'right' },
+  { title: '采购单位', key: 'purchaseUnit', width: 80 },
+  { title: '原结算数量', key: 'oldQty', width: 96, align: 'right' },
+  { title: '新结算数量', key: 'newQty', width: 110, align: 'right' },
+  { title: '结算单位', key: 'settleUnit', width: 80 },
+]
+
+const singleQtyColumns = [
   { title: '原数量', key: 'oldQty', width: 80, align: 'right' },
   { title: '新数量', key: 'newQty', width: 96, align: 'right' },
+  { title: '单位', key: 'unit', width: 64 },
+]
+
+const tailColumns = [
   { title: '已收/已入', key: 'receivedOrInboundQty', width: 88, align: 'right' },
   { title: '原交期', key: 'oldDeliveryDate', width: 104 },
   { title: '新交期', key: 'newDeliveryDate', width: 124 },
-  { title: '单位', dataIndex: 'unit', width: 64 },
   { title: '税率(%)', key: 'taxRate', width: 72, align: 'right' },
   { title: '原单价（不含税）', key: 'oldUnitPriceExTax', width: 122, align: 'right' },
   { title: '原单价（含税）', key: 'oldUnitPriceInTax', width: 110, align: 'right' },
@@ -846,13 +894,16 @@ const allColumns = [
 const showExTaxColumns = computed(() => columnDisplayMode.value !== 'inTax')
 const showInTaxColumns = computed(() => columnDisplayMode.value !== 'exTax')
 
-const visibleColumns = computed(() =>
-  allColumns.filter((col) => {
+const linesHaveSettleUnit = computed(() => (form.lines || []).some((row) => hasSettleUnit(row)))
+
+const visibleColumns = computed(() => {
+  const qtyCols = linesHaveSettleUnit.value ? dualQtyColumns : singleQtyColumns
+  return [...materialColumns, ...qtyCols, ...tailColumns].filter((col) => {
     if (!showExTaxColumns.value && exTaxColumnKeys.has(col.key)) return false
     if (!showInTaxColumns.value && inTaxColumnKeys.has(col.key)) return false
     return true
-  }),
-)
+  })
+})
 
 const tableScrollX = computed(() =>
   visibleColumns.value.reduce((sum, col) => sum + (Number(col.width) || 100), 0),
@@ -977,6 +1028,15 @@ function onPriceChange(record) {
 }
 
 function onQtyChange(record) {
+  // 无结算单位时计价量即采购量；有结算单位时只改结算量，不覆盖采购量
+  if (!hasSettleUnit(record)) {
+    record.newPurchaseQty = record.newQty
+  }
+  onPriceChange(record)
+}
+
+function onPurchaseQtyChange(record) {
+  // 有结算单位：采购量独立；无结算单位不应走到此列
   onPriceChange(record)
 }
 
@@ -984,9 +1044,11 @@ function onQtyBlur(record) {
   const min = Number(record.receivedOrInboundQty) || 0
   const val = Number(record.newQty) || 0
   if (val + 1e-9 < min) {
-    message.warning(`新数量不能小于已收/已入数量 ${min}`)
+    message.warning(
+      `${linesHaveSettleUnit.value ? '新结算数量' : '新数量'}不能小于已收/已入数量 ${min}`,
+    )
     record.newQty = min
-    onPriceChange(record)
+    onQtyChange(record)
   }
 }
 

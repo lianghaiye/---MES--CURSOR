@@ -50,7 +50,7 @@
                     <th>材质</th>
                     <th>订货尺寸</th>
                     <th>计划采购数</th>
-                    <th>单位</th>
+                    <th>预计结算数量</th>
                     <th>税率</th>
                     <th>含税单价</th>
                     <th>不含税单价</th>
@@ -69,7 +69,7 @@
                     <td>{{ row.material }}</td>
                     <td>{{ row.orderSizeText }}</td>
                     <td class="cell-num">{{ row.planPurchaseQty }}</td>
-                    <td>{{ row.unit }}</td>
+                    <td class="cell-num">{{ row.settleQty || '—' }}</td>
                     <td class="cell-num">{{ row.taxRate }}</td>
                     <td class="cell-num">{{ row.unitPriceInTax }}</td>
                     <td class="cell-num">{{ row.unitPriceExTax }}</td>

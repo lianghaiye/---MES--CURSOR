@@ -884,7 +884,7 @@ const detailBaseColumns = [
   { title: '材质', key: 'material', dataIndex: 'material', width: 90, ellipsis: true },
   // 采购数量与单位合并；后接结算数量 / 采购单价 / 行采购总价 / 整单总价
   { title: '采购数量', key: 'linePurchaseQty', width: 120, align: 'right' },
-  { title: '结算数量', key: 'lineSettleQty', width: 120, align: 'right' },
+  { title: '预计结算数量', key: 'lineSettleQty', width: 130, align: 'right' },
   { title: '采购单价', key: 'lineUnitPrice', width: 100, align: 'right' },
   { title: '采购总价', key: 'linePurchaseAmount', width: 110, align: 'right' },
   { title: '整单总价', key: 'amountInTax', width: 110, align: 'right' },
@@ -909,7 +909,7 @@ const {
   displayColumns: detailDisplayColumns,
   tableScrollX: detailTableScrollX,
   defaultColumnSettings: detailDefaultColumnSettings,
-} = useTableColumnSettings('purchase-order-detail-v4', detailBaseColumns)
+} = useTableColumnSettings('purchase-order-detail-v5', detailBaseColumns)
 
 const columnDrawerOpen = ref(false)
 const activeColumnSettings = computed({

@@ -59,7 +59,14 @@
                   {{ line.productCode || line.itemCode || '—' }}
                 </template>
                 <template v-else-if="column.key === 'purchaseQty'">
-                  {{ formatQty(line.purchaseQty) }}
+                  {{ formatQtyWithUnit(line.purchaseQty, line.unit || line.purchaseUnit) }}
+                </template>
+                <template v-else-if="column.key === 'settleQty'">
+                  {{
+                    String(line.settleUnit || '').trim()
+                      ? formatQtyWithUnit(line.settleQty, line.settleUnit)
+                      : '—'
+                  }}
                 </template>
                 <template v-else-if="column.key === 'stockQty'">
                   {{ formatQty(line.stockQty) }}
@@ -153,7 +160,7 @@ import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import { ArrowLeftOutlined } from '@ant-design/icons-vue'
-import { formatQty } from '@/utils/numberFormat'
+import { formatQty, formatQtyWithUnit } from '@/utils/numberFormat'
 import {
   getPurchaseOrderById,
   canApprovePurchaseOrder,
@@ -199,7 +206,6 @@ const lineColumns = [
   { title: '产品名称', key: 'productName', width: 140, ellipsis: true },
   { title: '产品编号', key: 'productCode', width: 120, ellipsis: true },
   { title: '规格型号', dataIndex: 'specModel', width: 110, ellipsis: true },
-  { title: '规格属性', dataIndex: 'specAttr', width: 90, ellipsis: true },
   { title: '材质', dataIndex: 'material', width: 80, ellipsis: true },
   {
     title: '变体属性',
@@ -211,10 +217,8 @@ const lineColumns = [
   { title: '图号', dataIndex: 'drawingNo', width: 100, ellipsis: true },
   { title: '库存数量', key: 'stockQty', width: 90, align: 'right' },
   { title: '收货仓库', dataIndex: 'receivingWarehouse', width: 110, ellipsis: true },
-  { title: '采购数量', key: 'purchaseQty', width: 100, align: 'right' },
-  { title: '采购单位', dataIndex: 'unit', width: 80 },
-  { title: '结算单位', dataIndex: 'settleUnit', width: 80 },
-  { title: '预计结算数量', dataIndex: 'settleQty', key: 'settleQty', width: 110, align: 'right' },
+  { title: '采购数量', key: 'purchaseQty', width: 120, align: 'right' },
+  { title: '预计结算数量', dataIndex: 'settleQty', key: 'settleQty', width: 130, align: 'right' },
   {
     title: '订货尺寸',
     key: 'orderSizeText',

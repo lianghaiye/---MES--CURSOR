@@ -51,6 +51,9 @@
                   />
                 </a-form-item>
               </a-col>
+              <a-col v-if="form.salesOrderNo" :span="24">
+                <SalesOrderInfoBox :order-no="form.salesOrderNo" />
+              </a-col>
               <a-col :span="6">
                 <a-form-item label="生产工单">
                   <WorkOrderSearchSelect v-model:value="form.workOrderNo" />
@@ -297,9 +300,6 @@
                   <template v-else-if="column.key === 'stockQty'">
                     {{ formatQty(record.stockQty) }}
                   </template>
-                  <template v-else-if="column.key === 'accountStatus'">
-                    {{ record.accountStatus || '未入账' }}
-                  </template>
                   <template v-else-if="column.key === 'purchaseQty'">
                     <InventoryLineEditableCell
                       :active="isLineCellEditing(record.id, 'purchaseQty')"
@@ -321,7 +321,7 @@
                           autofocus
                           @blur="endEdit"
                           @pressEnter="endEdit"
-                          @change="() => onLineChange(record)"
+                          @change="() => onPurchaseQtyChange(record)"
                         />
                       </template>
                     </InventoryLineEditableCell>
@@ -357,33 +357,33 @@
                       </template>
                     </InventoryLineEditableCell>
                   </template>
-                  <template v-else-if="column.key === 'settleUnit'">
-                    {{ record.settleUnit || '—' }}
-                  </template>
                   <template v-else-if="column.key === 'settleQty'">
                     <InventoryLineEditableCell
                       v-if="hasSettleUnit(record)"
                       :active="isLineCellEditing(record.id, 'settleQty')"
-                      :display="formatQty(record.settleQty)"
+                      :display="formatQtyWithUnit(record.settleQty, record.settleUnit)"
                       :empty="record.settleQty == null || record.settleQty === ''"
                       numeric
                       @activate="startLineCellEdit(record.id, 'settleQty')"
                       @end="endLineCellEdit"
                     >
                       <template #edit="{ endEdit }">
-                        <a-input-number
-                          v-model:value="record.settleQty"
-                          :min="0"
-                          :precision="4"
-                          :formatter="inputNumberFormatter"
-                          :parser="inputNumberParser"
-                          size="small"
-                          style="width: 100%"
-                          autofocus
-                          @blur="endEdit"
-                          @pressEnter="endEdit"
-                          @change="() => onLineChange(record)"
-                        />
+                        <div class="settle-qty-edit">
+                          <a-input-number
+                            v-model:value="record.settleQty"
+                            :min="0"
+                            :precision="4"
+                            :formatter="inputNumberFormatter"
+                            :parser="inputNumberParser"
+                            size="small"
+                            style="flex: 1; min-width: 0"
+                            autofocus
+                            @blur="endEdit"
+                            @pressEnter="endEdit"
+                            @change="() => onSettleQtyChange(record)"
+                          />
+                          <span class="settle-unit-suffix">{{ record.settleUnit || '' }}</span>
+                        </div>
                       </template>
                     </InventoryLineEditableCell>
                     <span v-else>—</span>
@@ -807,6 +807,7 @@
 <script setup>
 import {
   formatQty,
+  formatQtyWithUnit,
   formatMoney,
   inputNumberFormatter,
   inputNumberParser,
@@ -843,7 +844,11 @@ import {
   resolveInventoryUnit,
   convertStockDemandToPurchase,
 } from '@/utils/purchaseUomConvert'
-import { applySettleFieldsFromMaterial, estimateSettleQty, hasSettleUnit } from '@/utils/settleUnit'
+import {
+  applySettleFieldsFromMaterial,
+  hasSettleUnit,
+  resolveSettleEstimateRate,
+} from '@/utils/settleUnit'
 import {
   addPurchaseOrder,
   generatePurchaseOrderNo,
@@ -862,6 +867,7 @@ import ContractSelect from '@/views/sales/components/ContractSelect.vue'
 import { getSalesContractByNo, resolveContractPrice } from '@/store/salesContractStore'
 import { CONTRACT_CASH_DIRECTION, CONTRACT_TYPE } from '@/constants/salesContract'
 import SalesOrderSearchSelect from './SalesOrderSearchSelect.vue'
+import SalesOrderInfoBox from './SalesOrderInfoBox.vue'
 import WorkOrderSearchSelect from './WorkOrderSearchSelect.vue'
 import PurchaseOrderLineEditModal from './PurchaseOrderLineEditModal.vue'
 import InventoryLineEditableCell from '@/views/inventory/components/InventoryLineEditableCell.vue'
@@ -998,7 +1004,7 @@ function filterUnitOption(input, option) {
 }
 
 const { columnSettings, columnDrawerOpen, displayColumns, tableScrollX, defaultColumnSettings } =
-  useTableColumnSettings('purchase-order-form-lines-v8', purchaseOrderFormLineColumns, {
+  useTableColumnSettings('purchase-order-form-lines-v10', purchaseOrderFormLineColumns, {
     minScrollX: 2450,
     pinEdgeColumns: false,
     pinActionColumn: true,
@@ -1257,7 +1263,10 @@ function mapContractLineToPoLine(cl, contract) {
     priceSource: 'contract',
     productId: master?.id || cl.productId || '',
   })
-  if (master) applySettleFieldsFromMaterial(line, master)
+  if (master) {
+    applySettleFieldsFromMaterial(line, master)
+    syncSettleQtyFromPurchase(line)
+  }
   applyContractPriceToPoLine(line, contract)
   recalcLineWithMode(line)
   return line
@@ -1463,6 +1472,10 @@ function mapPickerToPoLine(payload) {
     variantValues,
     variantSummary: master?.variantSummary || payload.variantSummary || '',
   })
+  if (master) {
+    applySettleFieldsFromMaterial(line, master)
+    syncSettleQtyFromPurchase(line)
+  }
   const contract = resolveLinkedContract()
   if (contract) applyContractPriceToPoLine(line, contract)
   else recalcLineWithMode(line)
@@ -1560,8 +1573,7 @@ function onVariantConfigConfirm(payload) {
     target.purchaseConvertRate = convertRate
     target.convertHint = converted.convertHint || target.convertHint
     applySettleFieldsFromMaterial(target, master)
-    const est = estimateSettleQty(target, target.purchaseQty)
-    if (est != null) target.settleQty = est
+    syncSettleQtyFromPurchase(target)
     target.drawingNo = master.drawingNo || target.drawingNo || ''
     target.category = master.categoryName || target.category || ''
   }
@@ -1720,11 +1732,27 @@ function recalcLineWithMode(record) {
   recalcPoLine(record)
 }
 
+/** 按换算率重算预计结算数量（改采购数量时用；手工改结算量走 onSettleQtyChange） */
+function syncSettleQtyFromPurchase(record) {
+  if (!hasSettleUnit(record)) return
+  const { rate } = resolveSettleEstimateRate(record)
+  if (rate == null) return
+  const qty = Number(record.purchaseQty)
+  if (!Number.isFinite(qty) || qty <= 0) return
+  record.settleQty = roundNumber(qty * rate, 4)
+}
+
+function onPurchaseQtyChange(record) {
+  syncSettleQtyFromPurchase(record)
+  recalcLineWithMode(record)
+}
+
+function onSettleQtyChange(record) {
+  recalcLineWithMode(record)
+}
+
+/** 改单价/税率等：只重算金额，不覆盖结算数量 */
 function onLineChange(record) {
-  if (hasSettleUnit(record)) {
-    const est = estimateSettleQty(record, record.purchaseQty)
-    if (est != null) record.settleQty = est
-  }
   recalcLineWithMode(record)
 }
 
@@ -2228,6 +2256,20 @@ function handleSave() {
   align-items: center;
   justify-content: center;
   padding: 24px 0;
+}
+
+.settle-qty-edit {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+}
+
+.settle-unit-suffix {
+  flex-shrink: 0;
+  font-size: 12px;
+  color: rgba(0, 0, 0, 0.65);
+  white-space: nowrap;
 }
 
 .order-size-link {

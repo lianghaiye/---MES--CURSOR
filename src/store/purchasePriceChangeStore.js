@@ -568,21 +568,20 @@ function applyApprovedPrices(change) {
     if (row.cancelled) {
       line.purchaseQty = 0
       if (line.settleQty != null) line.settleQty = 0
-    } else if (row.newQty != null && Number.isFinite(Number(row.newQty))) {
-      const newQ = Number(row.newQty) || 0
+    } else {
+      // 有结算单位：结算量 / 采购量各自按实填回写，互不按比例覆盖
       if (hasSettleUnit(line)) {
-        line.settleQty = newQ
-        const oldQ = Number(row.oldQty) || 0
-        const oldPQ = Number(row.oldPurchaseQty) || Number(line.purchaseQty) || 0
-        line.purchaseQty =
-          oldQ > 0
-            ? Math.round((oldPQ * (newQ / oldQ)) * 10000) / 10000
-            : Number(row.newPurchaseQty) || 0
-      } else {
-        line.purchaseQty = newQ
+        if (row.newQty != null && Number.isFinite(Number(row.newQty))) {
+          line.settleQty = Number(row.newQty) || 0
+        }
+        if (row.newPurchaseQty != null && Number.isFinite(Number(row.newPurchaseQty))) {
+          line.purchaseQty = Number(row.newPurchaseQty) || 0
+        }
+      } else if (row.newQty != null && Number.isFinite(Number(row.newQty))) {
+        line.purchaseQty = Number(row.newQty) || 0
+      } else if (row.newPurchaseQty != null && Number.isFinite(Number(row.newPurchaseQty))) {
+        line.purchaseQty = Number(row.newPurchaseQty) || 0
       }
-    } else if (row.newPurchaseQty != null && Number.isFinite(Number(row.newPurchaseQty))) {
-      line.purchaseQty = Number(row.newPurchaseQty) || 0
     }
 
     const delivery = String(row.newDeliveryDate || '').trim()

@@ -37,24 +37,6 @@
               </a-form-item>
             </a-col>
             <a-col :span="6">
-              <a-form-item label="销售订单">
-                <SalesOrderSearchSelect
-                  :value="form.salesOrderNo"
-                  @update:value="onSalesOrderNoChange"
-                />
-              </a-form-item>
-            </a-col>
-            <a-col :span="6">
-              <a-form-item label="期望到货日期" required>
-                <a-date-picker
-                  v-model:value="form.estimatedArrivalDate"
-                  size="small"
-                  style="width: 100%"
-                  placeholder="请选择期望到货日期"
-                />
-              </a-form-item>
-            </a-col>
-            <a-col :span="6">
               <a-form-item label="采购类型">
                 <a-select
                   v-model:value="form.requestType"
@@ -70,12 +52,23 @@
               </a-form-item>
             </a-col>
             <a-col :span="6">
-              <a-form-item label="交货日期">
+              <a-form-item label="关联销售订单">
+                <SalesOrderSearchSelect
+                  :value="form.salesOrderNo"
+                  @update:value="onSalesOrderNoChange"
+                />
+              </a-form-item>
+            </a-col>
+            <a-col v-if="form.salesOrderNo" :span="24">
+              <SalesOrderInfoBox :order-no="form.salesOrderNo" />
+            </a-col>
+            <a-col :span="6">
+              <a-form-item label="期望到货日期" required>
                 <a-date-picker
-                  v-model:value="form.deliveryDate"
+                  v-model:value="form.estimatedArrivalDate"
                   size="small"
                   style="width: 100%"
-                  placeholder="请选择交货日期"
+                  placeholder="请选择期望到货日期"
                 />
               </a-form-item>
             </a-col>
@@ -103,7 +96,7 @@
                 />
               </a-form-item>
             </a-col>
-            <a-col :span="12">
+            <a-col :span="24">
               <a-form-item label="备注" class="remark-item">
                 <a-textarea
                   v-model:value="form.remark"
@@ -221,12 +214,7 @@
                   {{ formatQty(record.stockQty) }}
                 </template>
                 <template v-else-if="column.key === 'demandQty'">
-                  {{ formatQty(record.demandQty)
-                  }}{{
-                    record.inventoryUnit || record.stockUnit
-                      ? ` ${record.inventoryUnit || record.stockUnit}`
-                      : ''
-                  }}
+                  {{ formatQtyWithUnit(record.demandQty, lineInventoryUnit(record)) }}
                 </template>
                 <template v-else-if="column.key === 'convertHint'">
                   {{ formatConvertHint(record) }}
@@ -268,6 +256,21 @@
                       record.unit || record.purchaseUnit
                     }}</span>
                   </div>
+                </template>
+                <template v-else-if="column.key === 'settleQty'">
+                  <div v-if="hasSettleUnit(record)" class="qty-with-unit-edit">
+                    <a-input-number
+                      v-model:value="record.settleQty"
+                      size="small"
+                      :min="0"
+                      :precision="4"
+                      :formatter="inputNumberFormatter"
+                      :parser="inputNumberParser"
+                      style="width: 100%"
+                    />
+                    <span class="unit-suffix">{{ record.settleUnit }}</span>
+                  </div>
+                  <span v-else>—</span>
                 </template>
                 <template v-else-if="column.key === 'supplierName'">
                   <PlanSupplierSelect
@@ -379,7 +382,13 @@
 </template>
 
 <script setup>
-import { formatQty, inputNumberFormatter, inputNumberParser } from '@/utils/numberFormat'
+import {
+  formatQty,
+  formatQtyWithUnit,
+  inputNumberFormatter,
+  inputNumberParser,
+  roundNumber,
+} from '@/utils/numberFormat'
 import { computed, reactive, ref, watch, nextTick } from 'vue'
 import { Modal, message } from 'ant-design-vue'
 import dayjs from 'dayjs'
@@ -400,13 +409,20 @@ import {
   updatePurchaseRequisition,
 } from '@/store/purchaseRequisitionStore'
 import SalesOrderSearchSelect from './SalesOrderSearchSelect.vue'
+import SalesOrderInfoBox from './SalesOrderInfoBox.vue'
 import { materialInfoState } from '@/store/materialInfoStore'
 import { getPurchaseUnitOptions, unitState } from '@/store/unitStore'
 import {
   convertStockDemandToPurchase,
   purchaseQtyToStockQty,
+  resolveInventoryUnit,
   resolveLinePurchaseConvertRate,
 } from '@/utils/purchaseUomConvert'
+import {
+  applySettleFieldsFromMaterial,
+  hasSettleUnit,
+  resolveSettleEstimateRate,
+} from '@/utils/settleUnit'
 import SelectBomMaterialModal from '@/views/product-process/components/SelectBomMaterialModal.vue'
 import BomBlankSizeModal from '@/views/product-process/components/BomBlankSizeModal.vue'
 import ConfigureSalesSpuVariantModal from '@/views/sales/components/ConfigureSalesSpuVariantModal.vue'
@@ -474,7 +490,7 @@ const salespersonOpts = salespersonOptions.map((v) => ({ label: v, value: v }))
 const CURRENT_USER = 'admin1'
 
 const { columnSettings, columnDrawerOpen, displayColumns, tableScrollX, defaultColumnSettings } =
-  useTableColumnSettings('purchase-req-form-lines-v8', purchaseRequisitionFormLineColumns, {
+  useTableColumnSettings('purchase-req-form-lines-v9', purchaseRequisitionFormLineColumns, {
     minScrollX: 1560,
     pinEdgeColumns: false,
     pinActionColumn: true,
@@ -746,7 +762,7 @@ function mapPickerToLineItem(payload) {
   const name = payload.name || ''
   const master = materialInfoState.materials.find((m) => m.code === code) || payload
   const converted = convertStockDemandToPurchase(1, master)
-  return createLineItem({
+  const line = createLineItem({
     productId: payload.itemId || payload.id || '',
     productName: name,
     productCode: code,
@@ -777,6 +793,9 @@ function mapPickerToLineItem(payload) {
     variantValues: payload.variantValues ? { ...payload.variantValues } : {},
     variantSummary: payload.variantSummary || '',
   })
+  applySettleFieldsFromMaterial(line, master)
+  syncSettleQtyFromPlan(line)
+  return line
 }
 
 function onSalesProductsSelected(rows) {
@@ -834,6 +853,11 @@ function onVariantConfigConfirm(payload) {
   target.variantValues = { ...(variantValues || resolved.variantValues || {}) }
   target.variantSummary = lineVariantSummary(target)
   target.stockQty = resolveStockQty(resolved.productCode)
+  const master = resolveLineMaster(target)
+  if (master) {
+    applySettleFieldsFromMaterial(target, master)
+    syncSettleQtyFromPlan(target)
+  }
   message.success('变体已配置')
 }
 
@@ -902,6 +926,14 @@ function resolveLineMaster(record) {
   return materialInfoState.materials.find((m) => m.code === code) || null
 }
 
+/** 库存需求展示用库存单位（行上优先，缺省回退主数据） */
+function lineInventoryUnit(record) {
+  const fromLine = String(record?.inventoryUnit || record?.stockUnit || '').trim()
+  if (fromLine) return fromLine
+  const master = resolveLineMaster(record)
+  return master ? resolveInventoryUnit(master) : ''
+}
+
 function onUnitChange(record) {
   record.purchaseUnit = record.unit || record.purchaseUnit || ''
   const master = resolveLineMaster(record)
@@ -918,6 +950,16 @@ function onUnitChange(record) {
   onQtyChange(record)
 }
 
+/** 按换算率重算预计结算数量（改计划采购数时用；手工改结算量不覆盖） */
+function syncSettleQtyFromPlan(record) {
+  if (!hasSettleUnit(record)) return
+  const { rate } = resolveSettleEstimateRate(record)
+  if (rate == null) return
+  const qty = Number(record.planPurchaseQty)
+  if (!Number.isFinite(qty) || qty <= 0) return
+  record.settleQty = roundNumber(qty * rate, 4)
+}
+
 function onQtyChange(record) {
   const master = resolveLineMaster(record)
   const content = resolveLinePurchaseConvertRate(record, master) ?? 1
@@ -929,6 +971,7 @@ function onQtyChange(record) {
   } else {
     record.demandQty = record.planPurchaseQty
   }
+  syncSettleQtyFromPlan(record)
 }
 
 function removeLine(id) {
@@ -1014,8 +1057,11 @@ function handleSave() {
 
   saving.value = true
   const reqNo = form.reqNo?.trim() || generateReqNo()
-  const deliveryDate = form.deliveryDate ? form.deliveryDate.format('YYYY-MM-DD') : ''
   const estimatedArrivalDate = form.estimatedArrivalDate.format('YYYY-MM-DD')
+  // 表头已去掉交货日期；明细/下游交期回退为期望到货日期
+  const deliveryDate = form.deliveryDate
+    ? form.deliveryDate.format('YYYY-MM-DD')
+    : estimatedArrivalDate
 
   const lineItems = validLines.map((line) => {
     const next = { ...line }
@@ -1160,8 +1206,17 @@ function handleSave() {
     width: 100%;
   }
 
+  /* 长标签（关联销售订单 / 期望到货日期）需宽于默认 88px，控件区相应变窄 */
+  :deep(.ant-form-item-label) {
+    flex: 0 0 110px !important;
+    width: 110px !important;
+    max-width: 110px !important;
+  }
+
   :deep(.remark-item .ant-form-item-label) {
-    flex: 0 0 72px;
+    flex: 0 0 110px !important;
+    width: 110px !important;
+    max-width: 110px !important;
     align-self: flex-start;
   }
 }

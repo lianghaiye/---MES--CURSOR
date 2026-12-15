@@ -252,6 +252,7 @@ export function isPurchasePriceChangeLineChanged(row) {
     [row.newUnitPriceExTax, row.oldUnitPriceExTax],
     [row.newUnitPriceInTax, row.oldUnitPriceInTax],
     [row.newQty, row.oldQty],
+    [row.newPurchaseQty, row.oldPurchaseQty],
   ]
   if (numericChecks.some(([a, b]) => Math.abs((Number(a) || 0) - (Number(b) || 0)) > 1e-9)) {
     return true
@@ -275,23 +276,28 @@ export function buildPurchasePriceChangeDraftLines(order) {
       const alreadyCancelled = Boolean(line.cancelled)
       const receivedOrInboundQty = calcPoLineReceivedOrInboundQty(order, line)
       const deliveryDate = resolveLineDeliveryDate(order, line)
+      const purchaseUnit = String(line.unit || line.purchaseUnit || '').trim()
+      const settleUnit = String(line.settleUnit || '').trim()
+      const purchaseQty = Number(line.purchaseQty) || 0
       const row = {
         poLineId: line.id,
         productCode: line.productCode || line.itemCode || '',
         productName: line.productName || line.itemName || '',
         specModel: line.specModel || '',
         material: line.material || '',
-        unit: line.settleUnit || line.unit || '',
+        /** 展示/对比用：有结算单位时代表结算单位，否则为采购单位 */
+        unit: settleUnit || purchaseUnit,
+        purchaseUnit,
+        settleUnit,
         qty,
         oldQty: qty,
         newQty: qty,
-        purchaseQty: Number(line.purchaseQty) || 0,
-        oldPurchaseQty: Number(line.purchaseQty) || 0,
-        newPurchaseQty: Number(line.purchaseQty) || 0,
+        purchaseQty,
+        oldPurchaseQty: purchaseQty,
+        newPurchaseQty: purchaseQty,
         receivedOrInboundQty,
         oldDeliveryDate: deliveryDate,
         newDeliveryDate: deliveryDate,
-        settleUnit: line.settleUnit || '',
         taxRate,
         oldCancelled: alreadyCancelled,
         cancelled: alreadyCancelled,
@@ -313,14 +319,10 @@ export function recalcPurchasePriceChangeLine(row, options = {}) {
   const oldPurchaseQty = Number(row.oldPurchaseQty ?? row.purchaseQty) || 0
   let newPurchaseQty = Number(row.newPurchaseQty ?? row.purchaseQty) || 0
   if (row.cancelled) newPurchaseQty = 0
-  // 改计价数量时按比例同步采购数量（有结算单位时采购量与结算量可能不同）
-  if (!row.cancelled && Number.isFinite(Number(row.newQty))) {
-    if (hasSettleUnit(row)) {
-      newPurchaseQty =
-        oldPurchaseQty > 0 && oldQty > 0 ? round2(oldPurchaseQty * (newQty / oldQty)) : newPurchaseQty
-    } else {
-      newPurchaseQty = newQty
-    }
+  // 无结算单位时只有一个数量口径：采购量与计价量保持一致
+  // 有结算单位时两边各自实填，互不按换算比例覆盖
+  if (!row.cancelled && !hasSettleUnit(row) && Number.isFinite(Number(row.newQty))) {
+    newPurchaseQty = newQty
   }
   const taxRate = Number(row.taxRate) || 0
   row.taxRate = taxRate
@@ -386,6 +388,13 @@ export function normalizePurchasePriceChangeLine(row, taxModeExcluding = true) {
   if (next.newQty == null) next.newQty = Number(next.qty) || 0
   if (next.oldPurchaseQty == null) next.oldPurchaseQty = Number(next.purchaseQty) || 0
   if (next.newPurchaseQty == null) next.newPurchaseQty = Number(next.purchaseQty) || 0
+  if (next.settleUnit == null) next.settleUnit = ''
+  if (!String(next.purchaseUnit || '').trim()) {
+    const u = String(next.unit || '').trim()
+    const s = String(next.settleUnit || '').trim()
+    // 有结算单位且 unit 已被写成结算单位时，不要误当采购单位
+    next.purchaseUnit = s && u === s ? '' : u
+  }
   if (next.receivedOrInboundQty == null) next.receivedOrInboundQty = 0
   if (next.oldDeliveryDate == null) next.oldDeliveryDate = ''
   if (next.newDeliveryDate == null) next.newDeliveryDate = next.oldDeliveryDate || ''
@@ -519,8 +528,32 @@ export function listPurchaseOrderChangeCompareRows(record) {
         line.cancelled ? '已取消' : '未取消',
       )
     }
-    if (numDiffer(line.newQty, line.oldQty)) {
-      push('qty', '数量', formatQtyUnit(line.oldQty, line.unit), formatQtyUnit(line.newQty, line.unit))
+    if (hasSettleUnit(line)) {
+      if (numDiffer(line.newPurchaseQty, line.oldPurchaseQty)) {
+        push(
+          'purchaseQty',
+          '采购数量',
+          formatQtyUnit(line.oldPurchaseQty, line.purchaseUnit || line.unit),
+          formatQtyUnit(line.newPurchaseQty, line.purchaseUnit || line.unit),
+        )
+      }
+      if (numDiffer(line.newQty, line.oldQty)) {
+        push(
+          'settleQty',
+          '结算数量',
+          formatQtyUnit(line.oldQty, line.settleUnit || line.unit),
+          formatQtyUnit(line.newQty, line.settleUnit || line.unit),
+        )
+      }
+    } else if (numDiffer(line.newQty, line.oldQty) || numDiffer(line.newPurchaseQty, line.oldPurchaseQty)) {
+      const oldQ = line.oldPurchaseQty ?? line.oldQty
+      const newQ = line.newPurchaseQty ?? line.newQty
+      push(
+        'qty',
+        '数量',
+        formatQtyUnit(oldQ, line.purchaseUnit || line.unit),
+        formatQtyUnit(newQ, line.purchaseUnit || line.unit),
+      )
     }
     if (scalarDiffer(line.newDeliveryDate, line.oldDeliveryDate)) {
       push('delivery', '交货日期', line.oldDeliveryDate || '—', line.newDeliveryDate || '—')

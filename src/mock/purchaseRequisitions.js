@@ -798,13 +798,16 @@ export function filterPurchaseRequisitions(list, filters) {
         return false
       }
     }
-    if (filters.deliveryDateRange?.length === 2) {
-      const [start, end] = filters.deliveryDateRange
+    if (filters.estimatedArrivalDateRange?.length === 2) {
+      const [start, end] = filters.estimatedArrivalDateRange
+      const arrival = item.estimatedArrivalDate || item.deliveryDate
       if (
-        dayjs(item.deliveryDate).isBefore(start, 'day') ||
-        dayjs(item.deliveryDate).isAfter(end, 'day')
-      )
+        !arrival ||
+        dayjs(arrival).isBefore(start, 'day') ||
+        dayjs(arrival).isAfter(end, 'day')
+      ) {
         return false
+      }
     }
     return true
   })

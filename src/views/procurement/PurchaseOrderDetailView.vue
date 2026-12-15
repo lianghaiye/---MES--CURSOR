@@ -180,6 +180,9 @@
                   <template v-else-if="column.key === 'purchaseQty'">
                     {{ formatQtyWithUnit(line.purchaseQty, line.unit) }}
                   </template>
+                  <template v-else-if="column.key === 'estimateSettleQty'">
+                    {{ lineEstimateSettleQtyText(line) }}
+                  </template>
                   <template v-else-if="column.key === 'inboundQty'">
                     {{ formatQtyWithUnit(lineInboundQty(line), line.unit) }}
                   </template>
@@ -699,6 +702,7 @@ const lineColumns = [
   },
   { title: '图号', dataIndex: 'drawingNo', width: 100, ellipsis: true },
   { title: '采购数量', key: 'purchaseQty', width: 120, align: 'right' },
+  { title: '预计结算数量', key: 'estimateSettleQty', width: 130, align: 'right' },
   {
     title: '订货尺寸',
     key: 'orderSizeText',
@@ -981,6 +985,12 @@ function lineInboundProgress(line) {
 function lineInboundQty(line) {
   void relatedInboundOrders.value
   return calcPoLineReceivedQty(record.value, line)
+}
+
+function lineEstimateSettleQtyText(line) {
+  const unit = String(line?.settleUnit || '').trim()
+  if (!unit) return '—'
+  return formatQtyWithUnit(line.settleQty, unit)
 }
 
 function lineSettleQtyText(line) {
