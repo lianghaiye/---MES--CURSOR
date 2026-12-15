@@ -1,6 +1,6 @@
 /**
- * 待采购清单：按「物料编码 + 单位」汇总待采残量（对齐待入待出按物料汇总形态）
- * 残量一律不带供应商，生成采购订单时再选。
+ * 待采购清单：按「物料编码 + 单位 + 订货尺寸」汇总待采残量（对齐待入待出按物料汇总形态）
+ * 订货尺寸不同不合并；残量一律不带供应商，生成采购订单时再选。
  */
 import { purchaseRequisitionState } from '@/store/purchaseRequisitionStore'
 import { resolvePrLineSalesOrderNo, pickHighestUrgency } from '@/utils/purchaseMerge'
@@ -64,6 +64,9 @@ export function listPendingPurchaseSourceLines() {
         materialName: line.inventoryName || line.productName || '',
         specModel: line.specModel || '',
         material: line.material || '',
+        orderSizeText: String(line.orderSizeText || line.blankSizeText || '').trim(),
+        stockQty: Number(line.stockQty) || 0,
+        inventoryUnit: line.inventoryUnit || line.stockUnit || '',
         planPurchaseQty: roundQty(line.planPurchaseQty),
         orderedPurchaseQty: roundQty(line.orderedPurchaseQty),
         pendingQty,
@@ -80,7 +83,7 @@ export function listPendingPurchaseSourceLines() {
 }
 
 /**
- * 按物料编码 + 单位汇总（残量不带供应商，故不再按供应商拆行）。
+ * 按物料编码 + 单位 + 订货尺寸汇总（残量不带供应商；订货尺寸不同拆行）。
  * 编码为空不合并。
  */
 export function groupPendingPurchaseByMaterial(sourceLines = []) {
@@ -89,11 +92,12 @@ export function groupPendingPurchaseByMaterial(sourceLines = []) {
   for (const row of sourceLines || []) {
     const code = String(row.materialCode || '').trim()
     const unit = String(row.unit || '').trim()
+    const orderSize = String(row.orderSizeText || '').trim()
     if (!code) {
       loose.push(row)
       continue
     }
-    const key = `${code}||${unit}`
+    const key = `${code}||${unit}||${orderSize}`
     if (!buckets.has(key)) buckets.set(key, [])
     buckets.get(key).push(row)
   }
@@ -112,7 +116,11 @@ export function groupPendingPurchaseByMaterial(sourceLines = []) {
       materialName: joinBrief(names) || list[0]?.materialName || '',
       specModel: joinBrief(specs),
       material: joinBrief(materials),
+      orderSizeText: String(list[0]?.orderSizeText || '').trim(),
       unit: String(list[0]?.unit || '').trim(),
+      // 库存为物料现存量，同编码取首行（不累加申请行）
+      stockQty: Number(list[0]?.stockQty) || 0,
+      inventoryUnit: String(list[0]?.inventoryUnit || '').trim(),
       supplierName: '',
       pendingQty: roundQty(list.reduce((s, r) => s + (Number(r.pendingQty) || 0), 0)),
       planPurchaseQty: roundQty(list.reduce((s, r) => s + (Number(r.planPurchaseQty) || 0), 0)),

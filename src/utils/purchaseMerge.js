@@ -93,11 +93,11 @@ export function resolvePrLineSalesOrderNo(line, req) {
 }
 
 /**
- * 物料编码 + 供应商 + 销售单号 作为合并键
- * 不同销售订单的同物料不同行，避免数量与来源被打散合并
+ * 物料编码 + 供应商 + 销售单号 + 订货尺寸 作为合并键
+ * 不同销售订单 / 订货尺寸的同物料不合并，避免数量与尺寸被打散
  */
-export function mergeKey(materialCode, supplierName, salesOrderNo = '') {
-  return `${materialCode || ''}@@${supplierName || ''}@@${salesOrderNo || ''}`
+export function mergeKey(materialCode, supplierName, salesOrderNo = '', orderSizeText = '') {
+  return `${materialCode || ''}@@${supplierName || ''}@@${salesOrderNo || ''}@@${orderSizeText || ''}`
 }
 
 function pickSettleFields(line = {}) {
@@ -145,7 +145,8 @@ export function mergeRequisitionLines(requisitions, options = {}) {
       // 待采残量生成时不带申请行供应商，生成页再选；非 onlyPending（整单合并等）仍用行上供应商
       const supplier = onlyPending ? '' : line.supplierName || ''
       const salesOrderNo = resolvePrLineSalesOrderNo(line, req)
-      const key = mergeKey(line.inventoryCode, supplier, salesOrderNo)
+      const orderSizeText = String(line.orderSizeText || line.blankSizeText || '').trim()
+      const key = mergeKey(line.inventoryCode, supplier, salesOrderNo, orderSizeText)
       const existing = bucket.get(key)
       const urgency = pickHighestUrgency(req.urgency, line.urgency)
       const settle = pickSettleFields(line)

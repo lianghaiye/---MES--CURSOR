@@ -88,8 +88,8 @@
         <span>
           已选 <strong>{{ selectedRowKeys.length }}</strong> 行
           <a-button type="link" size="small" @click="selectedRowKeys = []">清空</a-button>
-          ，共 {{ filteredList.length }} 条待采购物料（按编码+单位汇总）。待采购数量 = 计划 −
-          已下。残量不带供应商，生成采购订单时再选。
+          ，共 {{ filteredList.length }} 条待采购物料（按编码+单位+订货尺寸汇总）。待采购数量 =
+          计划 − 已下。残量不带供应商，生成采购订单时再选。
         </span>
       </template>
     </a-alert>
@@ -103,7 +103,7 @@
         bordered
         :pagination="pagination"
         :row-selection="rowSelection"
-        :scroll="{ x: 1480 }"
+        :scroll="{ x: 1840 }"
         @change="onTableChange"
       >
         <template #bodyCell="{ column, record, index }">
@@ -112,6 +112,17 @@
           </template>
           <template v-else-if="column.key === 'supplierName'">
             {{ record.supplierName || '—' }}
+          </template>
+          <template v-else-if="column.key === 'orderSizeText'">
+            {{ record.orderSizeText || '—' }}
+          </template>
+          <template v-else-if="column.key === 'stockQty'">
+            {{
+              formatQtyWithUnit(
+                record.stockQty,
+                record.inventoryUnit || record.unit,
+              )
+            }}
           </template>
           <template v-else-if="column.key === 'pendingQty'">
             {{ formatQtyWithUnit(record.pendingQty, record.unit) }}
@@ -232,6 +243,9 @@ const columns = [
   { title: '物料编码', dataIndex: 'materialCode', width: 120, fixed: 'left' },
   { title: '物料名称', dataIndex: 'materialName', width: 140, ellipsis: true },
   { title: '规格型号', dataIndex: 'specModel', width: 120, ellipsis: true },
+  { title: '材质', dataIndex: 'material', width: 90, ellipsis: true },
+  { title: '订货尺寸', key: 'orderSizeText', width: 160, ellipsis: true },
+  { title: '库存数量', key: 'stockQty', width: 110, align: 'right' },
   { title: '待采购数量', key: 'pendingQty', width: 120, align: 'right' },
   { title: '供应商', key: 'supplierName', dataIndex: 'supplierName', width: 140 },
   { title: '申请单号', key: 'reqNo', dataIndex: 'reqNo', width: 160 },
