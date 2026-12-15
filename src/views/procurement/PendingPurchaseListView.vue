@@ -162,15 +162,19 @@ import ListFilterFields from '@/components/ListFilterFields.vue'
 import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
 import { useListFilterSettings } from '@/composables/useListFilterSettings'
 import { purchaseRequisitionState } from '@/store/purchaseRequisitionStore'
+import { listPendingPurchaseLines } from '@/utils/pendingPurchaseList'
 import {
-  listPendingPurchaseLines,
-  uniqueLineIdsFromPendingLines,
-  uniqueReqIdsFromPendingLines,
-} from '@/utils/pendingPurchaseList'
+  buildPendingPurchasePoPrefill,
+  savePendingPurchasePoPrefill,
+} from '@/utils/pendingPurchasePoPrefill'
 import { formatQtyWithUnit } from '@/utils/numberFormat'
 import { urgencyTagColor } from '@/constants/urgency'
+import { findCreatePageByListPath } from '@/config/createPages'
+import { openCreateTab } from '@/utils/openCreateTab'
 import { useTabs } from '@/composables/useTabs'
+import { useRouter } from 'vue-router'
 
+const router = useRouter()
 const { openTab } = useTabs()
 const refreshTick = ref(0)
 const selectedRowKeys = ref([])
@@ -281,6 +285,7 @@ function openReq(reqId, reqNo) {
 }
 
 /**
+ * 打开「新增采购单」并带入所选待采购明细（残量）；供应商在表单中选择
  * @param {Array|undefined} rowsOverride 行内操作传单行；工具栏不传则用勾选行
  */
 function handleGeneratePo(rowsOverride) {
@@ -289,16 +294,23 @@ function handleGeneratePo(rowsOverride) {
     message.warning('请先勾选待采购物料')
     return
   }
-  const ids = uniqueReqIdsFromPendingLines(rows)
-  const lineIds = uniqueLineIdsFromPendingLines(rows)
-  if (!ids.length || !lineIds.length) {
-    message.warning('未找到对应采购申请明细')
+  const built = buildPendingPurchasePoPrefill(rows)
+  if (!built.ok) {
+    message.warning(built.message || '无法生成采购订单')
     return
   }
-  openTab(
-    `/procurement/purchase-req/generate-po?ids=${ids.join(',')}&lineIds=${lineIds.join(',')}`,
-    '生成采购订单',
-  )
+  savePendingPurchasePoPrefill(built.prefill)
+  const page = findCreatePageByListPath('/procurement/purchase-orders')
+  if (!page) {
+    message.error('未找到新增采购单页面配置')
+    return
+  }
+  openCreateTab(router, openTab, {
+    path: page.newPath,
+    title: page.title,
+    // t 保证重复点「生成」时路由变化，新增页能再次读到预填
+    query: { from: 'pending-purchase', t: String(Date.now()) },
+  })
 }
 </script>
 

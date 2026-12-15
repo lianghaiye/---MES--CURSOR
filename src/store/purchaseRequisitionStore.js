@@ -716,6 +716,44 @@ export function confirmGeneratePurchaseOrders(mergedLines, options = {}) {
   return { poCount: poNos.length, poNos, writtenSuppliers: written.length }
 }
 
+/**
+ * 从新增采购单（待采购清单预填）回写申请行已下量与单号
+ * @param {object} order 已保存的采购订单
+ */
+export function applyOrderedQtyFromPurchaseOrder(order) {
+  if (!order?.orderNo) return
+  const poNo = order.orderNo
+  const touchedReqIds = new Set()
+  ;(order.lineItems || []).forEach((poLine) => {
+    const sourceLines = []
+    ;(poLine.sourceLineIds || []).forEach((lineId) => {
+      purchaseRequisitionState.requisitions.forEach((req) => {
+        const line = (req.lineItems || []).find((l) => l.id === lineId)
+        if (!line) return
+        sourceLines.push(line)
+        const nos = String(line.purchaseOrderNos || '')
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
+        if (!nos.includes(poNo)) nos.push(poNo)
+        line.purchaseOrderNos = nos.join(',')
+        touchedReqIds.add(req.id)
+      })
+    })
+    allocateOrderedPurchaseQty(sourceLines, Number(poLine.purchaseQty) || 0)
+    ;(poLine.sourceReqIds || []).forEach((id) => touchedReqIds.add(id))
+  })
+  appendPurchaseOrderNos(order.reqNo, [poNo])
+  touchedReqIds.forEach((reqId) => {
+    const req = purchaseRequisitionState.requisitions.find((r) => r.id === reqId)
+    if (req) {
+      syncRequisitionDocStatus(req)
+      req.updatedAt = dayjs().format('YYYY-MM-DD HH:mm')
+    }
+  })
+  persist()
+}
+
 /** 拆单新建采购单后，把单号追加到关联采购申请 */
 export function appendPurchaseOrderNos(reqNoCsv, poNos) {
   const reqNos = String(reqNoCsv || '')

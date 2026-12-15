@@ -813,7 +813,8 @@ import {
   inputNumberParser,
   roundNumber,
 } from '@/utils/numberFormat'
-import { computed, reactive, ref, watch, nextTick } from 'vue'
+import { computed, reactive, ref, watch, nextTick, onActivated } from 'vue'
+import { useRoute } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'
 import dayjs from 'dayjs'
 import {
@@ -858,7 +859,11 @@ import {
   canEditPurchaseOrder,
   getPurchaseOrderById,
 } from '@/store/purchaseOrderStore'
-import { appendPurchaseOrderNos } from '@/store/purchaseRequisitionStore'
+import {
+  appendPurchaseOrderNos,
+  applyOrderedQtyFromPurchaseOrder,
+} from '@/store/purchaseRequisitionStore'
+import { loadPendingPurchasePoPrefill } from '@/utils/pendingPurchasePoPrefill'
 import SelectBomMaterialModal from '@/views/product-process/components/SelectBomMaterialModal.vue'
 import BomBlankSizeModal from '@/views/product-process/components/BomBlankSizeModal.vue'
 import ConfigureSalesSpuVariantModal from '@/views/sales/components/ConfigureSalesSpuVariantModal.vue'
@@ -905,6 +910,7 @@ const props = defineProps({
 const emit = defineEmits(['update:open', 'saved'])
 
 const isEdit = computed(() => Boolean(props.editRecord?.id))
+const route = useRoute()
 const { isActive, shellTitle, handleCancel, closeAfterSave } = useFormCreateModal(props, emit, {
   listPath: '/procurement/purchase-orders',
   getTitle: () => (isEdit.value ? '编辑采购单' : '新增采购单'),
@@ -1022,6 +1028,9 @@ const form = reactive({
   settlementMethod: '现金结算',
   salesOrderNo: '',
   workOrderNo: '',
+  reqNo: '',
+  orderSource: '新增',
+  fromPendingPurchase: false,
   deliveryDate: null,
   reminderDate: null,
   deliveryMethod: '定时交货',
@@ -1081,6 +1090,15 @@ watch(
 
 watch(displayColumns, () => nextTick(updateScrollY), { deep: true })
 
+/** 待采购清单预填：有缓存才覆盖表单（读后即清） */
+function tryApplyPendingPrefill() {
+  if (props.editRecord) return false
+  const prefill = loadPendingPurchasePoPrefill()
+  if (!prefill) return false
+  applyPendingPurchasePrefill(prefill)
+  return true
+}
+
 watch(
   () => [isActive.value, props.editRecord?.id],
   ([visible]) => {
@@ -1089,7 +1107,10 @@ watch(
     taxModeExcluding.value = true
     selectedLineKeys.value = []
     if (props.editRecord) loadEditForm(props.editRecord)
-    else resetForm()
+    else {
+      resetForm()
+      tryApplyPendingPrefill()
+    }
     nextTick(() => {
       updateScrollY()
       setTimeout(updateScrollY, 120)
@@ -1097,6 +1118,32 @@ watch(
   },
   { immediate: true },
 )
+
+/** keepAlive 下再次从待采购生成：靠 query.t 变化重新读预填 */
+watch(
+  () => (props.pageMode ? String(route.query?.t || '') : ''),
+  (t, prev) => {
+    if (!props.pageMode || props.editRecord) return
+    if (!t || t === prev) return
+    if (route.query?.from !== 'pending-purchase') return
+    if (tryApplyPendingPrefill()) {
+      nextTick(() => {
+        updateScrollY()
+        setTimeout(updateScrollY, 120)
+      })
+    }
+  },
+)
+
+onActivated(() => {
+  if (!props.pageMode || props.editRecord) return
+  if (tryApplyPendingPrefill()) {
+    nextTick(() => {
+      updateScrollY()
+      setTimeout(updateScrollY, 120)
+    })
+  }
+})
 
 function toggleBasicInfo() {
   basicInfoCollapsed.value = !basicInfoCollapsed.value
@@ -1139,6 +1186,9 @@ function resetForm() {
   form.settlementMethod = '现金结算'
   form.salesOrderNo = ''
   form.workOrderNo = ''
+  form.reqNo = ''
+  form.orderSource = '新增'
+  form.fromPendingPurchase = false
   form.deliveryDate = null
   form.reminderDate = null
   form.deliveryMethod = '定时交货'
@@ -1154,6 +1204,32 @@ function resetForm() {
   selectedLineKeys.value = []
   syncHeaderTrackers()
   addBlankLine()
+}
+
+/** 待采购清单预填：覆盖空白行，带入残量明细（供应商仍须手选） */
+function applyPendingPurchasePrefill(prefill) {
+  if (!prefill?.lineItems?.length) return false
+  const h = prefill.header || {}
+  form.supplier = ''
+  form.reqNo = h.reqNo || ''
+  form.salesOrderNo = h.salesOrderNo || ''
+  form.workOrderNo = h.workOrderNo || ''
+  form.deliveryDate = h.deliveryDate ? dayjs(h.deliveryDate) : null
+  form.receivingWarehouse = h.receivingWarehouse || undefined
+  form.urgency = h.urgency || '正常'
+  form.applyType = h.applyType || '生产物资采购'
+  form.orderSource = h.orderSource || '采购申请'
+  form.fromPendingPurchase = true
+  if (h.settlementType) form.settlementType = h.settlementType
+  if (h.leadTimeDays != null) form.leadTimeDays = h.leadTimeDays
+  form.lineItems = normalizeLineItems(prefill.lineItems).map((line) => {
+    const next = { ...line }
+    recalcLineWithMode(next)
+    return next
+  })
+  selectedLineKeys.value = []
+  syncHeaderTrackers()
+  return true
 }
 
 function loadEditForm(record) {
@@ -1796,15 +1872,16 @@ function buildSavePayload() {
   })
 
   const orderNo = form.orderNo?.trim() || generatePurchaseOrderNo()
+  const { fromPendingPurchase, ...formRest } = form
   return {
-    ...JSON.parse(JSON.stringify(form)),
+    ...JSON.parse(JSON.stringify(formRest)),
     orderNo,
-    reqNo: props.editRecord?.reqNo || '',
+    reqNo: props.editRecord?.reqNo || form.reqNo || '',
     deliveryDate: form.deliveryDate ? form.deliveryDate.format('YYYY-MM-DD') : '',
     reminderDate: '',
     receivingWarehouse: form.receivingWarehouse || '',
     documentDate: props.editRecord?.documentDate || dayjs().format('YYYY-MM-DD'),
-    orderSource: props.editRecord?.orderSource || '新增',
+    orderSource: props.editRecord?.orderSource || form.orderSource || '新增',
     applyType: props.editRecord?.applyType || form.applyType || '日常采购',
     urgency: form.urgency || props.editRecord?.urgency || '正常',
     status: props.editRecord?.status || '待提交',
@@ -1820,6 +1897,7 @@ function buildSavePayload() {
     totalQty: form.lineItems.reduce((s, i) => s + (Number(i.purchaseQty) || 0), 0),
     amountExTax: form.lineItems.reduce((s, i) => s + (Number(i.totalPriceExTax) || 0), 0),
     amountInTax: form.lineItems.reduce((s, i) => s + (Number(i.totalPriceInTax) || 0), 0),
+    fromPendingPurchase: Boolean(fromPendingPurchase),
   }
 }
 
@@ -1951,12 +2029,17 @@ function handleSave() {
   }
 
   const payload = buildSavePayload()
+  const fromPending = Boolean(payload.fromPendingPurchase)
+  delete payload.fromPendingPurchase
 
   if (props.pageMode) {
     if (isEdit.value) {
       updatePurchaseOrder(props.editRecord.id, payload)
     } else {
-      addPurchaseOrder({ ...payload, id: `po-${Date.now()}` })
+      const created = addPurchaseOrder({ ...payload, id: `po-${Date.now()}` })
+      if (fromPending && created) {
+        applyOrderedQtyFromPurchaseOrder(created)
+      }
     }
   } else {
     emit('saved', { isEdit: isEdit.value, id: props.editRecord?.id, data: payload })
