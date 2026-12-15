@@ -848,7 +848,7 @@ const baseColumns = [
   { title: '创建时间', key: 'createdAt', dataIndex: 'createdAt', width: 140 },
   { title: '更新人', key: 'updater', dataIndex: 'updater', width: 90 },
   { title: '更新时间', key: 'updatedAt', dataIndex: 'updatedAt', width: 140 },
-  { title: '操作', key: 'action', width: 240, fixed: 'right' },
+  { title: '操作', key: 'action', width: 216, fixed: 'right' },
 ]
 
 /**
@@ -885,7 +885,7 @@ const detailBaseColumns = [
   { title: '创建时间', key: 'createdAt', dataIndex: 'createdAt', width: 140 },
   { title: '更新人', key: 'updater', dataIndex: 'updater', width: 90 },
   { title: '更新时间', key: 'updatedAt', dataIndex: 'updatedAt', width: 140 },
-  { title: '操作', key: 'action', width: 240, fixed: 'right' },
+  { title: '操作', key: 'action', width: 216, fixed: 'right' },
 ]
 
 const { columnSettings, displayColumns, tableScrollX, defaultColumnSettings } =

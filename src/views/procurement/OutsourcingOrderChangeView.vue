@@ -170,7 +170,7 @@
             {{ record.approvedAt || '—' }}
           </template>
           <template v-else-if="column.key === 'actions'">
-            <a-space :size="8" wrap>
+            <a-space :size="8" class="row-actions">
               <!-- 草稿/已驳回另加作废；待审核：撤消审核、审核、驳回；已通过/已作废无按钮 -->
               <a v-if="canEdit(record)" @click="openEdit(record)">编辑</a>
               <a v-if="canSubmitDraft(record)" @click="handleSubmit(record)">提交审核</a>
@@ -285,7 +285,7 @@ const columns = [
   { title: '发起时间', key: 'createdAt', width: 140 },
   { title: '审核人', key: 'approver', width: 90 },
   { title: '审核时间', key: 'approvedAt', width: 140 },
-  { title: '操作', key: 'actions', width: 300, fixed: 'right' },
+  { title: '操作', key: 'actions', width: 168, fixed: 'right' },
 ]
 
 function inCreatedRange(createdAt, range) {
@@ -551,6 +551,11 @@ function openInitiateChange() {
 .order-change-page {
   .danger-link {
     color: #ff4d4f;
+  }
+
+  .row-actions {
+    flex-wrap: nowrap;
+    white-space: nowrap;
   }
 
   .link-code {
