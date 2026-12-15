@@ -5,7 +5,7 @@
 import { cell, numCell } from './exportFieldHelpers'
 import { formatQty } from '@/utils/numberFormat'
 import { computePurchaseOrderOverdueStatus } from '@/mock/purchaseOrders'
-import { resolvePurchaseOrderChangeStatus } from '@/store/purchasePriceChangeStore'
+import { resolvePurchaseOrderDisplayStatus } from '@/store/purchasePriceChangeStore'
 
 function formatDateTime(val) {
   if (!val) return ''
@@ -22,7 +22,11 @@ function formatPurchaseQty(row) {
 }
 
 export const purchaseOrderExportFields = [
-  { key: 'status', title: '状态', getValue: (row) => cell(row, 'status') },
+  {
+    key: 'status',
+    title: '状态',
+    getValue: (row) => resolvePurchaseOrderDisplayStatus(row) || '',
+  },
   { key: 'orderNo', title: '采购单号', getValue: (row) => cell(row, 'orderNo') },
   { key: 'inboundStatus', title: '入库状态', getValue: (row) => cell(row, 'inboundStatus') },
   { key: 'accountStatus', title: '入账状态', getValue: (row) => cell(row, 'accountStatus') },
@@ -30,11 +34,6 @@ export const purchaseOrderExportFields = [
     key: 'overdueStatus',
     title: '逾期状态',
     getValue: (row) => row.overdueStatus || computePurchaseOrderOverdueStatus(row) || '',
-  },
-  {
-    key: 'changeStatus',
-    title: '变更状态',
-    getValue: (row) => resolvePurchaseOrderChangeStatus(row?.id) || '',
   },
   { key: 'reqNo', title: '来源单号', getValue: (row) => cell(row, 'reqNo') },
   {

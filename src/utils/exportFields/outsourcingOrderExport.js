@@ -8,7 +8,7 @@ import {
   formatOutsourcingPlanDateDisplay,
 } from '@/mock/outsourcingOrders'
 import { outsourceModeLabel } from '@/utils/outsourcingMode'
-import { resolveOutsourcingOrderChangeStatus } from '@/store/outsourcingPriceChangeStore'
+import { resolveOutsourcingOrderDisplayStatus } from '@/store/outsourcingPriceChangeStore'
 import { normalizeProcurementDocSource } from '@/constants/procurementDocSource'
 
 function formatDateTime(val) {
@@ -17,7 +17,11 @@ function formatDateTime(val) {
 }
 
 export const outsourcingOrderExportFields = [
-  { key: 'status', title: '状态', getValue: (row) => cell(row, 'status') },
+  {
+    key: 'status',
+    title: '状态',
+    getValue: (row) => resolveOutsourcingOrderDisplayStatus(row) || '',
+  },
   { key: 'orderNo', title: '外协单号', getValue: (row) => cell(row, 'orderNo') },
   {
     key: 'outsourceMode',
@@ -32,11 +36,6 @@ export const outsourcingOrderExportFields = [
   { key: 'issueStatus', title: '发料状态', getValue: (row) => cell(row, 'issueStatus') },
   { key: 'returnStatus', title: '回货状态', getValue: (row) => cell(row, 'returnStatus') },
   { key: 'overdueStatus', title: '逾期状态', getValue: (row) => cell(row, 'overdueStatus') },
-  {
-    key: 'changeStatus',
-    title: '变更状态',
-    getValue: (row) => resolveOutsourcingOrderChangeStatus(row?.id) || '',
-  },
   { key: 'supplier', title: '供应商', getValue: (row) => cell(row, 'supplier') },
   {
     key: 'qtySummary',

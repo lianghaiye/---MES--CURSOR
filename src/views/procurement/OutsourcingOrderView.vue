@@ -274,13 +274,9 @@
             <a class="link-code" @click.prevent="openDetail(record.order)">{{ record.orderNo }}</a>
           </template>
           <template v-else-if="column.key === 'status'">
-            <a-tag :color="statusColor(record.status)">{{ record.status }}</a-tag>
-          </template>
-          <template v-else-if="column.key === 'changeStatus'">
-            <template v-if="record.changeStatusText === '-'">-</template>
-            <a-tag v-else :color="changeStatusColor(record.changeStatusText)">
-              {{ record.changeStatusText }}
-            </a-tag>
+            <a-tag :color="statusColor(displayOrderStatus(record.order))">{{
+              displayOrderStatus(record.order)
+            }}</a-tag>
           </template>
           <template v-else-if="column.key === 'outsourceMode'">
             <a-tag :color="record.outsourceMode === 'process' ? 'blue' : 'default'">
@@ -468,13 +464,9 @@
             <a class="link-code" @click.prevent="openDetail(record)">{{ record.orderNo }}</a>
           </template>
           <template v-else-if="column.key === 'status'">
-            <a-tag :color="statusColor(record.status)">{{ record.status }}</a-tag>
-          </template>
-          <template v-else-if="column.key === 'changeStatus'">
-            <template v-if="resolveChangeStatus(record) === '-'">-</template>
-            <a-tag v-else :color="changeStatusColor(resolveChangeStatus(record))">
-              {{ resolveChangeStatus(record) }}
-            </a-tag>
+            <a-tag :color="statusColor(displayOrderStatus(record))">{{
+              displayOrderStatus(record)
+            }}</a-tag>
           </template>
           <template v-else-if="column.key === 'outsourceMode'">
             <a-tag :color="record.outsourceMode === 'process' ? 'blue' : 'default'">
@@ -756,9 +748,9 @@ import {
   getPendingOutsourcingPriceChange,
   getPendingOutsourcingPriceChangeBlock,
   outsourcingPriceChangeState,
-  resolveOutsourcingOrderChangeStatus,
+  resolveOutsourcingOrderDisplayStatus,
 } from '@/store/outsourcingPriceChangeStore'
-import { outsourcingOrderChangeStatusColor } from '@/utils/outsourcingPriceChange'
+import { purchaseOrderDisplayStatusColor } from '@/utils/purchasePriceChange'
 import { OUTSOURCING_PRINT_TEMPLATE } from '@/utils/outsourcingOrderPrintPreview'
 import TableColumnSettingDrawer from '@/components/TableColumnSettingDrawer.vue'
 import TableColumnSettingButton from '@/components/TableColumnSettingButton.vue'
@@ -906,8 +898,6 @@ const baseColumns = [
   { title: '发料状态', key: 'issueStatus', width: 90 },
   { title: '回货状态', key: 'returnStatus', width: 90 },
   { title: '逾期状态', key: 'overdueStatus', width: 90 },
-  // 变更状态放在逾期状态后（与原先紧跟单据状态的位置不同）
-  { title: '变更状态', key: 'changeStatus', width: 100 },
   { title: '供应商', dataIndex: 'supplier', width: 130, ellipsis: true },
   { title: '外协数量', key: 'qtySummary', width: 110 },
   { title: '销售单号', key: 'salesOrderNo', dataIndex: 'salesOrderNo', width: 140, ellipsis: true },
@@ -934,7 +924,7 @@ const baseColumns = [
 
 /**
  * 明细视图列：单据级字段 + 行级物料；来源/销售单号不省略。
- * 独立列显隐键 outsourcing-order-detail-v4。
+ * 独立列显隐键 outsourcing-order-detail-v5。
  */
 const detailBaseColumns = [
   { title: '序号', key: 'index', width: 56, align: 'center', fixed: 'left' },
@@ -945,7 +935,6 @@ const detailBaseColumns = [
   { title: '发料状态', key: 'issueStatus', width: 90 },
   { title: '回货状态', key: 'returnStatus', width: 90 },
   { title: '逾期状态', key: 'overdueStatus', width: 90 },
-  { title: '变更状态', key: 'changeStatus', width: 100 },
   { title: '供应商', key: 'supplier', dataIndex: 'supplier', width: 130, ellipsis: true },
   { title: '产品名称', key: 'productName', dataIndex: 'productName', width: 150, ellipsis: true },
   { title: '产品编码', key: 'productCode', dataIndex: 'productCode', width: 130, ellipsis: true },
@@ -974,15 +963,15 @@ const detailBaseColumns = [
 ]
 
 const { columnSettings, displayColumns, tableScrollX, defaultColumnSettings } =
-  // v10：单据「加工总价」更名为整单总价
-  useTableColumnSettings('outsourcing-order-list-v10', baseColumns)
+  // v11：状态列含变更覆盖（变更中/拒绝变更），去掉独立变更状态列
+  useTableColumnSettings('outsourcing-order-list-v11', baseColumns)
 
 const {
   columnSettings: detailColumnSettings,
   displayColumns: detailDisplayColumns,
   tableScrollX: detailTableScrollX,
   defaultColumnSettings: detailDefaultColumnSettings,
-} = useTableColumnSettings('outsourcing-order-detail-v4', detailBaseColumns)
+} = useTableColumnSettings('outsourcing-order-detail-v5', detailBaseColumns)
 
 const columnDrawerOpen = ref(false)
 const activeColumnSettings = computed({
@@ -1036,8 +1025,7 @@ const detailRows = computed(() => {
       order: o,
       orderId: o.id,
       orderNo: o.orderNo,
-      status: o.status,
-      changeStatusText: resolveChangeStatus(o),
+      status: displayOrderStatus(o),
       outsourceMode: o.outsourceMode,
       sourceProcessName: o.sourceProcessName || '—',
       issueStatus: o.issueStatus,
@@ -1143,7 +1131,6 @@ const rowSelection = computed(() => ({
 /** 明细视图中同单连续行合并的单据级列 */
 const DETAIL_MERGE_KEYS = new Set([
   'status',
-  'changeStatus',
   'orderNo',
   'outsourceMode',
   'sourceProcessName',
@@ -1222,17 +1209,13 @@ function formatMoney(val) {
   return formatQty(val)
 }
 
+function displayOrderStatus(order) {
+  void outsourcingPriceChangeState.orders
+  return resolveOutsourcingOrderDisplayStatus(order)
+}
+
 function statusColor(status) {
-  const map = {
-    待提交: 'default',
-    待审核: 'default',
-    进行中: 'processing',
-    已拒绝: 'error',
-    已完成: 'success',
-    已终结: 'warning',
-    已作废: 'default',
-  }
-  return map[status] || 'default'
+  return purchaseOrderDisplayStatusColor(status)
 }
 
 function issueColor(status) {
@@ -1409,15 +1392,6 @@ function openInboundForRow(record) {
 
 function rowPriceChangeLabel(order) {
   return getPendingOutsourcingPriceChange(order?.id) ? '审核订单变更' : '订单变更'
-}
-
-function resolveChangeStatus(order) {
-  void outsourcingPriceChangeState.orders
-  return resolveOutsourcingOrderChangeStatus(order?.id)
-}
-
-function changeStatusColor(label) {
-  return outsourcingOrderChangeStatusColor(label)
 }
 
 function openPriceChangeForOrder(order) {

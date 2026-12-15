@@ -404,25 +404,43 @@
               }}
             </template>
             <template v-else-if="column.key === 'oldPurchaseQty'">
-              {{ formatNumber(record.oldPurchaseQty) }}
+              {{
+                formatQtyWithUnit(
+                  record.oldPurchaseQty,
+                  record.purchaseUnit || record.unit,
+                )
+              }}
             </template>
             <template v-else-if="column.key === 'newPurchaseQty'">
-              <a-input-number
-                v-if="!isLocked && !record.cancelled"
-                v-model:value="record.newPurchaseQty"
-                :min="0"
-                :precision="4"
-                size="small"
-                style="width: 100%"
-                @change="() => onPurchaseQtyChange(record)"
-              />
-              <span v-else>{{ formatNumber(record.newPurchaseQty) }}</span>
-            </template>
-            <template v-else-if="column.key === 'purchaseUnit'">
-              {{ record.purchaseUnit || '—' }}
+              <div v-if="!isLocked && !record.cancelled" class="qty-with-unit-edit">
+                <a-input-number
+                  v-model:value="record.newPurchaseQty"
+                  :min="0"
+                  :precision="4"
+                  size="small"
+                  style="flex: 1; min-width: 0"
+                  @change="() => onPurchaseQtyChange(record)"
+                />
+                <span class="unit-suffix">{{
+                  record.purchaseUnit || record.unit || ''
+                }}</span>
+              </div>
+              <span v-else>{{
+                formatQtyWithUnit(
+                  record.newPurchaseQty,
+                  record.purchaseUnit || record.unit,
+                )
+              }}</span>
             </template>
             <template v-else-if="column.key === 'oldQty'">
-              {{ formatNumber(record.oldQty) }}
+              {{
+                formatQtyWithUnit(
+                  record.oldQty,
+                  linesHaveSettleUnit
+                    ? record.settleUnit
+                    : record.purchaseUnit || record.unit,
+                )
+              }}
             </template>
             <template v-else-if="column.key === 'newQty'">
               <a-tooltip
@@ -433,32 +451,33 @@
                     : '已收/已入已等于原数量，不可再改数量'
                 "
               >
+                <div class="qty-with-unit-edit">
+                  <a-input-number
+                    :value="record.newQty"
+                    disabled
+                    :precision="4"
+                    size="small"
+                    style="flex: 1; min-width: 0"
+                  />
+                  <span class="unit-suffix">{{ lineEditUnit(record) }}</span>
+                </div>
+              </a-tooltip>
+              <div v-else-if="!isLocked && !record.cancelled" class="qty-with-unit-edit">
                 <a-input-number
-                  :value="record.newQty"
-                  disabled
+                  v-model:value="record.newQty"
+                  :min="Number(record.receivedOrInboundQty) || 0"
                   :precision="4"
                   size="small"
-                  style="width: 100%"
+                  :status="qtyInputStatus(record)"
+                  style="flex: 1; min-width: 0"
+                  @blur="() => onQtyBlur(record)"
+                  @change="() => onQtyChange(record)"
                 />
-              </a-tooltip>
-              <a-input-number
-                v-else-if="!isLocked && !record.cancelled"
-                v-model:value="record.newQty"
-                :min="Number(record.receivedOrInboundQty) || 0"
-                :precision="4"
-                size="small"
-                :status="qtyInputStatus(record)"
-                style="width: 100%"
-                @blur="() => onQtyBlur(record)"
-                @change="() => onQtyChange(record)"
-              />
-              <span v-else>{{ formatNumber(record.newQty) }}</span>
-            </template>
-            <template v-else-if="column.key === 'settleUnit'">
-              {{ record.settleUnit || '—' }}
-            </template>
-            <template v-else-if="column.key === 'unit'">
-              {{ record.purchaseUnit || record.unit || '—' }}
+                <span class="unit-suffix">{{ lineEditUnit(record) }}</span>
+              </div>
+              <span v-else>{{
+                formatQtyWithUnit(record.newQty, lineEditUnit(record))
+              }}</span>
             </template>
             <template v-else-if="column.key === 'receivedOrInboundQty'">
               {{ formatNumber(record.receivedOrInboundQty) }}
@@ -574,7 +593,12 @@ export default { name: 'PurchasePriceChangeModal' }
 import { computed, defineComponent, h, reactive, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
 import dayjs from 'dayjs'
-import { formatNumber, inputNumberFormatter, inputNumberParser } from '@/utils/numberFormat'
+import {
+  formatNumber,
+  formatQtyWithUnit,
+  inputNumberFormatter,
+  inputNumberParser,
+} from '@/utils/numberFormat'
 import FormCreateShell from '@/components/FormCreateShell.vue'
 import { useFormCreateModal } from '@/composables/useFormCreateModal'
 import {
@@ -859,18 +883,15 @@ const materialColumns = [
 ]
 
 const dualQtyColumns = [
-  { title: '原采购数量', key: 'oldPurchaseQty', width: 96, align: 'right' },
-  { title: '新采购数量', key: 'newPurchaseQty', width: 110, align: 'right' },
-  { title: '采购单位', key: 'purchaseUnit', width: 80 },
-  { title: '原结算数量', key: 'oldQty', width: 96, align: 'right' },
-  { title: '新结算数量', key: 'newQty', width: 110, align: 'right' },
-  { title: '结算单位', key: 'settleUnit', width: 80 },
+  { title: '原采购数量', key: 'oldPurchaseQty', width: 120, align: 'right' },
+  { title: '新采购数量', key: 'newPurchaseQty', width: 140, align: 'right' },
+  { title: '原结算数量', key: 'oldQty', width: 120, align: 'right' },
+  { title: '新结算数量', key: 'newQty', width: 140, align: 'right' },
 ]
 
 const singleQtyColumns = [
-  { title: '原数量', key: 'oldQty', width: 80, align: 'right' },
-  { title: '新数量', key: 'newQty', width: 96, align: 'right' },
-  { title: '单位', key: 'unit', width: 64 },
+  { title: '原数量', key: 'oldQty', width: 110, align: 'right' },
+  { title: '新数量', key: 'newQty', width: 130, align: 'right' },
 ]
 
 const tailColumns = [
@@ -1005,6 +1026,12 @@ watch(
   },
   { immediate: true },
 )
+
+/** 新结算/新数量编辑后缀单位 */
+function lineEditUnit(record) {
+  if (linesHaveSettleUnit.value) return String(record?.settleUnit || '').trim()
+  return String(record?.purchaseUnit || record?.unit || '').trim()
+}
 
 /** 已收/已入已达原采购数量时，新数量锁定不可改 */
 function isQtyLockedByFullReceipt(record) {
@@ -1419,6 +1446,20 @@ function handleReject() {
   margin: 8px 0 0;
   font-size: 12px;
   color: rgba(0, 0, 0, 0.45);
+}
+
+.qty-with-unit-edit {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+
+  .unit-suffix {
+    flex-shrink: 0;
+    font-size: 12px;
+    color: rgba(0, 0, 0, 0.65);
+    white-space: nowrap;
+  }
 }
 
 .delta-up {

@@ -6,10 +6,7 @@
           <div class="page-header">
             <div class="header-left">
               <span class="order-no">{{ record.orderNo }}</span>
-              <a-tag :color="statusColor(record.status)">{{ record.status }}</a-tag>
-              <a-tag v-if="changeStatusLabel !== '-'" :color="changeStatusColor(changeStatusLabel)">
-                {{ changeStatusLabel }}
-              </a-tag>
+              <a-tag :color="statusColor(displayOrderStatus)">{{ displayOrderStatus }}</a-tag>
               <a-tag :color="inboundColor(record.inboundStatus)">{{ record.inboundStatus }}</a-tag>
               <a-tag :color="poLineAccountStatusColor(record.accountStatus || '未入账')">
                 {{ record.accountStatus || '未入账' }}
@@ -602,7 +599,7 @@ import PurchasePriceChangeModal from './components/PurchasePriceChangeModal.vue'
 import PurchasePriceChangeHistoryPanel from './components/PurchasePriceChangeHistoryPanel.vue'
 import {
   buildPurchasePriceChangeApprovalGroups,
-  purchaseOrderChangeStatusColor,
+  purchaseOrderDisplayStatusColor,
   purchasePriceChangeStatusColor,
 } from '@/utils/purchasePriceChange'
 import { urgencyTagColor, urgencyLabel } from '@/constants/urgency'
@@ -612,7 +609,7 @@ import {
   getPendingPurchasePriceChangeBlock,
   listPurchasePriceChangesByOrderId,
   purchasePriceChangeState,
-  resolvePurchaseOrderChangeStatus,
+  resolvePurchaseOrderDisplayStatus,
 } from '@/store/purchasePriceChangeStore'
 
 const DocNoLinks = defineComponent({
@@ -667,13 +664,11 @@ const pendingPriceChange = computed(() => {
   void purchasePriceChangeState.orders
   return getPendingPurchasePriceChange(record.value?.id)
 })
-const changeStatusLabel = computed(() => {
+/** 页头单据状态：待审覆盖为变更中，驳回为拒绝变更 */
+const displayOrderStatus = computed(() => {
   void purchasePriceChangeState.orders
-  return resolvePurchaseOrderChangeStatus(record.value?.id)
+  return resolvePurchaseOrderDisplayStatus(record.value)
 })
-function changeStatusColor(label) {
-  return purchaseOrderChangeStatusColor(label)
-}
 const priceChangePending = computed(() => getPendingPurchasePriceChange(priceChangeOrder.value?.id))
 const priceChangeRecords = computed(() => {
   void purchasePriceChangeState.orders
@@ -1031,16 +1026,7 @@ function lineTreatmentPlan(line) {
 }
 
 function statusColor(status) {
-  const map = {
-    待提交: 'default',
-    待审核: 'default',
-    进行中: 'processing',
-    已拒绝: 'error',
-    已完成: 'success',
-    已终结: 'warning',
-    已作废: 'default',
-  }
-  return map[status] || 'default'
+  return purchaseOrderDisplayStatusColor(status)
 }
 
 function inboundColor(status) {

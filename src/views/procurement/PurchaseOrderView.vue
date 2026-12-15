@@ -261,13 +261,9 @@
             <a class="link-code" @click.prevent="openDetail(record.order)">{{ record.orderNo }}</a>
           </template>
           <template v-else-if="column.key === 'status'">
-            <a-tag :color="statusColor(record.status)">{{ record.status }}</a-tag>
-          </template>
-          <template v-else-if="column.key === 'changeStatus'">
-            <template v-if="record.changeStatusText === '-'">-</template>
-            <a-tag v-else :color="changeStatusColor(record.changeStatusText)">
-              {{ record.changeStatusText }}
-            </a-tag>
+            <a-tag :color="statusColor(displayOrderStatus(record.order))">{{
+              displayOrderStatus(record.order)
+            }}</a-tag>
           </template>
           <template v-else-if="column.key === 'inboundStatus'">
             <a-tag :color="inboundColor(record.inboundStatus)">{{ record.inboundStatus }}</a-tag>
@@ -435,13 +431,9 @@
             {{ formatMoney(record.amountInTax) }}
           </template>
           <template v-else-if="column.key === 'status'">
-            <a-tag :color="statusColor(record.status)">{{ record.status }}</a-tag>
-          </template>
-          <template v-else-if="column.key === 'changeStatus'">
-            <template v-if="resolveChangeStatus(record) === '-'">-</template>
-            <a-tag v-else :color="changeStatusColor(resolveChangeStatus(record))">
-              {{ resolveChangeStatus(record) }}
-            </a-tag>
+            <a-tag :color="statusColor(displayOrderStatus(record))">{{
+              displayOrderStatus(record)
+            }}</a-tag>
           </template>
           <template v-else-if="column.key === 'inboundStatus'">
             <a-tag :color="inboundColor(record.inboundStatus)">{{ record.inboundStatus }}</a-tag>
@@ -716,9 +708,9 @@ import {
   getPendingPurchasePriceChange,
   getPendingPurchasePriceChangeBlock,
   purchasePriceChangeState,
-  resolvePurchaseOrderChangeStatus,
+  resolvePurchaseOrderDisplayStatus,
 } from '@/store/purchasePriceChangeStore'
-import { purchaseOrderChangeStatusColor } from '@/utils/purchasePriceChange'
+import { purchaseOrderDisplayStatusColor } from '@/utils/purchasePriceChange'
 
 const route = useRoute()
 const router = useRouter()
@@ -833,8 +825,6 @@ const baseColumns = [
   { title: '入账状态', key: 'accountStatus', width: 90 },
   { title: '逾期状态', key: 'overdueStatus', width: 90 },
   { title: '紧急度', key: 'urgency', width: 80 },
-  // 变更状态紧跟逾期状态
-  { title: '变更状态', key: 'changeStatus', width: 100 },
   // 来源单号（采购申请）：不省略，换行 + 蓝链
   { title: '来源单号', key: 'reqNo', dataIndex: 'reqNo', width: 160 },
   { title: '采购类型', dataIndex: 'applyType', width: 100 },
@@ -873,8 +863,6 @@ const detailBaseColumns = [
   { title: '入账状态', key: 'accountStatus', width: 90 },
   { title: '逾期状态', key: 'overdueStatus', width: 90 },
   { title: '紧急度', key: 'urgency', width: 80 },
-  // 变更状态紧跟逾期状态（与单据视图一致）
-  { title: '变更状态', key: 'changeStatus', width: 100 },
   { title: '来源单号', key: 'reqNo', width: 160 },
   { title: '采购类型', key: 'applyType', dataIndex: 'applyType', width: 100 },
   { title: '供应商', key: 'supplier', dataIndex: 'supplier', width: 130, ellipsis: true },
@@ -902,14 +890,15 @@ const detailBaseColumns = [
 
 const { columnSettings, displayColumns, tableScrollX, defaultColumnSettings } =
   // v14：单据视图增加整单总价
-  useTableColumnSettings('purchase-order-list-v15', baseColumns)
+  // v16：状态列含变更覆盖（变更中/拒绝变更），去掉独立变更状态列
+  useTableColumnSettings('purchase-order-list-v16', baseColumns)
 
 const {
   columnSettings: detailColumnSettings,
   displayColumns: detailDisplayColumns,
   tableScrollX: detailTableScrollX,
   defaultColumnSettings: detailDefaultColumnSettings,
-} = useTableColumnSettings('purchase-order-detail-v5', detailBaseColumns)
+} = useTableColumnSettings('purchase-order-detail-v6', detailBaseColumns)
 
 const columnDrawerOpen = ref(false)
 const activeColumnSettings = computed({
@@ -965,8 +954,7 @@ const detailRows = computed(() => {
       order: o,
       orderId: o.id,
       orderNo: o.orderNo,
-      status: o.status,
-      changeStatusText: resolveChangeStatus(o),
+      status: displayOrderStatus(o),
       inboundStatus: o.inboundStatus,
       accountStatus: o.accountStatus,
       overdueText: overdueStatusOf(o),
@@ -1089,7 +1077,6 @@ const rowSelection = computed(() => ({
 
 const DETAIL_MERGE_KEYS = new Set([
   'status',
-  'changeStatus',
   'orderNo',
   'inboundStatus',
   'accountStatus',
@@ -1171,18 +1158,13 @@ function rowIndex(index) {
   return (pagination.current - 1) * pagination.pageSize + index + 1
 }
 
+function displayOrderStatus(order) {
+  void purchasePriceChangeState.orders
+  return resolvePurchaseOrderDisplayStatus(order)
+}
+
 function statusColor(status) {
-  const map = {
-    草稿: 'processing',
-    待提交: 'default',
-    待审核: 'default',
-    进行中: 'processing',
-    已拒绝: 'error',
-    已完成: 'success',
-    已终结: 'warning',
-    已作废: 'default',
-  }
-  return map[status] || 'default'
+  return purchaseOrderDisplayStatusColor(status)
 }
 
 function inboundColor(status) {
@@ -1459,15 +1441,6 @@ function openInboundForRow(record) {
 
 function rowPriceChangeLabel(order) {
   return getPendingPurchasePriceChange(order?.id) ? '审核订单变更' : '订单变更'
-}
-
-function resolveChangeStatus(order) {
-  void purchasePriceChangeState.orders
-  return resolvePurchaseOrderChangeStatus(order?.id)
-}
-
-function changeStatusColor(label) {
-  return purchaseOrderChangeStatusColor(label)
 }
 
 function openPriceChangeForOrder(order) {

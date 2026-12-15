@@ -155,7 +155,17 @@ export function formatPurchasePriceChangeReason(reasonType) {
   return text || '—'
 }
 
-/** 采购订单列表「变更状态」展示文案 */
+/**
+ * 单据状态列展示覆盖态（对齐销售，不写回 order.status）
+ * - 变更中：仅待审变更
+ * - 拒绝变更：最近一次已驳回且当前无待审
+ */
+export const ORDER_CHANGE_DISPLAY_STATUS = {
+  CHANGE_IN_PROGRESS: '变更中',
+  CHANGE_REJECTED: '拒绝变更',
+}
+
+/** 采购订单列表「变更状态」展示文案（独立列已弃用，保留兼容） */
 export function purchaseOrderChangeStatusLabel(status) {
   if (status === PURCHASE_PRICE_CHANGE_STATUS.PENDING) return '变更审核中'
   if (status === PURCHASE_PRICE_CHANGE_STATUS.APPROVED) return '已通过'
@@ -165,9 +175,27 @@ export function purchaseOrderChangeStatusLabel(status) {
 
 export function purchaseOrderChangeStatusColor(label) {
   if (label === '已通过') return 'success'
-  if (label === '已拒绝') return 'error'
-  if (label === '变更审核中') return 'warning'
+  if (label === '已拒绝' || label === '拒绝变更' || label === '变更已拒绝') return 'error'
+  if (label === '变更审核中' || label === '变更中') return 'warning'
   return 'default'
+}
+
+/** 采购/外协单据状态 Tag 色（含变更覆盖态） */
+export function purchaseOrderDisplayStatusColor(status) {
+  const map = {
+    草稿: 'processing',
+    待提交: 'default',
+    待审核: 'default',
+    进行中: 'processing',
+    已拒绝: 'error',
+    已完成: 'success',
+    已终结: 'warning',
+    已作废: 'default',
+    变更中: 'warning',
+    拒绝变更: 'error',
+    变更已拒绝: 'error',
+  }
+  return map[status] || 'default'
 }
 
 export function round2(n) {

@@ -150,7 +150,7 @@ export function getBlockingPurchasePriceChange(purchaseOrderId) {
 }
 
 /**
- * 订单变更状态（列表用）：
+ * 订单变更状态（列表用，独立列已弃用）：
  * 未发起 → `-`；草稿 → `变更草稿`；待审核 → `变更审核中`；最近一次已审结 → `已通过` / `已拒绝`
  */
 export function resolvePurchaseOrderChangeStatus(purchaseOrderId) {
@@ -166,6 +166,20 @@ export function resolvePurchaseOrderChangeStatus(purchaseOrderId) {
   if (latest.status === PURCHASE_PRICE_CHANGE_STATUS.APPROVED) return '已通过'
   if (latest.status === PURCHASE_PRICE_CHANGE_STATUS.REJECTED) return '已拒绝'
   return '-'
+}
+
+/**
+ * 采购订单「状态」展示值（对齐销售）：
+ * 待审变更 →「变更中」；最近驳回且无待审 →「拒绝变更」；否则落库 status。草稿变更不覆盖。
+ */
+export function resolvePurchaseOrderDisplayStatus(order) {
+  const base = String(order?.status || '').trim() || '—'
+  const id = order?.id
+  if (!id) return base
+  if (getPendingPurchasePriceChange(id)) return '变更中'
+  const latest = listPurchasePriceChangesByOrderId(id)[0]
+  if (latest?.status === PURCHASE_PRICE_CHANGE_STATUS.REJECTED) return '拒绝变更'
+  return base
 }
 
 /** 待审价格变更时阻断收货 / 入库 / 结算 */

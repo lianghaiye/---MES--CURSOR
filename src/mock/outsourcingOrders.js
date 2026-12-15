@@ -6,11 +6,14 @@ import { formatLineBarcodeBatchNo } from '@/utils/outboundIssueLines'
 import { formatQty, roundNumber } from '@/utils/numberFormat'
 import { OUTSOURCE_MODE, normalizeOutsourceMode } from '@/utils/outsourcingMode'
 
+/** 含变更覆盖展示态（变更中 / 拒绝变更），筛选与列表展示一致 */
 export const outsourcingStatusOptions = [
   '待提交',
   '待审核',
   '已拒绝',
   '进行中',
+  '变更中',
+  '拒绝变更',
   '已完成',
   '已终结',
   '已作废',
@@ -299,7 +302,13 @@ export function filterOutsourcingOrders(list, filters = {}) {
   const hasLineFilter = Boolean(productName || productCode || specModel || material)
 
   return (list || []).filter((row) => {
-    if (status && row.status !== status) return false
+    // 状态筛选项含「变更中/拒绝变更」，按展示态比对（与列表列一致）
+    if (status) {
+      const displayStatus = require('@/store/outsourcingPriceChangeStore').resolveOutsourcingOrderDisplayStatus(
+        row,
+      )
+      if (displayStatus !== status) return false
+    }
     if (orderNo && !String(row.orderNo || '').includes(orderNo)) return false
     if (salesOrderNo && !String(row.salesOrderNo || '').includes(salesOrderNo)) return false
     if (source) {

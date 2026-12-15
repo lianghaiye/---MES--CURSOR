@@ -6,10 +6,7 @@
           <div class="page-header">
             <div class="header-left">
               <span class="order-no">{{ record.orderNo }}</span>
-              <a-tag :color="statusColor(record.status)">{{ record.status }}</a-tag>
-              <a-tag v-if="changeStatusLabel !== '-'" :color="changeStatusColor(changeStatusLabel)">
-                {{ changeStatusLabel }}
-              </a-tag>
+              <a-tag :color="statusColor(displayOrderStatus)">{{ displayOrderStatus }}</a-tag>
               <a-tag :color="issueColor(record.issueStatus)">{{ record.issueStatus || '—' }}</a-tag>
               <a-tag :color="returnColor(record.returnStatus)">{{
                 record.returnStatus || '—'
@@ -617,16 +614,16 @@ import OutsourcingPriceChangeModal from './components/OutsourcingPriceChangeModa
 import OutsourcingPriceChangeHistoryPanel from './components/OutsourcingPriceChangeHistoryPanel.vue'
 import {
   buildOutsourcingPriceChangeApprovalGroups,
-  outsourcingOrderChangeStatusColor,
   outsourcingPriceChangeStatusColor,
 } from '@/utils/outsourcingPriceChange'
+import { purchaseOrderDisplayStatusColor } from '@/utils/purchasePriceChange'
 import {
   canApplyOutsourcingPriceChange,
   getPendingOutsourcingPriceChange,
   getPendingOutsourcingPriceChangeBlock,
   listOutsourcingPriceChangesByOrderId,
   outsourcingPriceChangeState,
-  resolveOutsourcingOrderChangeStatus,
+  resolveOutsourcingOrderDisplayStatus,
 } from '@/store/outsourcingPriceChangeStore'
 
 const route = useRoute()
@@ -749,13 +746,11 @@ const pendingPriceChange = computed(() => {
   void outsourcingPriceChangeState.orders
   return getPendingOutsourcingPriceChange(record.value?.id)
 })
-const changeStatusLabel = computed(() => {
+/** 页头单据状态：待审覆盖为变更中，驳回为拒绝变更 */
+const displayOrderStatus = computed(() => {
   void outsourcingPriceChangeState.orders
-  return resolveOutsourcingOrderChangeStatus(record.value?.id)
+  return resolveOutsourcingOrderDisplayStatus(record.value)
 })
-function changeStatusColor(label) {
-  return outsourcingOrderChangeStatusColor(label)
-}
 const priceChangePending = computed(() =>
   getPendingOutsourcingPriceChange(priceChangeOrder.value?.id),
 )
@@ -853,16 +848,7 @@ function qcResultColor(result) {
 }
 
 function statusColor(status) {
-  const map = {
-    待提交: 'default',
-    待审核: 'default',
-    进行中: 'processing',
-    已拒绝: 'error',
-    已完成: 'success',
-    已终结: 'warning',
-    已作废: 'default',
-  }
-  return map[status] || 'default'
+  return purchaseOrderDisplayStatusColor(status)
 }
 
 function issueColor(status) {

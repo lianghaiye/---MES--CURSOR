@@ -171,6 +171,20 @@ export function resolveOutsourcingOrderChangeStatus(outsourcingOrderId) {
   return '-'
 }
 
+/**
+ * 外协订单「状态」展示值（对齐销售/采购）：
+ * 待审变更 →「变更中」；最近驳回且无待审 →「拒绝变更」；否则落库 status。草稿变更不覆盖。
+ */
+export function resolveOutsourcingOrderDisplayStatus(order) {
+  const base = String(order?.status || '').trim() || '—'
+  const id = order?.id
+  if (!id) return base
+  if (getPendingOutsourcingPriceChange(id)) return '变更中'
+  const latest = listOutsourcingPriceChangesByOrderId(id)[0]
+  if (latest?.status === OUTSOURCING_PRICE_CHANGE_STATUS.REJECTED) return '拒绝变更'
+  return base
+}
+
 /** 待审订单变更时阻断收货 / 入库 / 结算 */
 export function getPendingOutsourcingPriceChangeBlock(
   outsourcingOrderId,

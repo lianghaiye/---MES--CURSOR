@@ -634,7 +634,13 @@ export function filterPurchaseOrders(list, filters) {
     if (filters.supplier && item.supplier !== filters.supplier) return false
     if (filters.reqNo && !item.reqNo?.includes(filters.reqNo)) return false
     if (filters.salesOrderNo && !item.salesOrderNo?.includes(filters.salesOrderNo)) return false
-    if (filters.status && item.status !== filters.status) return false
+    // 状态筛选项含「变更中/拒绝变更」，按展示态比对（与列表列一致）
+    if (filters.status) {
+      const displayStatus = require('@/store/purchasePriceChangeStore').resolvePurchaseOrderDisplayStatus(
+        item,
+      )
+      if (displayStatus !== filters.status) return false
+    }
     if (filters.inboundStatus && item.inboundStatus !== filters.inboundStatus) return false
     if (filters.accountStatus && item.accountStatus !== filters.accountStatus) return false
     if (filters.orderSource && item.orderSource !== filters.orderSource) return false
