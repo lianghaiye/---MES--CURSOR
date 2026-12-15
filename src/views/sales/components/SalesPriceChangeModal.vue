@@ -1,6 +1,7 @@
 <template>
   <FormCreateShell
     :page-mode="pageMode"
+    :content-only="pageMode && readOnly"
     :open="open"
     :title="shellTitle"
     width="96%"
@@ -547,7 +548,7 @@
       </template>
     </div>
 
-    <template #footer>
+    <template v-if="!(pageMode && readOnly)" #footer>
       <a-button size="small" @click="handleCancel">{{ readOnly ? '返回' : '取消' }}</a-button>
       <template v-if="isReview">
         <a-button size="small" danger :disabled="!activeOrder" @click="handleReject">驳回</a-button>
@@ -1210,7 +1211,7 @@ function handleReject() {
 
 <style lang="less" scoped>
 .pending-alert {
-  margin-bottom: 8px;
+  margin-bottom: 0;
 }
 
 /* 盒子与盒子垂直间距 8px（对齐列表/详情白盒间距） */

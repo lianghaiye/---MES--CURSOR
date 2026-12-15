@@ -25,6 +25,9 @@
       <slot />
     </div>
   </div>
+  <div v-else-if="pageMode && contentOnly" class="form-content-only" :class="rootClass">
+    <slot />
+  </div>
   <div v-else-if="pageMode && detailMode" class="form-detail-page">
     <div class="detail-sticky-bar">
       <div class="page-header is-detail">
@@ -229,6 +232,26 @@ const innerStyle = computed(() => {
     overflow: hidden;
     display: flex;
     flex-direction: column;
+  }
+}
+
+.form-content-only {
+  min-width: 0;
+
+  :deep(.section-block) {
+    background: #fff;
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin-bottom: 0;
+    border: 1px solid #e5e6eb;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+
+    .section-title {
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: #1f1f1f;
+    }
   }
 }
 

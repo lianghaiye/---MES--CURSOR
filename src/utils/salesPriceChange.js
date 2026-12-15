@@ -1,5 +1,5 @@
 import { formatDiscountRatePercent, normalizeDiscountRate, round2 } from '@/utils/salesOrderPricing'
-import { formatNumber } from '@/utils/numberFormat'
+import { formatNumber, formatQtyUnit } from '@/utils/numberFormat'
 import { calcSalesLineAppliedShipQty } from '@/utils/salesLineShipped'
 
 export const PRICE_CHANGE_STATUS = {
@@ -126,6 +126,91 @@ export function listOrderChangeHeaderDiffs(oldHeader = {}, newHeader = {}) {
 
 export function formatOrderChangeHeaderValue(key, value) {
   return formatHeaderDiffValue(key, value)
+}
+
+function scalarDiffer(a, b) {
+  return String(a ?? '') !== String(b ?? '')
+}
+
+function numDiffer(a, b) {
+  return Math.abs((Number(a) || 0) - (Number(b) || 0)) > 1e-9
+}
+
+function formatTaxRateText(val) {
+  if (val == null || val === '') return '—'
+  const n = Number(val)
+  if (!Number.isFinite(n)) return '—'
+  return `${n}%`
+}
+
+function lineCompareSubject(line) {
+  return line?.productName || line?.productCode || '明细'
+}
+
+/** 订单变更对比行：基本信息差异 + 明细可改字段差异，列结构对齐合同变更「字段 / 变更前 / 变更后」 */
+export function listOrderChangeCompareRows(record) {
+  const row = normalizePriceChangeRecord(record)
+  if (!row) return []
+  const rows = listOrderChangeHeaderDiffs(row.headerOld, row.headerNew).map((item) => ({
+    field: item.key,
+    label: item.label,
+    beforeText: item.oldValue,
+    afterText: item.newValue,
+  }))
+  ;(row.lines || []).forEach((line) => {
+    const subject = lineCompareSubject(line)
+    const id = line.salesLineId || subject
+    const push = (suffix, label, beforeText, afterText) => {
+      rows.push({
+        field: `line:${id}:${suffix}`,
+        label: `${subject}·${label}`,
+        beforeText,
+        afterText,
+      })
+    }
+    if (Boolean(line.cancelled) !== Boolean(line.oldCancelled)) {
+      push(
+        'cancelled',
+        '行状态',
+        line.oldCancelled ? '已取消' : '未取消',
+        line.cancelled ? '已取消' : '未取消',
+      )
+    }
+    if (numDiffer(line.newQty, line.oldQty)) {
+      push('qty', '数量', formatQtyUnit(line.oldQty, line.unit), formatQtyUnit(line.newQty, line.unit))
+    }
+    if (scalarDiffer(line.newDeliveryDate, line.oldDeliveryDate)) {
+      push('delivery', '交货日期', line.oldDeliveryDate || '—', line.newDeliveryDate || '—')
+    }
+    if (numDiffer(line.newTaxRate, line.oldTaxRate)) {
+      push('tax', '税率', formatTaxRateText(line.oldTaxRate), formatTaxRateText(line.newTaxRate))
+    }
+    if (numDiffer(line.newUnitPriceExTax, line.oldUnitPriceExTax)) {
+      push(
+        'priceEx',
+        '单价（不含税）',
+        formatPriceChangeAbsMoney(line.oldUnitPriceExTax),
+        formatPriceChangeAbsMoney(line.newUnitPriceExTax),
+      )
+    }
+    if (numDiffer(line.newUnitPriceInTax, line.oldUnitPriceInTax)) {
+      push(
+        'priceIn',
+        '单价（含税）',
+        formatPriceChangeAbsMoney(line.oldUnitPriceInTax),
+        formatPriceChangeAbsMoney(line.newUnitPriceInTax),
+      )
+    }
+    if (numDiffer(line.newLineDiscountRate, line.oldLineDiscountRate)) {
+      push(
+        'discount',
+        '折扣',
+        formatPriceChangeDiscount(line.oldLineDiscountRate),
+        formatPriceChangeDiscount(line.newLineDiscountRate),
+      )
+    }
+  })
+  return rows
 }
 
 export function normalizeReasonTypes(reasonType) {
