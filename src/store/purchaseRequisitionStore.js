@@ -24,6 +24,13 @@ import { ensurePackageConvertDemoPurchaseRequisitions } from '@/mock/packageConv
 import { materialInfoState } from '@/store/materialInfoStore'
 import { convertStockDemandToPurchase } from '@/utils/purchaseUomConvert'
 import { persistJson, safeSetItem } from '@/utils/safeStorage'
+import {
+  allocateOrderedPurchaseQty,
+  getLinePendingPurchaseQty,
+  isLinePendingPo,
+  PR_PO_GEN_STATUS,
+  syncLinePoGenFromOrdered,
+} from '@/utils/purchaseRequisitionPoQty'
 
 function mapSalesUrgency(urgency) {
   const { normalizeUrgency } = require('@/constants/urgency')
@@ -40,8 +47,8 @@ function resolveEarliestDeliveryDate(lineItems, fallback) {
 
 const STORAGE_KEY = 'i_doms_purchase_requisitions'
 const SEED_VERSION_KEY = 'i_doms_purchase_requisitions_seed_v'
-/** v9：包装换算演示申请单 CGSQ-PKG-CONVERT-001（105个→2盒） */
-const CURRENT_SEED_VERSION = '9'
+/** v10：待采购残量（orderedPurchaseQty）+ 部分生成演示 */
+const CURRENT_SEED_VERSION = '10'
 let reqSeq = 20
 
 function loadFromStorage() {
@@ -69,11 +76,22 @@ function persist() {
 function normalizeRequisitionLinePoStatus(requisitions) {
   ;(requisitions || []).forEach((req) => {
     ;(req.lineItems || []).forEach((line) => {
-      if (!line.poGenStatus) {
-        const hasPo = String(line.purchaseOrderNos || '').trim()
-        line.poGenStatus = req.docStatus === '处理完成' || hasPo ? '已生成采购' : '未生成采购'
-      }
       if (line.purchaseOrderNos == null) line.purchaseOrderNos = ''
+      if (line.orderedPurchaseQty == null || line.orderedPurchaseQty === '') {
+        const hasPo = String(line.purchaseOrderNos || '').trim()
+        const status = line.poGenStatus || ''
+        if (status === PR_PO_GEN_STATUS.DONE || req.docStatus === '处理完成' || hasPo) {
+          // 历史「已生成」整行视为已下满计划量（无部分残量记录时）
+          if (status === PR_PO_GEN_STATUS.DONE || req.docStatus === '处理完成') {
+            line.orderedPurchaseQty = Number(line.planPurchaseQty) || 0
+          } else {
+            line.orderedPurchaseQty = 0
+          }
+        } else {
+          line.orderedPurchaseQty = 0
+        }
+      }
+      syncLinePoGenFromOrdered(line)
     })
   })
 }
@@ -143,6 +161,7 @@ function buildCgsq2026060001Demo() {
         receivingWarehouse: '原材料仓',
         salesOrderNo: '1-20260512-005',
         poGenStatus: '未生成采购',
+        orderedPurchaseQty: 0,
         purchaseOrderNos: '',
       },
     ],
@@ -249,6 +268,7 @@ export function clonePurchaseRequisition(id) {
     ...line,
     id: `pr-line-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 5)}`,
     poGenStatus: '未生成采购',
+    orderedPurchaseQty: 0,
     purchaseOrderNos: '',
   }))
   delete cloned.generatePoDraftId
@@ -624,9 +644,11 @@ function syncRequisitionDocStatus(req) {
     req.docStatus = '待处理'
     return
   }
-  const generated = lines.filter((l) => l.poGenStatus === '已生成采购').length
-  if (generated === 0) req.docStatus = req.docStatus === '已作废' ? '已作废' : '待处理'
-  else if (generated >= lines.length) req.docStatus = '处理完成'
+  lines.forEach((l) => syncLinePoGenFromOrdered(l))
+  const fullyDone = lines.filter((l) => l.poGenStatus === PR_PO_GEN_STATUS.DONE).length
+  const anyOrdered = lines.some((l) => (Number(l.orderedPurchaseQty) || 0) > 0)
+  if (!anyOrdered) req.docStatus = req.docStatus === '已作废' ? '已作废' : '待处理'
+  else if (fullyDone >= lines.length) req.docStatus = '处理完成'
   else req.docStatus = '处理中'
 }
 
@@ -649,11 +671,12 @@ export function confirmGeneratePurchaseOrders(mergedLines, options = {}) {
       (l) => (l.supplierName || '未指定供应商') === order.supplier,
     )
     relatedLines.forEach((mergedLine) => {
+      const sourceLines = []
       ;(mergedLine.sourceLineIds || []).forEach((lineId) => {
         purchaseRequisitionState.requisitions.forEach((req) => {
           const line = (req.lineItems || []).find((l) => l.id === lineId)
           if (!line) return
-          line.poGenStatus = '已生成采购'
+          sourceLines.push(line)
           const nos = String(line.purchaseOrderNos || '')
             .split(',')
             .map((s) => s.trim())
@@ -663,6 +686,8 @@ export function confirmGeneratePurchaseOrders(mergedLines, options = {}) {
           touchedReqIds.add(req.id)
         })
       })
+      // 按本行实际生成数量 FIFO 摊到源申请行「已下采购量」
+      allocateOrderedPurchaseQty(sourceLines, Number(mergedLine.planPurchaseQty) || 0)
       ;(mergedLine.sourceReqIds || []).forEach((reqId) => touchedReqIds.add(reqId))
     })
   })
@@ -721,7 +746,7 @@ export function canGeneratePO(record) {
   if (record.docStatus === '已作废') return false
   if (record.generatePoDraftId) return false
   if (record.docStatus === '处理完成') return false
-  return (record.lineItems || []).some((l) => (l.poGenStatus || '未生成采购') !== '已生成采购')
+  return (record.lineItems || []).some((l) => isLinePendingPo(l) || getLinePendingPurchaseQty(l) > 0)
 }
 
 export { normalizeRequisitionLinePoStatus }

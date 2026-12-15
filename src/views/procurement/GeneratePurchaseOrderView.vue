@@ -17,7 +17,7 @@
       type="info"
       show-icon
       class="tip-bar"
-      message="移出本单的物料不会生成采购订单，仍保留在采购申请中（未生成采购），可再次发起。处理中途可「保存草稿」下次继续。"
+      message="数量默认为待采购残量（计划−已下）；供应商须在本页填写后再确认。移出本单的物料不计入本次生成，仍可再次发起。处理中途可「保存草稿」下次继续。"
     />
 
     <div class="toolbar-row">
@@ -771,8 +771,13 @@ function loadFromQuery() {
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean)
+  const lineIds = String(route.query.lineIds || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
   const existingDrafts = findDraftsBySourceReqIds(ids)
-  if (existingDrafts.length && !draftQuery) {
+  // 带 lineIds 时按勾选物料精确生成，不自动跳已有整单草稿
+  if (existingDrafts.length && !draftQuery && !lineIds.length) {
     const latest = [...existingDrafts].sort((a, b) =>
       String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')),
     )[0]
@@ -790,7 +795,10 @@ function loadFromQuery() {
     syncHeaderReceivingFromRows()
     return
   }
-  rows.value = mergeRequisitionLines(requisitions, { onlyPending: true }).map((r) => {
+  rows.value = mergeRequisitionLines(requisitions, {
+    onlyPending: true,
+    lineIds: lineIds.length ? lineIds : undefined,
+  }).map((r) => {
     const row = decorateRow({ ...r })
     recalcRow(row)
     if (!row.receivingWarehouse) {
@@ -801,12 +809,16 @@ function loadFromQuery() {
   syncHeaderDeliveryFromRows()
   syncHeaderReceivingFromRows()
   if (!rows.value.length) {
-    message.info('所选申请单没有「未生成采购」的明细行')
+    message.info(
+      lineIds.length
+        ? '所选物料没有待采购残量'
+        : '所选申请单没有待采购残量的明细行',
+    )
   }
 }
 
 watch(
-  () => [route.query.ids, route.query.draftId],
+  () => [route.query.ids, route.query.lineIds, route.query.draftId],
   () => loadFromQuery(),
   { immediate: true },
 )

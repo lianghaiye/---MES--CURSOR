@@ -72,11 +72,21 @@
           </a-form-item>
         </a-col>
         <a-col :span="8">
-          <a-form-item label="供应商">
+          <a-form-item label="指定供应商">
+            <a-switch
+              v-model:checked="draft.designatedSupplier"
+              @change="(checked) => onDesignatedSupplierChange(checked)"
+            />
+          </a-form-item>
+        </a-col>
+        <a-col :span="8">
+          <a-form-item label="供应商" :required="draft.designatedSupplier">
             <PlanSupplierSelect
+              v-if="draft.designatedSupplier"
               v-model:value="draft.supplierName"
               placeholder="请搜索或选择供应商"
             />
+            <span v-else class="empty-supplier">—</span>
           </a-form-item>
         </a-col>
         <a-col :span="8">
@@ -116,6 +126,7 @@ import { computed, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
 import { formatQty, inputNumberFormatter, inputNumberParser } from '@/utils/numberFormat'
 import { getPurchaseUnitOptions, unitState } from '@/store/unitStore'
+import { materialInfoState } from '@/store/materialInfoStore'
 import PlanSupplierSelect from '@/views/planning/components/PlanSupplierSelect.vue'
 
 const props = defineProps({
@@ -141,6 +152,22 @@ function filterWarehouseOption(input, option) {
   return (option?.label || '').toLowerCase().includes(String(input || '').toLowerCase())
 }
 
+function onDesignatedSupplierChange(checked) {
+  if (!draft.value) return
+  if (!checked) {
+    draft.value.supplierName = ''
+    return
+  }
+  if (String(draft.value.supplierName || '').trim()) return
+  const code = draft.value.inventoryCode || draft.value.productCode
+  const hint =
+    String(draft.value.defaultSupplierHint || '').trim() ||
+    String(
+      materialInfoState.materials.find((m) => m.code === code)?.production?.defaultSupplier || '',
+    ).trim()
+  if (hint) draft.value.supplierName = hint
+}
+
 watch(
   () => props.open,
   (visible) => {
@@ -148,7 +175,12 @@ watch(
       draft.value = null
       return
     }
-    draft.value = props.line ? { ...props.line } : null
+    draft.value = props.line
+      ? {
+          ...props.line,
+          designatedSupplier: Boolean(props.line.designatedSupplier),
+        }
+      : null
   },
 )
 
@@ -162,6 +194,11 @@ function handleOk() {
     message.warning('请填写计划采购数')
     return
   }
+  if (draft.value.designatedSupplier && !String(draft.value.supplierName || '').trim()) {
+    message.warning('已指定供应商，请填写供应商')
+    return
+  }
+  if (!draft.value.designatedSupplier) draft.value.supplierName = ''
   draft.value.purchaseUnit = draft.value.unit || draft.value.purchaseUnit || ''
   emit('save', { ...draft.value })
   emit('update:open', false)
@@ -199,5 +236,10 @@ function handleOk() {
   flex: 1;
   min-width: 0;
   word-break: break-all;
+}
+
+.empty-supplier {
+  color: rgba(0, 0, 0, 0.25);
+  line-height: 32px;
 }
 </style>

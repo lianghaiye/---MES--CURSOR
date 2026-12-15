@@ -4,6 +4,10 @@ import { resolveOrderSizeFromPlan } from '@/utils/orderSize'
 import { hasSettleUnit, resolveSettleEstimateRate, resolveSettleUnit } from '@/utils/settleUnit'
 import { roundNumber } from '@/utils/numberFormat'
 import { normalizeUrgency, urgencyRank } from '@/constants/urgency'
+import {
+  getLinePendingPurchaseQty,
+  isLinePendingPo,
+} from '@/utils/purchaseRequisitionPoQty'
 
 function roundQty(n) {
   const r = roundNumber(Number(n) || 0, 4)
@@ -96,10 +100,6 @@ export function mergeKey(materialCode, supplierName, salesOrderNo = '') {
   return `${materialCode || ''}@@${supplierName || ''}@@${salesOrderNo || ''}`
 }
 
-function isLinePendingPo(line) {
-  return (line?.poGenStatus || '未生成采购') !== '已生成采购'
-}
-
 function pickSettleFields(line = {}) {
   const settleUnit = resolveSettleUnit(line)
   if (!settleUnit) {
@@ -123,23 +123,34 @@ function pickSettleFields(line = {}) {
 /**
  * 从多条采购申请中抽取明细并按物料编码+供应商+销售单号合并
  * @param {object} [options]
- * @param {boolean} [options.onlyPending=true] 仅未生成采购的明细行
+ * @param {boolean} [options.onlyPending=true] 仅仍有待采残量的明细行
+ * @param {string[]} [options.lineIds] 仅这些申请明细 id（待采购清单勾选精确生成）
  * @returns {Array} 合并后的行，含 sourceReqNos / sourceLineIds / sourceSalesOrderNos
  */
 export function mergeRequisitionLines(requisitions, options = {}) {
   const onlyPending = options.onlyPending !== false
+  const lineIdSet =
+    Array.isArray(options.lineIds) && options.lineIds.length
+      ? new Set(options.lineIds.map((id) => String(id)))
+      : null
   const bucket = new Map()
 
   requisitions.forEach((req) => {
     ;(req.lineItems || []).forEach((line) => {
+      const lineId = line.id || `${req.id}-${line.inventoryCode}`
+      if (lineIdSet && !lineIdSet.has(String(lineId))) return
       if (onlyPending && !isLinePendingPo(line)) return
-      const supplier = line.supplierName || ''
+      const pendingQty = getLinePendingPurchaseQty(line)
+      if (onlyPending && pendingQty <= 0) return
+      // 待采残量生成时不带申请行供应商，生成页再选；非 onlyPending（整单合并等）仍用行上供应商
+      const supplier = onlyPending ? '' : line.supplierName || ''
       const salesOrderNo = resolvePrLineSalesOrderNo(line, req)
       const key = mergeKey(line.inventoryCode, supplier, salesOrderNo)
       const existing = bucket.get(key)
-      const lineId = line.id || `${req.id}-${line.inventoryCode}`
       const urgency = pickHighestUrgency(req.urgency, line.urgency)
       const settle = pickSettleFields(line)
+      /** 生成页数量用待采残量，避免把已下量再带进去 */
+      const qtyForMerge = onlyPending ? pendingQty : Number(line.planPurchaseQty) || 0
 
       if (!existing) {
         bucket.set(key, {
@@ -151,8 +162,8 @@ export function mergeRequisitionLines(requisitions, options = {}) {
           material: line.material,
           stockQty: Number(line.stockQty) || 0,
           demandQty: Number(line.demandQty) || 0,
-          planPurchaseQty: Number(line.planPurchaseQty) || 0,
-          designatedSupplier: Boolean(line.designatedSupplier),
+          planPurchaseQty: qtyForMerge,
+          designatedSupplier: onlyPending ? false : Boolean(line.designatedSupplier),
           supplierName: supplier,
           settlementType: line.settlementType || '预付款+货到付',
           unitPriceExTax: Number(line.unitPriceExTax) || 0,
@@ -190,9 +201,7 @@ export function mergeRequisitionLines(requisitions, options = {}) {
       }
 
       existing.demandQty = roundQty(existing.demandQty + (Number(line.demandQty) || 0))
-      existing.planPurchaseQty = roundQty(
-        existing.planPurchaseQty + (Number(line.planPurchaseQty) || 0),
-      )
+      existing.planPurchaseQty = roundQty(existing.planPurchaseQty + qtyForMerge)
       existing.stockQty = Math.min(existing.stockQty, Number(line.stockQty) || 0)
       existing.urgency = pickHighestUrgency(existing.urgency, urgency)
       if (!existing.settleUnit && settle.settleUnit) {

@@ -50,8 +50,10 @@ export function createLineItem(partial = {}) {
     receivingWarehouse: '',
     /** 行级销售订单号（计划/外购销售带入；合并生成 PO 时按此拆分） */
     salesOrderNo: '',
-    /** 行级采购生成状态：未生成采购 | 已生成采购 */
+    /** 行级采购生成状态：未生成采购 | 部分生成采购 | 已生成采购 */
     poGenStatus: '未生成采购',
+    /** 已下采购量（累计生成到 PO 的数量）；待采残量 = 计划 − 已下 */
+    orderedPurchaseQty: 0,
     purchaseOrderNos: '',
     remark: '',
     ...partial,
@@ -313,6 +315,7 @@ export const mockPurchaseRequisitions = [
         unitPriceExTax: 120,
         orderSizeText: '长 6000 mm',
         poGenStatus: '已生成采购',
+        orderedPurchaseQty: 80,
         purchaseOrderNos: 'CG20260803001',
       }),
       prLine({
@@ -324,10 +327,13 @@ export const mockPurchaseRequisitions = [
         unit: '根',
         demandQty: 40,
         planPurchaseQty: 40,
+        /** 演示残量：已下 15，待采 25 */
+        orderedPurchaseQty: 15,
         supplierName: '多功能供应商02',
         unitPriceExTax: 210,
         orderSizeText: '长 6000 mm',
-        poGenStatus: '未生成采购',
+        poGenStatus: '部分生成采购',
+        purchaseOrderNos: 'CG20260803001',
       }),
       prLine({
         id: 'pr-3-line-elb',

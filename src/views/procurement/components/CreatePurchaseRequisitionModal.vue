@@ -272,12 +272,21 @@
                   </div>
                   <span v-else>—</span>
                 </template>
+                <template v-else-if="column.key === 'designatedSupplier'">
+                  <a-switch
+                    v-model:checked="record.designatedSupplier"
+                    size="small"
+                    @change="(checked) => onDesignatedSupplierChange(record, checked)"
+                  />
+                </template>
                 <template v-else-if="column.key === 'supplierName'">
                   <PlanSupplierSelect
+                    v-if="record.designatedSupplier"
                     v-model:value="record.supplierName"
                     size="small"
-                    placeholder="请搜索或选择供应商"
+                    placeholder="请选择供应商"
                   />
+                  <span v-else>—</span>
                 </template>
                 <template v-else-if="column.key === 'receivingWarehouse'">
                   <a-select
@@ -490,7 +499,7 @@ const salespersonOpts = salespersonOptions.map((v) => ({ label: v, value: v }))
 const CURRENT_USER = 'admin1'
 
 const { columnSettings, columnDrawerOpen, displayColumns, tableScrollX, defaultColumnSettings } =
-  useTableColumnSettings('purchase-req-form-lines-v9', purchaseRequisitionFormLineColumns, {
+  useTableColumnSettings('purchase-req-form-lines-v10', purchaseRequisitionFormLineColumns, {
     minScrollX: 1560,
     pinEdgeColumns: false,
     pinActionColumn: true,
@@ -782,8 +791,10 @@ function mapPickerToLineItem(payload) {
     stockQty: resolveStockQty(code),
     demandQty: converted.demandStockQty,
     planPurchaseQty: Math.max(converted.planPurchaseQty, 1),
-    supplierName: payload.defaultSupplier || '',
-    designatedSupplier: Boolean(payload.defaultSupplier),
+    // 与生产计划一致：默认不指定供应商；打开「指定供应商」后再填
+    supplierName: '',
+    designatedSupplier: false,
+    defaultSupplierHint: payload.defaultSupplier || '',
     receivingWarehouse: resolveLineWarehouse(code),
     salesOrderNo: form.salesOrderNo || '',
     remark: '',
@@ -895,10 +906,29 @@ function addBlankLine() {
       inventoryName: '',
       inventoryCode: '',
       planPurchaseQty: 1,
+      designatedSupplier: false,
+      supplierName: '',
       receivingWarehouse: form.receivingWarehouse || '',
       salesOrderNo: form.salesOrderNo || '',
     }),
   )
+}
+
+/** 与生产计划生成采购申请一致：开启指定后可预填主数据默认供应商；关闭则清空 */
+function onDesignatedSupplierChange(record, checked) {
+  if (!checked) {
+    record.supplierName = ''
+    return
+  }
+  if (String(record.supplierName || '').trim()) return
+  const hint =
+    String(record.defaultSupplierHint || '').trim() ||
+    String(
+      materialInfoState.materials.find(
+        (m) => m.code === (record.inventoryCode || record.productCode),
+      )?.production?.defaultSupplier || '',
+    ).trim()
+  if (hint) record.supplierName = hint
 }
 
 const purchaseUnitOpts = computed(() => {
@@ -1001,6 +1031,7 @@ function cloneLine(record) {
     ...record,
     id: undefined,
     poGenStatus: '未生成采购',
+    orderedPurchaseQty: 0,
     purchaseOrderNos: '',
   })
   const idx = form.lineItems.findIndex((l) => l.id === record.id)
@@ -1055,6 +1086,16 @@ function handleSave() {
     return
   }
 
+  const missingSupplier = validLines.find(
+    (line) => line.designatedSupplier && !String(line.supplierName || '').trim(),
+  )
+  if (missingSupplier) {
+    message.warning(
+      `「${missingSupplier.productName || missingSupplier.inventoryName || '明细'}」已指定供应商，请填写供应商`,
+    )
+    return
+  }
+
   saving.value = true
   const reqNo = form.reqNo?.trim() || generateReqNo()
   const estimatedArrivalDate = form.estimatedArrivalDate.format('YYYY-MM-DD')
@@ -1082,6 +1123,9 @@ function handleSave() {
     next.inventoryName = next.productName
     next.inventoryCode = next.productCode
     next.purchaseUnit = next.unit || next.purchaseUnit || ''
+    next.designatedSupplier = Boolean(next.designatedSupplier)
+    if (!next.designatedSupplier) next.supplierName = ''
+    delete next.defaultSupplierHint
     return next
   })
 

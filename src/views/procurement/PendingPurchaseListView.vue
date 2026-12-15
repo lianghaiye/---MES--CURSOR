@@ -12,18 +12,6 @@
           @open-filter-setting="openFilterSetting"
         >
           <ListFilterFields :keys="visibleFilterKeys">
-            <template #supplierName>
-              <a-form-item label="供应商">
-                <a-select
-                  v-model:value="filters.supplierName"
-                  allow-clear
-                  show-search
-                  placeholder="请选择"
-                  size="small"
-                  :options="supplierOpts"
-                />
-              </a-form-item>
-            </template>
             <template #reqNo>
               <a-form-item label="申请单号">
                 <a-input
@@ -81,9 +69,9 @@
           type="primary"
           size="small"
           :disabled="!selectedRows.length"
-          @click="handleGeneratePo"
+          @click="handleGeneratePo()"
         >
-          按供应商合并生成采购订单
+          生成采购订单
         </a-button>
       </a-space>
       <a-space :size="4">
@@ -100,8 +88,8 @@
         <span>
           已选 <strong>{{ selectedRowKeys.length }}</strong> 行
           <a-button type="link" size="small" @click="selectedRowKeys = []">清空</a-button>
-          ，共
-          {{ filteredList.length }} 条未转采购明细（按供应商分组）。无供应商行须先补供应商再生成。
+          ，共 {{ filteredList.length }} 条待采购物料（按编码+单位汇总）。待采购数量 = 计划 −
+          已下。残量不带供应商，生成采购订单时再选。
         </span>
       </template>
     </a-alert>
@@ -115,8 +103,7 @@
         bordered
         :pagination="pagination"
         :row-selection="rowSelection"
-        :scroll="{ x: 1280 }"
-        :row-class-name="rowClassName"
+        :scroll="{ x: 1480 }"
         @change="onTableChange"
       >
         <template #bodyCell="{ column, record, index }">
@@ -124,18 +111,26 @@
             {{ (pagination.current - 1) * pagination.pageSize + index + 1 }}
           </template>
           <template v-else-if="column.key === 'supplierName'">
-            <span :class="{ 'text-danger': !record.supplierName }">
-              {{ record.supplierName || '未指定供应商' }}
-            </span>
+            {{ record.supplierName || '—' }}
           </template>
-          <template v-else-if="column.key === 'planPurchaseQty'">
-            {{ formatQty(record.planPurchaseQty) }}
+          <template v-else-if="column.key === 'pendingQty'">
+            {{ formatQtyWithUnit(record.pendingQty, record.unit) }}
           </template>
           <template v-else-if="column.key === 'urgency'">
-            <a-tag :color="urgencyColor(record.urgency)">{{ record.urgency || '正常' }}</a-tag>
+            <a-tag :color="urgencyTagColor(record.urgency)">{{ record.urgency || '正常' }}</a-tag>
           </template>
           <template v-else-if="column.key === 'reqNo'">
-            <a @click.prevent="openReq(record)">{{ record.reqNo }}</a>
+            <template v-if="record.sourceReqIds?.length === 1">
+              <a @click.prevent="openReq(record.sourceReqIds[0], record.reqNos?.[0])">{{
+                record.reqNo || '—'
+              }}</a>
+            </template>
+            <span v-else>{{ record.reqNo || '—' }}</span>
+          </template>
+          <template v-else-if="column.key === 'action'">
+            <a-button type="link" size="small" @click="handleGeneratePo([record])">
+              生成采购订单
+            </a-button>
           </template>
         </template>
       </a-table>
@@ -156,24 +151,27 @@ import ListFilterFields from '@/components/ListFilterFields.vue'
 import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
 import { useListFilterSettings } from '@/composables/useListFilterSettings'
 import { purchaseRequisitionState } from '@/store/purchaseRequisitionStore'
-import { listPendingPurchaseLines, uniqueReqIdsFromPendingLines } from '@/utils/pendingPurchaseList'
-import { formatQty } from '@/utils/numberFormat'
+import {
+  listPendingPurchaseLines,
+  uniqueLineIdsFromPendingLines,
+  uniqueReqIdsFromPendingLines,
+} from '@/utils/pendingPurchaseList'
+import { formatQtyWithUnit } from '@/utils/numberFormat'
+import { urgencyTagColor } from '@/constants/urgency'
 import { useTabs } from '@/composables/useTabs'
 
 const { openTab } = useTabs()
 const refreshTick = ref(0)
 const selectedRowKeys = ref([])
 const filters = reactive({
-  supplierName: undefined,
   reqNo: '',
   materialCode: '',
   materialName: '',
   salesOrderNo: '',
 })
 
-/** 待转采购列表：搜索条件显隐与重置清空值 */
+/** 待转采购列表：搜索条件显隐与重置清空值（残量不带供应商，故无供应商筛选） */
 const filterFieldDefs = [
-  { key: 'supplierName', label: '供应商', clearTo: undefined },
   { key: 'reqNo', label: '申请单号', clearTo: '' },
   { key: 'materialCode', label: '物料编码', clearTo: '' },
   { key: 'materialName', label: '物料名称', clearTo: '' },
@@ -188,7 +186,7 @@ const {
   visibleFilterCount,
   applyFilterSettings,
   openFilterSetting,
-} = useListFilterSettings('pending-purchase-filter-v1', filterFieldDefs, { filters })
+} = useListFilterSettings('pending-purchase-filter-v3', filterFieldDefs, { filters })
 
 const applied = ref({ ...filters })
 const pagination = reactive({
@@ -204,18 +202,9 @@ const allLines = computed(() => {
   return listPendingPurchaseLines()
 })
 
-const supplierOpts = computed(() => {
-  const set = new Set()
-  allLines.value.forEach((r) => {
-    if (r.supplierName) set.add(r.supplierName)
-  })
-  return [...set].sort((a, b) => a.localeCompare(b, 'zh')).map((v) => ({ label: v, value: v }))
-})
-
 const filteredList = computed(() => {
   const f = applied.value
   return allLines.value.filter((row) => {
-    if (f.supplierName && row.supplierName !== f.supplierName) return false
     if (f.reqNo && !String(row.reqNo || '').includes(f.reqNo.trim())) return false
     if (f.materialCode && !String(row.materialCode || '').includes(f.materialCode.trim()))
       return false
@@ -240,28 +229,18 @@ const rowSelection = computed(() => ({
 
 const columns = [
   { title: '#', key: 'index', width: 48, align: 'center', fixed: 'left' },
-  { title: '供应商', key: 'supplierName', dataIndex: 'supplierName', width: 140, fixed: 'left' },
-  { title: '申请单号', key: 'reqNo', dataIndex: 'reqNo', width: 140 },
-  { title: '物料编码', dataIndex: 'materialCode', width: 120 },
+  { title: '物料编码', dataIndex: 'materialCode', width: 120, fixed: 'left' },
   { title: '物料名称', dataIndex: 'materialName', width: 140, ellipsis: true },
   { title: '规格型号', dataIndex: 'specModel', width: 120, ellipsis: true },
-  { title: '计划采购量', key: 'planPurchaseQty', width: 110, align: 'right' },
-  { title: '单位', dataIndex: 'unit', width: 70 },
+  { title: '待采购数量', key: 'pendingQty', width: 120, align: 'right' },
+  { title: '供应商', key: 'supplierName', dataIndex: 'supplierName', width: 140 },
+  { title: '申请单号', key: 'reqNo', dataIndex: 'reqNo', width: 160 },
   { title: '销售单号', dataIndex: 'salesOrderNo', width: 130, ellipsis: true },
-  { title: '交货日期', dataIndex: 'deliveryDate', width: 110 },
+  { title: '交货日期', dataIndex: 'deliveryDate', width: 120 },
   { title: '紧急度', key: 'urgency', width: 90 },
   { title: '来源', dataIndex: 'source', width: 100, ellipsis: true },
+  { title: '操作', key: 'action', width: 120, fixed: 'right' },
 ]
-
-function urgencyColor(u) {
-  if (u === '特急') return 'error'
-  if (u === '加急' || u === '紧急') return 'warning'
-  return 'success'
-}
-
-function rowClassName(record) {
-  return record.supplierName ? '' : 'row-missing-supplier'
-}
 
 function handleSearch() {
   applied.value = { ...filters }
@@ -270,7 +249,6 @@ function handleSearch() {
 }
 
 function handleReset() {
-  filters.supplierName = undefined
   filters.reqNo = ''
   filters.materialCode = ''
   filters.materialName = ''
@@ -283,33 +261,30 @@ function onTableChange(pag) {
   pagination.pageSize = pag.pageSize
 }
 
-function openReq(record) {
-  if (!record?.reqId) return
-  openTab(`/procurement/purchase-req/${record.reqId}`, record.reqNo || '采购申请详情')
+function openReq(reqId, reqNo) {
+  if (!reqId) return
+  openTab(`/procurement/purchase-req/${reqId}`, reqNo || '采购申请详情')
 }
 
-function handleGeneratePo() {
-  const rows = selectedRows.value
+/**
+ * @param {Array|undefined} rowsOverride 行内操作传单行；工具栏不传则用勾选行
+ */
+function handleGeneratePo(rowsOverride) {
+  const rows = rowsOverride || selectedRows.value
   if (!rows.length) {
-    message.warning('请先勾选待采购明细')
-    return
-  }
-  const missing = rows.filter((r) => !r.supplierName)
-  if (missing.length) {
-    message.warning(`有 ${missing.length} 行未指定供应商，请先在采购申请中补全`)
-    return
-  }
-  const suppliers = [...new Set(rows.map((r) => r.supplierName))]
-  if (suppliers.length > 1) {
-    message.warning('请只勾选同一供应商的明细再生成')
+    message.warning('请先勾选待采购物料')
     return
   }
   const ids = uniqueReqIdsFromPendingLines(rows)
-  if (!ids.length) {
-    message.warning('未找到对应采购申请')
+  const lineIds = uniqueLineIdsFromPendingLines(rows)
+  if (!ids.length || !lineIds.length) {
+    message.warning('未找到对应采购申请明细')
     return
   }
-  openTab(`/procurement/purchase-req/generate-po?ids=${ids.join(',')}`, '生成采购订单')
+  openTab(
+    `/procurement/purchase-req/generate-po?ids=${ids.join(',')}&lineIds=${lineIds.join(',')}`,
+    '生成采购订单',
+  )
 }
 </script>
 
@@ -335,10 +310,4 @@ function handleGeneratePo() {
   display: none;
 }
 
-.text-danger {
-  color: #cf1322;
-}
-:deep(.row-missing-supplier) td {
-  background: #fff2f0;
-}
 </style>

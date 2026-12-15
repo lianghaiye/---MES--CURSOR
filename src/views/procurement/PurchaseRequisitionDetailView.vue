@@ -116,12 +116,23 @@
                     }}
                   </template>
                   <template v-else-if="column.key === 'poGenStatus'">
-                    <a-tag :color="line.poGenStatus === '已生成采购' ? 'success' : 'default'">
+                    <a-tag
+                      :color="
+                        line.poGenStatus === '已生成采购'
+                          ? 'success'
+                          : line.poGenStatus === '部分生成采购'
+                            ? 'processing'
+                            : 'default'
+                      "
+                    >
                       {{ line.poGenStatus || '未生成采购' }}
                     </a-tag>
                   </template>
                   <template v-else-if="column.key === 'orderSizeText'">
                     {{ line.orderSizeText || line.blankSizeText || '—' }}
+                  </template>
+                  <template v-else-if="column.key === 'designatedSupplier'">
+                    {{ line.designatedSupplier ? '是' : '否' }}
                   </template>
                   <template v-else-if="column.key === 'supplierName'">
                     {{ line.supplierName || '—' }}
