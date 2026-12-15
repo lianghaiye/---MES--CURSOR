@@ -73,8 +73,8 @@ const fields = computed(() => {
   list.push(
     {
       key: 'requestType',
-      label: '申请类型',
-      format: (row) => display(row.requestType || '日常采购'),
+      label: '采购类型',
+      format: (row) => display(row.requestType || '生产采购'),
     },
     { key: 'urgency', label: '紧急度' },
     { key: 'orderDate', label: '订单日期' },

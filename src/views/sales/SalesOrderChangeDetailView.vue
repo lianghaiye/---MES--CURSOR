@@ -20,6 +20,7 @@
         >
           <a-tab-pane key="basic" tab="基本信息" />
           <a-tab-pane key="diff" :tab="`变更对比 (${diffRows.length})`" />
+          <a-tab-pane key="approval" tab="审批信息" />
           <a-tab-pane key="operationLog" :tab="`操作日志 (${operationLogCount})`" />
         </a-tabs>
       </div>
@@ -51,6 +52,15 @@
           style="margin-top: 16px"
         />
       </DetailSectionCard>
+      <SalesApprovalInfoPanel
+        v-if="activeTab === 'approval'"
+        :order="null"
+        :change-groups="changeApprovalGroups"
+        :show-order="false"
+        intro="按时间查看本变更单「提交 → 审核」过程。通过、驳回都能直接对照意见。"
+        change-title="订单变更审批"
+        change-empty="还没有订单变更审批记录（提交审核后会出现提交和审核节点）"
+      />
       <DetailOperationLogTab
         v-if="activeTab === 'operationLog'"
         :record="changeRecord"
@@ -67,7 +77,12 @@ import DetailOperationLogTab from '@/components/DetailOperationLogTab.vue'
 import DetailSectionCard from '@/components/DetailSectionCard.vue'
 import { useFormCreatePage } from '@/composables/useFormCreatePage'
 import { ensureDocumentOperationLogs } from '@/utils/documentOperationLog'
-import { listOrderChangeCompareRows, priceChangeStatusColor } from '@/utils/salesPriceChange'
+import {
+  buildPriceChangeApprovalGroups,
+  listOrderChangeCompareRows,
+  priceChangeStatusColor,
+} from '@/utils/salesPriceChange'
+import SalesApprovalInfoPanel from './components/SalesApprovalInfoPanel.vue'
 import { getPriceChangeById, salesPriceChangeState } from '@/store/salesPriceChangeStore'
 import { getSalesOrderById } from '@/store/salesOrderStore'
 import SalesPriceChangeModal from './components/SalesPriceChangeModal.vue'
@@ -93,6 +108,10 @@ const diffColumns = [
 ]
 
 const diffRows = computed(() => listOrderChangeCompareRows(changeRecord.value))
+
+const changeApprovalGroups = computed(() =>
+  changeRecord.value ? buildPriceChangeApprovalGroups([changeRecord.value]) : [],
+)
 
 const operationLogCount = computed(
   () => ensureDocumentOperationLogs(changeRecord.value, { docLabel: '销售订单变更' }).length,
@@ -148,8 +167,7 @@ const operationLogCount = computed(
     gap: 8px;
   }
 
-  :deep(.price-change-body > .section-block),
-  :deep(.price-change-body > .pending-alert) {
+  :deep(.price-change-body > .section-block) {
     margin-bottom: 0;
   }
 

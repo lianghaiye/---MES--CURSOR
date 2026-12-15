@@ -39,6 +39,11 @@
                 </a-form-item>
               </a-col>
               <a-col :span="6">
+                <a-form-item label="紧急度">
+                  <a-select v-model:value="form.urgency" size="small" :options="urgencyOpts" />
+                </a-form-item>
+              </a-col>
+              <a-col :span="6">
                 <a-form-item label="销售订单">
                   <SalesOrderSearchSelect
                     :value="form.salesOrderNo"
@@ -1004,6 +1009,7 @@ const lineScrollX = tableScrollX
 const form = reactive({
   orderNo: '',
   applyType: '日常采购',
+  urgency: '正常',
   supplier: '',
   settlementType: '先款后货',
   settlementCycle: '月结',
@@ -1120,6 +1126,7 @@ function resetForm() {
   linkedContract.value = null
   form.orderNo = ''
   form.applyType = '日常采购'
+  form.urgency = '正常'
   form.supplier = ''
   form.settlementType = '先款后货'
   form.settlementCycle = '月结'
@@ -1146,6 +1153,7 @@ function resetForm() {
 function loadEditForm(record) {
   form.orderNo = record.orderNo
   form.applyType = record.applyType || '日常采购'
+  form.urgency = record.urgency || '正常'
   form.supplier = record.supplier
   form.settlementType = record.settlementType
   form.settlementCycle = record.settlementCycle
@@ -1770,6 +1778,7 @@ function buildSavePayload() {
     documentDate: props.editRecord?.documentDate || dayjs().format('YYYY-MM-DD'),
     orderSource: props.editRecord?.orderSource || '新增',
     applyType: props.editRecord?.applyType || form.applyType || '日常采购',
+    urgency: form.urgency || props.editRecord?.urgency || '正常',
     status: props.editRecord?.status || '待提交',
     approvalResult: props.editRecord?.approvalResult || '',
     approverName: props.editRecord?.approverName || '',

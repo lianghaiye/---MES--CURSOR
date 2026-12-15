@@ -2,7 +2,7 @@
  * 外协订单变更：状态、重算、汇总、审批展示
  * 支持调价、取消行、改数量/交期、整单换供应商、改工序+计价方式+加工单价（Mock）
  */
-import { formatNumber, roundNumber } from '@/utils/numberFormat'
+import { formatNumber, formatQtyUnit, roundNumber } from '@/utils/numberFormat'
 import {
   calcWxLineInboundSettleQty,
   calcWxLineReceivedQty,
@@ -31,8 +31,102 @@ export const OUTSOURCING_PRICE_CHANGE_REASON_OPTIONS = [
   { value: '材质变更', label: '材质变更' },
   { value: '汇率调整', label: '汇率调整' },
   { value: '合同议价', label: '合同议价' },
+  { value: '交期调整', label: '交期调整' },
   { value: '其他', label: '其他' },
 ]
+
+/** 外协订单变更可改的基本信息（不含外协单号、外协类型） */
+export const OUTSOURCING_ORDER_CHANGE_HEADER_KEYS = [
+  'workOrderName',
+  'salesOrderNo',
+  'supplier',
+  'contractNo',
+  'planStartDate',
+  'planEndDate',
+  'contactPerson',
+  'contactPhone',
+  'leadTimeDays',
+  'settlementType',
+  'settlementCycle',
+  'settlementMethod',
+  'shipWarehouse',
+  'remark',
+]
+
+export const OUTSOURCING_ORDER_CHANGE_HEADER_LABELS = {
+  workOrderName: '工单名称',
+  salesOrderNo: '关联销售订单',
+  supplier: '供应商',
+  contractNo: '合同编号',
+  planStartDate: '计划开始日',
+  planEndDate: '计划完成日',
+  contactPerson: '联系人',
+  contactPhone: '联系电话',
+  leadTimeDays: '供货期(天)',
+  settlementType: '结算类型',
+  settlementCycle: '结算周期',
+  settlementMethod: '结算方式',
+  shipWarehouse: '预入仓库',
+  remark: '备注',
+}
+
+function outsourcingHeaderScalar(key, value) {
+  if (key === 'leadTimeDays') {
+    if (value == null || value === '') return null
+    const n = Number(value)
+    return Number.isFinite(n) ? n : null
+  }
+  if (key === 'planStartDate' || key === 'planEndDate') {
+    if (!value) return ''
+    if (typeof value?.format === 'function') return value.format('YYYY-MM-DD')
+    return String(value).slice(0, 10)
+  }
+  if (value == null || value === undefined) return ''
+  return value
+}
+
+export function snapshotOutsourcingOrderChangeHeader(order = {}) {
+  const snap = {}
+  OUTSOURCING_ORDER_CHANGE_HEADER_KEYS.forEach((key) => {
+    snap[key] = outsourcingHeaderScalar(key, order[key])
+  })
+  return snap
+}
+
+export function isOutsourcingOrderChangeHeaderChanged(oldHeader = {}, newHeader = {}) {
+  return OUTSOURCING_ORDER_CHANGE_HEADER_KEYS.some(
+    (key) =>
+      String(outsourcingHeaderScalar(key, oldHeader[key]) ?? '') !==
+      String(outsourcingHeaderScalar(key, newHeader[key]) ?? ''),
+  )
+}
+
+function formatOutsourcingHeaderDiffValue(key, value) {
+  const v = outsourcingHeaderScalar(key, value)
+  if (key === 'leadTimeDays') {
+    if (v == null || v === '') return '—'
+    return String(v)
+  }
+  if (v == null || v === '') return '—'
+  return String(v)
+}
+
+export function listOutsourcingOrderChangeHeaderDiffs(oldHeader = {}, newHeader = {}) {
+  return OUTSOURCING_ORDER_CHANGE_HEADER_KEYS.filter(
+    (key) =>
+      String(outsourcingHeaderScalar(key, oldHeader[key]) ?? '') !==
+      String(outsourcingHeaderScalar(key, newHeader[key]) ?? ''),
+  ).map((key) => ({
+    key,
+    label: OUTSOURCING_ORDER_CHANGE_HEADER_LABELS[key] || key,
+    oldValue: formatOutsourcingHeaderDiffValue(key, oldHeader[key]),
+    newValue: formatOutsourcingHeaderDiffValue(key, newHeader[key]),
+  }))
+}
+
+export function formatOutsourcingOrderChangeHeaderValue(key, value) {
+  return formatOutsourcingHeaderDiffValue(key, value)
+}
 
 /** 变更单号前缀：外协价格变更（历史兼容） */
 export const OUTSOURCING_PRICE_CHANGE_NO_PREFIX = 'WXJGBG'
@@ -330,14 +424,29 @@ export function normalizeOutsourcingPriceChangeRecord(record) {
   const supplierName = String(record.supplierName || record.oldSupplierName || '').trim()
   const oldSupplierId = String(record.oldSupplierId || supplierName).trim()
   const oldSupplierName = String(record.oldSupplierName || supplierName).trim()
+  const newSupplierId = String(record.newSupplierId || '').trim()
+  const newSupplierName = String(record.newSupplierName || record.newSupplierId || '').trim()
+  const headerOld =
+    record.headerOld ||
+    snapshotOutsourcingOrderChangeHeader({
+      supplier: oldSupplierName || oldSupplierId,
+    })
+  const headerNew =
+    record.headerNew ||
+    snapshotOutsourcingOrderChangeHeader({
+      ...headerOld,
+      supplier: newSupplierName || newSupplierId || headerOld.supplier,
+    })
   return {
     ...record,
     taxModeExcluding,
     supplierName: supplierName || oldSupplierName,
     oldSupplierId,
     oldSupplierName,
-    newSupplierId: String(record.newSupplierId || '').trim(),
-    newSupplierName: String(record.newSupplierName || record.newSupplierId || '').trim(),
+    newSupplierId,
+    newSupplierName,
+    headerOld,
+    headerNew,
     lines,
     oldAmountExTax: summary.oldAmountExTax,
     newAmountExTax: summary.newAmountExTax,
@@ -380,6 +489,112 @@ export function formatOutsourcingPriceChangeAbsMoney(val) {
   if (!Number.isFinite(n)) return '—'
   const sign = n < 0 ? '-' : ''
   return `${sign}￥${formatGroupedSmartMoney(Math.abs(n))}`
+}
+
+function scalarDiffer(a, b) {
+  return String(a ?? '') !== String(b ?? '')
+}
+
+function numDiffer(a, b) {
+  return Math.abs((Number(a) || 0) - (Number(b) || 0)) > 1e-9
+}
+
+function lineCompareSubject(line) {
+  return line?.productName || line?.productCode || '明细'
+}
+
+function processLabel(code, name) {
+  const c = String(code || '').trim()
+  const n = String(name || '').trim()
+  if (c && n) return `${c} ${n}`
+  return n || c || '—'
+}
+
+/** 外协变更对比行：基本信息 + 明细可改字段，列结构对齐销售「字段 / 变更前 / 变更后」 */
+export function listOutsourcingOrderChangeCompareRows(record) {
+  const row = normalizeOutsourcingPriceChangeRecord(record)
+  if (!row) return []
+  const headerOld =
+    row.headerOld ||
+    snapshotOutsourcingOrderChangeHeader({
+      supplier: row.oldSupplierName || row.supplierName || row.oldSupplierId,
+    })
+  const headerNew =
+    row.headerNew ||
+    snapshotOutsourcingOrderChangeHeader({
+      ...headerOld,
+      supplier:
+        row.newSupplierName ||
+        row.newSupplierId ||
+        headerOld.supplier ||
+        row.oldSupplierName ||
+        row.supplierName,
+    })
+  const rows = listOutsourcingOrderChangeHeaderDiffs(headerOld, headerNew).map((item) => ({
+    field: item.key,
+    label: item.label,
+    beforeText: item.oldValue,
+    afterText: item.newValue,
+  }))
+  ;(row.lines || []).forEach((line) => {
+    const subject = lineCompareSubject(line)
+    const id = line.outsourcingLineId || line.poLineId || subject
+    const push = (suffix, label, beforeText, afterText) => {
+      rows.push({
+        field: `line:${id}:${suffix}`,
+        label: `${subject}·${label}`,
+        beforeText,
+        afterText,
+      })
+    }
+    if (Boolean(line.cancelled) !== Boolean(line.oldCancelled)) {
+      push(
+        'cancelled',
+        '行状态',
+        line.oldCancelled ? '已取消' : '未取消',
+        line.cancelled ? '已取消' : '未取消',
+      )
+    }
+    if (numDiffer(line.newQty, line.oldQty)) {
+      push('qty', '数量', formatQtyUnit(line.oldQty, line.unit), formatQtyUnit(line.newQty, line.unit))
+    }
+    if (scalarDiffer(line.newPlanEndDate, line.oldPlanEndDate)) {
+      push('planEnd', '计划完成', line.oldPlanEndDate || '—', line.newPlanEndDate || '—')
+    }
+    const oldBilling = String(line.oldBillingMethod || '').trim()
+    const newBilling = String(line.billingMethod || '').trim()
+    if (Boolean(newBilling) && newBilling !== oldBilling) {
+      push('billing', '计价方式', oldBilling || '—', newBilling || '—')
+    }
+    if (
+      String(line.newSourceProcessId || '').trim() !== String(line.oldSourceProcessId || '').trim() ||
+      String(line.newSourceProcessName || '').trim() !== String(line.oldSourceProcessName || '').trim()
+    ) {
+      push(
+        'process',
+        '外协工序',
+        processLabel(line.oldSourceProcessCode, line.oldSourceProcessName),
+        processLabel(line.newSourceProcessCode, line.newSourceProcessName),
+      )
+    }
+    if (numDiffer(line.newUnitPriceExTax, line.oldUnitPriceExTax)) {
+      push(
+        'priceEx',
+        '加工单价（不含税）',
+        formatOutsourcingPriceChangeAbsMoney(line.oldUnitPriceExTax),
+        formatOutsourcingPriceChangeAbsMoney(line.newUnitPriceExTax),
+      )
+    }
+    if (numDiffer(line.newUnitPriceInTax, line.oldUnitPriceInTax)) {
+      push(
+        'priceIn',
+        '加工单价（含税）',
+        formatOutsourcingPriceChangeAbsMoney(line.oldUnitPriceInTax),
+        formatOutsourcingPriceChangeAbsMoney(line.newUnitPriceInTax),
+      )
+    }
+  })
+  return rows
 }
 
 export function buildOutsourcingPriceChangeApprovalGroups(changes = []) {

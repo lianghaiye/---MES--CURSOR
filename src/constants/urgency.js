@@ -77,9 +77,10 @@ export function urgencyLabel(value) {
   return normalizeUrgency(value)
 }
 
+/** Tag 色：特急红、紧急橙、正常绿（对齐列表逾期类标签观感） */
 export function urgencyTagColor(value) {
   const u = normalizeUrgency(value)
   if (u === URGENCY.CRITICAL) return 'error'
   if (u === URGENCY.URGENT) return 'warning'
-  return 'default'
+  return 'success'
 }

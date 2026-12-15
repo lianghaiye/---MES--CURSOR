@@ -101,6 +101,7 @@ export function createPurchaseOrder(partial) {
     status: '待提交',
     orderSource: '新增',
     applyType: '日常采购',
+    urgency: '正常',
     inboundStatus: '待入库',
     accountStatus: '未入账',
     overdueStatus: '未逾期',

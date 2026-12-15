@@ -280,6 +280,9 @@
           <template v-else-if="column.key === 'overdueStatus'">
             <a-tag :color="overdueColor(record.overdueText)">{{ record.overdueText }}</a-tag>
           </template>
+          <template v-else-if="column.key === 'urgency'">
+            <a-tag :color="urgencyTagColor(record.urgency)">{{ urgencyLabel(record.urgency) }}</a-tag>
+          </template>
           <template v-else-if="column.key === 'reqNo'">
             <span class="wrap-links">
               <template v-if="reqNoList(record.reqNo).length">
@@ -452,6 +455,9 @@
             <a-tag :color="overdueColor(overdueStatusOf(record))">
               {{ overdueStatusOf(record) }}
             </a-tag>
+          </template>
+          <template v-else-if="column.key === 'urgency'">
+            <a-tag :color="urgencyTagColor(record.urgency)">{{ urgencyLabel(record.urgency) }}</a-tag>
           </template>
           <template v-else-if="column.key === 'reqNo'">
             <span class="wrap-links">
@@ -680,6 +686,7 @@ import {
   inboundStatusOptions,
 } from '@/mock/purchaseOrderOptions'
 import { poLineAccountStatusColor } from '@/utils/purchaseLineInbound'
+import { urgencyLabel, urgencyTagColor } from '@/constants/urgency'
 import GenerateReceiptModal from './components/GenerateReceiptModal.vue'
 import GenerateInboundOrderModal from './components/GenerateInboundOrderModal.vue'
 import PurchaseOrderPrintModal from './components/PurchaseOrderPrintModal.vue'
@@ -825,6 +832,7 @@ const baseColumns = [
   { title: '入库状态', key: 'inboundStatus', width: 90 },
   { title: '入账状态', key: 'accountStatus', width: 90 },
   { title: '逾期状态', key: 'overdueStatus', width: 90 },
+  { title: '紧急度', key: 'urgency', width: 80 },
   // 变更状态紧跟逾期状态
   { title: '变更状态', key: 'changeStatus', width: 100 },
   // 来源单号（采购申请）：不省略，换行 + 蓝链
@@ -864,6 +872,7 @@ const detailBaseColumns = [
   { title: '入库状态', key: 'inboundStatus', width: 90 },
   { title: '入账状态', key: 'accountStatus', width: 90 },
   { title: '逾期状态', key: 'overdueStatus', width: 90 },
+  { title: '紧急度', key: 'urgency', width: 80 },
   // 变更状态紧跟逾期状态（与单据视图一致）
   { title: '变更状态', key: 'changeStatus', width: 100 },
   { title: '来源单号', key: 'reqNo', width: 160 },
@@ -893,14 +902,14 @@ const detailBaseColumns = [
 
 const { columnSettings, displayColumns, tableScrollX, defaultColumnSettings } =
   // v14：单据视图增加整单总价
-  useTableColumnSettings('purchase-order-list-v14', baseColumns)
+  useTableColumnSettings('purchase-order-list-v15', baseColumns)
 
 const {
   columnSettings: detailColumnSettings,
   displayColumns: detailDisplayColumns,
   tableScrollX: detailTableScrollX,
   defaultColumnSettings: detailDefaultColumnSettings,
-} = useTableColumnSettings('purchase-order-detail-v3', detailBaseColumns)
+} = useTableColumnSettings('purchase-order-detail-v4', detailBaseColumns)
 
 const columnDrawerOpen = ref(false)
 const activeColumnSettings = computed({
@@ -961,6 +970,7 @@ const detailRows = computed(() => {
       inboundStatus: o.inboundStatus,
       accountStatus: o.accountStatus,
       overdueText: overdueStatusOf(o),
+      urgency: o.urgency || '正常',
       reqNo: o.reqNo || '',
       applyType: o.applyType || '—',
       supplier: o.supplier || '—',
@@ -1084,6 +1094,7 @@ const DETAIL_MERGE_KEYS = new Set([
   'inboundStatus',
   'accountStatus',
   'overdueStatus',
+  'urgency',
   'reqNo',
   'applyType',
   'supplier',

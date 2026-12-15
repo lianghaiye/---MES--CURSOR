@@ -254,9 +254,9 @@ const columns = [
 ]
 
 function urgencyColor(u) {
-  if (u === '特急') return 'red'
-  if (u === '加急' || u === '紧急') return 'orange'
-  return 'default'
+  if (u === '特急') return 'error'
+  if (u === '加急' || u === '紧急') return 'warning'
+  return 'success'
 }
 
 function rowClassName(record) {

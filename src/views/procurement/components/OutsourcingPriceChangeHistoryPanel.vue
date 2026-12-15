@@ -40,6 +40,15 @@
         </template>
       </template>
       <template #expandedRowRender="{ record }">
+        <div v-if="headerDiffs(record).length" class="header-diff">
+          <div class="header-diff-title">基本信息变更</div>
+          <div v-for="item in headerDiffs(record)" :key="item.key" class="header-diff-row">
+            <span class="header-diff-label">{{ item.label }}</span>
+            <span>{{ item.oldValue }}</span>
+            <span class="hint-arrow">→</span>
+            <span>{{ item.newValue }}</span>
+          </div>
+        </div>
         <a-table
           size="small"
           bordered
@@ -101,6 +110,7 @@ import {
   formatOutsourcingPriceChangeAbsMoney,
   formatOutsourcingPriceChangeMoney,
   isOutsourcingPriceChangeSupplierChanged,
+  listOutsourcingOrderChangeHeaderDiffs,
   normalizeOutsourcingPriceChangeRecord,
   outsourcingPriceChangeStatusColor,
 } from '@/utils/outsourcingPriceChange'
@@ -115,6 +125,10 @@ const records = computed(() => {
     normalizeOutsourcingPriceChangeRecord(row),
   )
 })
+
+function headerDiffs(record) {
+  return listOutsourcingOrderChangeHeaderDiffs(record.headerOld, record.headerNew)
+}
 
 const columns = [
   { title: '变更单号', dataIndex: 'changeNo', width: 160 },
@@ -215,5 +229,40 @@ function deltaClass(val) {
 
 .cancelled-tag {
   margin-left: 6px;
+}
+
+.header-diff {
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  background: #fafafa;
+  border: 1px solid #f0f0f0;
+  border-radius: 6px;
+}
+
+.header-diff-title {
+  margin-bottom: 6px;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.header-diff-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 12px;
+  color: rgba(0, 0, 0, 0.75);
+}
+
+.header-diff-label {
+  min-width: 88px;
+  color: rgba(0, 0, 0, 0.45);
+}
+
+.hint-arrow {
+  margin: 0 4px;
+  font-weight: 600;
+  color: #fa8c16;
 }
 </style>

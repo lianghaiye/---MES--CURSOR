@@ -2,7 +2,7 @@
  * 采购订单变更：状态、重算、汇总、审批展示
  * 支持调价、取消行、改数量/交期、整单换供应商（Mock）
  */
-import { formatNumber, roundNumber } from '@/utils/numberFormat'
+import { formatNumber, formatQtyUnit, roundNumber } from '@/utils/numberFormat'
 import { hasSettleUnit, resolvePricingQty } from '@/utils/settleUnit'
 import {
   calcPoLineInboundSettleQty,
@@ -32,8 +32,110 @@ export const PURCHASE_PRICE_CHANGE_REASON_OPTIONS = [
   { value: '材质变更', label: '材质变更' },
   { value: '汇率调整', label: '汇率调整' },
   { value: '合同议价', label: '合同议价' },
+  { value: '交期调整', label: '交期调整' },
   { value: '其他', label: '其他' },
 ]
+
+/** 采购订单变更可改的基本信息（不含采购单号） */
+export const PURCHASE_ORDER_CHANGE_HEADER_KEYS = [
+  'applyType',
+  'urgency',
+  'salesOrderNo',
+  'workOrderNo',
+  'contractNo',
+  'purchaser',
+  'supplier',
+  'contactPerson',
+  'contactPhone',
+  'settlementType',
+  'settlementMethod',
+  'settlementCycle',
+  'deliveryMethod',
+  'leadTimeDays',
+  'deliveryDate',
+  'receivingWarehouse',
+  'shippingAddress',
+  'remark',
+]
+
+export const PURCHASE_ORDER_CHANGE_HEADER_LABELS = {
+  applyType: '采购类型',
+  urgency: '紧急度',
+  salesOrderNo: '销售订单',
+  workOrderNo: '生产工单',
+  contractNo: '合同编号',
+  purchaser: '采购员',
+  supplier: '供应商',
+  contactPerson: '联系人',
+  contactPhone: '联系方式',
+  settlementType: '结算类型',
+  settlementMethod: '结算方式',
+  settlementCycle: '结算周期',
+  deliveryMethod: '交货方式',
+  leadTimeDays: '供货期/天',
+  deliveryDate: '交货日期',
+  receivingWarehouse: '收货仓库',
+  shippingAddress: '交货地址',
+  remark: '备注',
+}
+
+function purchaseHeaderScalar(key, value) {
+  if (key === 'leadTimeDays') {
+    if (value == null || value === '') return null
+    const n = Number(value)
+    return Number.isFinite(n) ? n : null
+  }
+  if (key === 'deliveryDate') {
+    if (!value) return ''
+    if (typeof value?.format === 'function') return value.format('YYYY-MM-DD')
+    return String(value).slice(0, 10)
+  }
+  if (value == null || value === undefined) return ''
+  return value
+}
+
+export function snapshotPurchaseOrderChangeHeader(order = {}) {
+  const snap = {}
+  PURCHASE_ORDER_CHANGE_HEADER_KEYS.forEach((key) => {
+    snap[key] = purchaseHeaderScalar(key, order[key])
+  })
+  return snap
+}
+
+export function isPurchaseOrderChangeHeaderChanged(oldHeader = {}, newHeader = {}) {
+  return PURCHASE_ORDER_CHANGE_HEADER_KEYS.some(
+    (key) =>
+      String(purchaseHeaderScalar(key, oldHeader[key]) ?? '') !==
+      String(purchaseHeaderScalar(key, newHeader[key]) ?? ''),
+  )
+}
+
+function formatPurchaseHeaderDiffValue(key, value) {
+  const v = purchaseHeaderScalar(key, value)
+  if (key === 'leadTimeDays') {
+    if (v == null || v === '') return '—'
+    return String(v)
+  }
+  if (v == null || v === '') return '—'
+  return String(v)
+}
+
+export function listPurchaseOrderChangeHeaderDiffs(oldHeader = {}, newHeader = {}) {
+  return PURCHASE_ORDER_CHANGE_HEADER_KEYS.filter(
+    (key) =>
+      String(purchaseHeaderScalar(key, oldHeader[key]) ?? '') !==
+      String(purchaseHeaderScalar(key, newHeader[key]) ?? ''),
+  ).map((key) => ({
+    key,
+    label: PURCHASE_ORDER_CHANGE_HEADER_LABELS[key] || key,
+    oldValue: formatPurchaseHeaderDiffValue(key, oldHeader[key]),
+    newValue: formatPurchaseHeaderDiffValue(key, newHeader[key]),
+  }))
+}
+
+export function formatPurchaseOrderChangeHeaderValue(key, value) {
+  return formatPurchaseHeaderDiffValue(key, value)
+}
 
 /** 变更单号前缀：采购价格变更 */
 export const PURCHASE_PRICE_CHANGE_NO_PREFIX = 'CGJGBG'
@@ -303,14 +405,29 @@ export function normalizePurchasePriceChangeRecord(record) {
   const supplierName = String(record.supplierName || record.oldSupplierName || '').trim()
   const oldSupplierId = String(record.oldSupplierId || supplierName).trim()
   const oldSupplierName = String(record.oldSupplierName || supplierName).trim()
+  const newSupplierId = String(record.newSupplierId || '').trim()
+  const newSupplierName = String(record.newSupplierName || record.newSupplierId || '').trim()
+  const headerOld =
+    record.headerOld ||
+    snapshotPurchaseOrderChangeHeader({
+      supplier: oldSupplierName || oldSupplierId,
+    })
+  const headerNew =
+    record.headerNew ||
+    snapshotPurchaseOrderChangeHeader({
+      ...headerOld,
+      supplier: newSupplierName || newSupplierId || headerOld.supplier,
+    })
   return {
     ...record,
     taxModeExcluding,
     supplierName: supplierName || oldSupplierName,
     oldSupplierId,
     oldSupplierName,
-    newSupplierId: String(record.newSupplierId || '').trim(),
-    newSupplierName: String(record.newSupplierName || record.newSupplierId || '').trim(),
+    newSupplierId,
+    newSupplierName,
+    headerOld,
+    headerNew,
     lines,
     oldAmountExTax: summary.oldAmountExTax,
     newAmountExTax: summary.newAmountExTax,
@@ -343,6 +460,89 @@ export function formatPurchasePriceChangeAbsMoney(val) {
   if (!Number.isFinite(n)) return '—'
   const sign = n < 0 ? '-' : ''
   return `${sign}￥${formatGroupedSmartMoney(Math.abs(n))}`
+}
+
+function scalarDiffer(a, b) {
+  return String(a ?? '') !== String(b ?? '')
+}
+
+function numDiffer(a, b) {
+  return Math.abs((Number(a) || 0) - (Number(b) || 0)) > 1e-9
+}
+
+function lineCompareSubject(line) {
+  return line?.productName || line?.productCode || '明细'
+}
+
+/** 采购变更对比行：基本信息 + 明细可改字段，列结构对齐销售「字段 / 变更前 / 变更后」 */
+export function listPurchaseOrderChangeCompareRows(record) {
+  const row = normalizePurchasePriceChangeRecord(record)
+  if (!row) return []
+  const headerOld =
+    row.headerOld ||
+    snapshotPurchaseOrderChangeHeader({
+      supplier: row.oldSupplierName || row.supplierName || row.oldSupplierId,
+    })
+  const headerNew =
+    row.headerNew ||
+    snapshotPurchaseOrderChangeHeader({
+      ...headerOld,
+      supplier:
+        row.newSupplierName ||
+        row.newSupplierId ||
+        headerOld.supplier ||
+        row.oldSupplierName ||
+        row.supplierName,
+    })
+  const rows = listPurchaseOrderChangeHeaderDiffs(headerOld, headerNew).map((item) => ({
+    field: item.key,
+    label: item.label,
+    beforeText: item.oldValue,
+    afterText: item.newValue,
+  }))
+  ;(row.lines || []).forEach((line) => {
+    const subject = lineCompareSubject(line)
+    const id = line.poLineId || subject
+    const push = (suffix, label, beforeText, afterText) => {
+      rows.push({
+        field: `line:${id}:${suffix}`,
+        label: `${subject}·${label}`,
+        beforeText,
+        afterText,
+      })
+    }
+    if (Boolean(line.cancelled) !== Boolean(line.oldCancelled)) {
+      push(
+        'cancelled',
+        '行状态',
+        line.oldCancelled ? '已取消' : '未取消',
+        line.cancelled ? '已取消' : '未取消',
+      )
+    }
+    if (numDiffer(line.newQty, line.oldQty)) {
+      push('qty', '数量', formatQtyUnit(line.oldQty, line.unit), formatQtyUnit(line.newQty, line.unit))
+    }
+    if (scalarDiffer(line.newDeliveryDate, line.oldDeliveryDate)) {
+      push('delivery', '交货日期', line.oldDeliveryDate || '—', line.newDeliveryDate || '—')
+    }
+    if (numDiffer(line.newUnitPriceExTax, line.oldUnitPriceExTax)) {
+      push(
+        'priceEx',
+        '单价（不含税）',
+        formatPurchasePriceChangeAbsMoney(line.oldUnitPriceExTax),
+        formatPurchasePriceChangeAbsMoney(line.newUnitPriceExTax),
+      )
+    }
+    if (numDiffer(line.newUnitPriceInTax, line.oldUnitPriceInTax)) {
+      push(
+        'priceIn',
+        '单价（含税）',
+        formatPurchasePriceChangeAbsMoney(line.oldUnitPriceInTax),
+        formatPurchasePriceChangeAbsMoney(line.newUnitPriceInTax),
+      )
+    }
+  })
+  return rows
 }
 
 export function buildPurchasePriceChangeApprovalGroups(changes = []) {

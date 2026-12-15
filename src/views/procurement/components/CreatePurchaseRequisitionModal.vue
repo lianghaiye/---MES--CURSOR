@@ -55,7 +55,7 @@
               </a-form-item>
             </a-col>
             <a-col :span="6">
-              <a-form-item label="申请类型">
+              <a-form-item label="采购类型">
                 <a-select
                   v-model:value="form.requestType"
                   size="small"
@@ -387,7 +387,10 @@ import { getWarehouseSelectOptions, warehouseState } from '@/store/warehouseStor
 import { resolveDefaultWarehouseByMaterialCode } from '@/utils/warehouseResolver'
 import { PlusOutlined, CheckOutlined, UpOutlined, DownOutlined } from '@ant-design/icons-vue'
 import { getUrgencyOptions } from '@/constants/urgency'
-import { requestTypeOptions } from '@/mock/purchaseRequisitionOptions'
+import {
+  DEFAULT_REQUEST_TYPE,
+  requestTypeOptions,
+} from '@/mock/purchaseRequisitionOptions'
 import { salespersonOptions } from '@/mock/salesOrderOptions'
 import { mockInventory } from '@/mock/inventory'
 import { createLineItem } from '@/mock/purchaseRequisitions'
@@ -487,7 +490,7 @@ const warehouseOpts = computed(() => {
 const form = reactive({
   reqNo: '',
   salesOrderNo: '',
-  requestType: '日常采购',
+  requestType: DEFAULT_REQUEST_TYPE,
   urgency: '正常',
   deliveryDate: null,
   estimatedArrivalDate: null,
@@ -564,7 +567,7 @@ function normalizeLineItems(items) {
 function resetForm() {
   form.reqNo = ''
   form.salesOrderNo = ''
-  form.requestType = '日常采购'
+  form.requestType = DEFAULT_REQUEST_TYPE
   form.urgency = '正常'
   form.deliveryDate = null
   form.estimatedArrivalDate = null
@@ -579,7 +582,7 @@ function resetForm() {
 function loadEditForm(record) {
   form.reqNo = record.reqNo
   form.salesOrderNo = record.salesOrderNo || ''
-  form.requestType = record.requestType || '日常采购'
+  form.requestType = record.requestType || DEFAULT_REQUEST_TYPE
   form.urgency = record.urgency
   form.deliveryDate = record.deliveryDate ? dayjs(record.deliveryDate) : null
   form.estimatedArrivalDate = record.estimatedArrivalDate
@@ -1038,7 +1041,7 @@ function handleSave() {
 
   const payload = {
     reqNo,
-    requestType: form.requestType || '日常采购',
+    requestType: form.requestType || DEFAULT_REQUEST_TYPE,
     urgency: form.urgency,
     deliveryDate,
     estimatedArrivalDate,

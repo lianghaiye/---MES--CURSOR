@@ -2,6 +2,7 @@
   <!-- 弹窗 / 整页双模式：pageMode 时用于采购变更管理发起与审核 -->
   <FormCreateShell
     :page-mode="pageMode"
+    :content-only="pageMode && readOnly"
     :open="open"
     :title="shellTitle"
     width="96%"
@@ -40,66 +41,40 @@
           type="warning"
           show-icon
           class="pending-alert"
-          message="待审核：通过后将回写采购订单；已入库数量仍按当时入库单价，未入库部分按新单价执行。通过前不可收货/入库/结算。"
-        />
-        <a-alert
-          v-else-if="readOnly && pendingChange"
-          type="info"
-          show-icon
-          class="pending-alert"
-          :message="`变更单状态：${pendingChange.status || '—'}；关联采购单 ${pendingChange.purchaseOrderNo || '—'}。`"
+          message="待审核：通过后将回写基本信息与采购明细（数量、交期、单价、取消行、供应商等）。已入库数量仍按当时入库单价，未入库部分按新单价执行。通过前不可收货/入库/结算。"
         />
 
-        <div class="modal-basic-card">
-          <div class="section-title">基本信息</div>
-          <a-form layout="inline" class="horizontal-form header-form">
+        <div class="section-block reason-block">
+          <div class="section-title-row">
+            <span class="section-title">变更原因</span>
+          </div>
+          <div v-if="isLocked" class="meta-display reason-meta">
+            <div class="header-display-item">
+              <span class="field-name">变更原因：</span>
+              <span class="field-value">{{ form.reasonType || '—' }}</span>
+            </div>
+            <div class="header-display-item is-wide">
+              <span class="field-name">变更说明：</span>
+              <span class="field-value">{{ form.reason || '—' }}</span>
+            </div>
+          </div>
+          <a-form v-else layout="inline" class="header-form reason-form horizontal-form">
             <a-row :gutter="[12, 8]" style="width: 100%">
-              <a-col :span="8">
-                <a-form-item label="采购单号">
-                  <span class="info-value">{{ activeOrder.orderNo || '—' }}</span>
-                </a-form-item>
-              </a-col>
-              <a-col :span="8">
-                <a-form-item label="原供应商">
-                  <span class="info-value">{{ supplierSnapshot.oldSupplierName || '—' }}</span>
-                </a-form-item>
-              </a-col>
-              <a-col :span="8">
-                <a-form-item label="新供应商">
-                  <a-select
-                    v-model:value="form.newSupplierId"
-                    allow-clear
-                    show-search
-                    placeholder="不选则不换供应商"
-                    :options="supplierOpts"
-                    option-filter-prop="label"
-                    :disabled="isLocked || supplierChangeBlocked"
-                    size="small"
-                    style="width: 100%"
-                  />
-                  <!-- 提示贴在新供应商控件下方，避免独占整行顶到左侧 -->
-                  <div v-if="supplierChangeBlocked" class="field-tip warn">
-                    已有收货/入库，不可更换供应商
-                  </div>
-                </a-form-item>
-              </a-col>
               <a-col :span="8">
                 <a-form-item label="变更原因" required>
                   <a-select
                     v-model:value="form.reasonType"
                     :options="PURCHASE_PRICE_CHANGE_REASON_OPTIONS"
                     placeholder="请选择变更原因"
-                    :disabled="isLocked"
                     size="small"
                     style="width: 100%"
                   />
                 </a-form-item>
               </a-col>
               <a-col :span="16">
-                <a-form-item label="变更说明" class="remark-item">
+                <a-form-item label="变更说明">
                   <a-input
                     v-model:value="form.reason"
-                    :disabled="isLocked"
                     size="small"
                     placeholder="如：供应商调价 / 交期调整（选填）"
                   />
@@ -109,31 +84,276 @@
           </a-form>
         </div>
 
-        <div class="table-toolbar">
-          <div class="toolbar-left">
-            <a-button class="tax-toggle-btn" size="small" @click="toggleTaxMode">
-              切换为：{{ taxModeExcluding ? '计算含税' : '计算不含税' }}
+        <div class="section-block modal-basic-card" :class="{ 'is-collapsed': basicInfoCollapsed }">
+          <div class="section-title-row">
+            <span class="section-title">基本信息</span>
+            <a-button type="link" size="small" class="collapse-btn" @click="toggleBasicInfo">
+              {{ basicInfoCollapsed ? '展开' : '收起' }}
             </a-button>
-            <span class="tax-hint">{{ taxModeHint }}</span>
           </div>
-          <a-radio-group v-model:value="columnDisplayMode" button-style="solid" size="small">
-            <a-radio-button value="all">展示全部</a-radio-button>
-            <a-radio-button value="inTax">仅展示含税</a-radio-button>
-            <a-radio-button value="exTax">仅展示不含税</a-radio-button>
-          </a-radio-group>
+          <div v-show="!basicInfoCollapsed && isLocked" class="header-display">
+            <div
+              v-for="field in headerDisplayFields"
+              :key="field.key"
+              class="header-display-item"
+              :class="{ 'is-changed': field.changed, 'is-full': field.fullRow }"
+            >
+              <div class="header-display-line">
+                <span class="field-name">{{ field.label }}：</span>
+                <span class="field-value">{{ field.value }}</span>
+              </div>
+              <div v-if="field.diff" class="field-change-hint">
+                原{{ field.diff.label }}：{{ field.diff.oldValue }}
+              </div>
+            </div>
+          </div>
+          <a-form v-show="!basicInfoCollapsed && !isLocked" layout="inline" class="header-form horizontal-form">
+            <a-row :gutter="[12, 8]" style="width: 100%">
+              <a-col :span="6">
+                <div class="readonly-kv">
+                  <span class="field-name">采购单号：</span>
+                  <span class="field-value">{{ activeOrder.orderNo || '—' }}</span>
+                </div>
+              </a-col>
+              <a-col :span="6">
+                <a-form-item label="采购类型" :class="{ 'is-changed': !!headerDiffs.applyType }">
+                  <a-select v-model:value="form.header.applyType" size="small" :options="applyTypeOpts" />
+                  <FieldChangeHint :diff="headerDiffs.applyType" />
+                </a-form-item>
+              </a-col>
+              <a-col :span="6">
+                <a-form-item label="紧急度" :class="{ 'is-changed': !!headerDiffs.urgency }">
+                  <a-select v-model:value="form.header.urgency" size="small" :options="urgencyOpts" />
+                  <FieldChangeHint :diff="headerDiffs.urgency" />
+                </a-form-item>
+              </a-col>
+              <a-col :span="6">
+                <a-form-item label="销售订单" :class="{ 'is-changed': !!headerDiffs.salesOrderNo }">
+                  <SalesOrderSearchSelect
+                    :value="form.header.salesOrderNo"
+                    @update:value="(v) => (form.header.salesOrderNo = v || '')"
+                  />
+                  <FieldChangeHint :diff="headerDiffs.salesOrderNo" />
+                </a-form-item>
+              </a-col>
+              <a-col :span="6">
+                <a-form-item label="生产工单" :class="{ 'is-changed': !!headerDiffs.workOrderNo }">
+                  <WorkOrderSearchSelect v-model:value="form.header.workOrderNo" />
+                  <FieldChangeHint :diff="headerDiffs.workOrderNo" />
+                </a-form-item>
+              </a-col>
+              <a-col :span="6">
+                <a-form-item label="合同编号" :class="{ 'is-changed': !!headerDiffs.contractNo }">
+                  <ContractSelect
+                    v-model="form.header.contractNo"
+                    size="small"
+                    cash-direction="支出"
+                    contract-category="采购"
+                    :preferred-supplier-name="form.header.supplier || ''"
+                    placeholder="搜索选择支出合同，也可直接输入编号"
+                  />
+                  <FieldChangeHint :diff="headerDiffs.contractNo" />
+                </a-form-item>
+              </a-col>
+              <a-col :span="6">
+                <a-form-item label="采购员" :class="{ 'is-changed': !!headerDiffs.purchaser }">
+                  <a-select
+                    v-model:value="form.header.purchaser"
+                    size="small"
+                    show-search
+                    :options="purchaserOpts"
+                  />
+                  <FieldChangeHint :diff="headerDiffs.purchaser" />
+                </a-form-item>
+              </a-col>
+              <a-col :span="6">
+                <a-form-item
+                  label="供应商"
+                  required
+                  :class="{ 'is-changed': !!headerDiffs.supplier }"
+                >
+                  <PlanSupplierSelect
+                    v-model:value="form.header.supplier"
+                    placeholder="请搜索或选择供应商"
+                    :disabled="supplierChangeBlocked"
+                    @change="onSupplierChange"
+                  />
+                  <FieldChangeHint :diff="headerDiffs.supplier" />
+                  <div v-if="supplierChangeBlocked" class="field-tip warn">
+                    已有收货/入库，不可更换供应商
+                  </div>
+                </a-form-item>
+              </a-col>
+              <a-col :span="6">
+                <a-form-item label="联系人" :class="{ 'is-changed': !!headerDiffs.contactPerson }">
+                  <a-select
+                    v-model:value="form.header.contactPerson"
+                    size="small"
+                    allow-clear
+                    :options="contactOpts"
+                    @change="onContactChange"
+                  />
+                  <FieldChangeHint :diff="headerDiffs.contactPerson" />
+                </a-form-item>
+              </a-col>
+              <a-col :span="6">
+                <a-form-item label="联系方式" :class="{ 'is-changed': !!headerDiffs.contactPhone }">
+                  <a-input
+                    v-model:value="form.header.contactPhone"
+                    size="small"
+                    placeholder="请输入联系方式"
+                  />
+                  <FieldChangeHint :diff="headerDiffs.contactPhone" />
+                </a-form-item>
+              </a-col>
+              <a-col :span="6">
+                <a-form-item label="结算类型" :class="{ 'is-changed': !!headerDiffs.settlementType }">
+                  <a-select
+                    v-model:value="form.header.settlementType"
+                    size="small"
+                    :options="settlementTypeOpts"
+                  />
+                  <FieldChangeHint :diff="headerDiffs.settlementType" />
+                </a-form-item>
+              </a-col>
+              <a-col :span="6">
+                <a-form-item
+                  label="结算方式"
+                  :class="{ 'is-changed': !!headerDiffs.settlementMethod }"
+                >
+                  <a-select
+                    v-model:value="form.header.settlementMethod"
+                    size="small"
+                    :options="settlementMethodOpts"
+                  />
+                  <FieldChangeHint :diff="headerDiffs.settlementMethod" />
+                </a-form-item>
+              </a-col>
+              <a-col :span="6">
+                <a-form-item
+                  label="结算周期"
+                  :class="{ 'is-changed': !!headerDiffs.settlementCycle }"
+                >
+                  <a-select
+                    v-model:value="form.header.settlementCycle"
+                    size="small"
+                    :options="settlementCycleOpts"
+                  />
+                  <FieldChangeHint :diff="headerDiffs.settlementCycle" />
+                </a-form-item>
+              </a-col>
+              <a-col :span="6">
+                <a-form-item
+                  label="交货方式"
+                  :class="{ 'is-changed': !!headerDiffs.deliveryMethod }"
+                >
+                  <a-select
+                    v-model:value="form.header.deliveryMethod"
+                    size="small"
+                    :options="deliveryMethodOpts"
+                  />
+                  <FieldChangeHint :diff="headerDiffs.deliveryMethod" />
+                </a-form-item>
+              </a-col>
+              <a-col :span="6">
+                <a-form-item label="供货期/天" :class="{ 'is-changed': !!headerDiffs.leadTimeDays }">
+                  <a-input-number
+                    v-model:value="form.header.leadTimeDays"
+                    size="small"
+                    :min="0"
+                    style="width: 100%"
+                  />
+                  <FieldChangeHint :diff="headerDiffs.leadTimeDays" />
+                </a-form-item>
+              </a-col>
+              <a-col :span="6">
+                <a-form-item label="交货日期" :class="{ 'is-changed': !!headerDiffs.deliveryDate }">
+                  <a-date-picker
+                    v-model:value="form.header.deliveryDate"
+                    size="small"
+                    style="width: 100%"
+                    placeholder="请选择交货日期"
+                  />
+                  <FieldChangeHint :diff="headerDiffs.deliveryDate" />
+                </a-form-item>
+              </a-col>
+              <a-col :span="6">
+                <a-form-item
+                  label="收货仓库"
+                  :class="{ 'is-changed': !!headerDiffs.receivingWarehouse }"
+                >
+                  <a-select
+                    v-model:value="form.header.receivingWarehouse"
+                    size="small"
+                    allow-clear
+                    placeholder="请选择收货仓库"
+                    :options="warehouseOpts"
+                  />
+                  <FieldChangeHint :diff="headerDiffs.receivingWarehouse" />
+                </a-form-item>
+              </a-col>
+              <a-col :span="12">
+                <a-form-item
+                  label="交货地址"
+                  :class="{ 'is-changed': !!headerDiffs.shippingAddress }"
+                >
+                  <a-input
+                    v-model:value="form.header.shippingAddress"
+                    size="small"
+                    placeholder="请输入交货地址"
+                  />
+                  <FieldChangeHint :diff="headerDiffs.shippingAddress" />
+                </a-form-item>
+              </a-col>
+              <a-col :span="24">
+                <a-form-item
+                  label="备注"
+                  class="remark-item"
+                  :class="{ 'is-changed': !!headerDiffs.remark }"
+                >
+                  <a-textarea
+                    v-model:value="form.header.remark"
+                    :rows="2"
+                    :maxlength="500"
+                    show-count
+                    placeholder="请输入备注"
+                  />
+                  <FieldChangeHint :diff="headerDiffs.remark" />
+                </a-form-item>
+              </a-col>
+            </a-row>
+          </a-form>
         </div>
 
-        <a-table
-          size="small"
-          bordered
-          row-key="poLineId"
-          class="price-change-table"
-          :columns="visibleColumns"
-          :data-source="form.lines"
-          :pagination="false"
-          :row-class-name="lineRowClassName"
-          :scroll="{ x: tableScrollX, y: pageMode ? 'calc(100vh - 360px)' : 'calc(100vh - 420px)' }"
-        >
+        <div class="section-block lines-block">
+          <div class="section-title-row">
+            <span class="section-title">采购明细</span>
+          </div>
+          <div class="table-toolbar">
+            <div class="toolbar-left">
+              <a-button class="tax-toggle-btn" size="small" @click="toggleTaxMode">
+                切换为：{{ taxModeExcluding ? '计算含税' : '计算不含税' }}
+              </a-button>
+              <span class="tax-hint">{{ taxModeHint }}</span>
+            </div>
+            <a-radio-group v-model:value="columnDisplayMode" button-style="solid" size="small">
+              <a-radio-button value="all">展示全部</a-radio-button>
+              <a-radio-button value="inTax">仅展示含税</a-radio-button>
+              <a-radio-button value="exTax">仅展示不含税</a-radio-button>
+            </a-radio-group>
+          </div>
+
+          <a-table
+            size="small"
+            bordered
+            row-key="poLineId"
+            class="price-change-table"
+            :columns="visibleColumns"
+            :data-source="form.lines"
+            :pagination="false"
+            :row-class-name="lineRowClassName"
+            :scroll="{ x: tableScrollX, y: pageMode ? 'calc(100vh - 360px)' : 'calc(100vh - 420px)' }"
+          >
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'productName'">
               <span>{{ record.productName || '—' }}</span>
@@ -288,14 +508,15 @@
           <span>已改 {{ summary.changedCount }} 行</span>
           <span v-if="supplierChangedPreview">已换供应商</span>
         </div>
-        <p class="hint">
-          新数量须 ≥ 已收/已入；已收/已入已等于采购数量时新数量置灰不可改。「取消行」保留履历；整单换供应商须无任何收货/入库。通过后头部交期
-          = 未取消行最晚交期。
-        </p>
+          <p class="hint">
+            新数量须 ≥ 已收/已入；已收/已入已等于采购数量时新数量置灰不可改。「取消行」保留履历；整单换供应商须无任何收货/入库。通过后头部交期
+            = 未取消行最晚交期。
+          </p>
+        </div>
       </template>
     </div>
 
-    <template #footer>
+    <template v-if="!(pageMode && readOnly)" #footer>
       <a-button @click="handleCancel">{{ readOnly ? '返回' : '取消' }}</a-button>
       <template v-if="isReview">
         <a-button danger @click="handleReject">驳回</a-button>
@@ -318,24 +539,28 @@ export default { name: 'PurchasePriceChangeModal' }
 </script>
 
 <script setup>
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, defineComponent, h, reactive, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
+import dayjs from 'dayjs'
 import { formatNumber, inputNumberFormatter, inputNumberParser } from '@/utils/numberFormat'
 import FormCreateShell from '@/components/FormCreateShell.vue'
 import { useFormCreateModal } from '@/composables/useFormCreateModal'
-import { getAllSupplierOptions } from '@/utils/supplierSelect'
 import {
+  PURCHASE_ORDER_CHANGE_HEADER_KEYS,
+  PURCHASE_ORDER_CHANGE_HEADER_LABELS,
   PURCHASE_PRICE_CHANGE_REASON_OPTIONS,
   PURCHASE_PRICE_CHANGE_STATUS,
   buildPurchasePriceChangeDraftLines,
   canCancelPurchasePriceChangeLine,
+  formatPurchaseOrderChangeHeaderValue,
   formatPurchasePriceChangeAbsMoney,
   formatPurchasePriceChangeMoney,
-  isPurchasePriceChangeSupplierChanged,
+  listPurchaseOrderChangeHeaderDiffs,
   normalizePurchasePriceChangeLine,
   purchaseOrderHasAnyReceiptOrInbound,
   recalcPurchasePriceChangeLine,
   resolvePurchasePriceChangeSupplierFields,
+  snapshotPurchaseOrderChangeHeader,
   summarizePurchasePriceChangeLines,
 } from '@/utils/purchasePriceChange'
 import {
@@ -349,6 +574,34 @@ import {
   updatePurchasePriceChange,
 } from '@/store/purchasePriceChangeStore'
 import { getPurchaseOrderById, purchaseOrderState } from '@/store/purchaseOrderStore'
+import {
+  applyTypeOptions,
+  contactOptions,
+  deliveryMethodOptions,
+  purchaserOptions,
+  settlementCycleOptions,
+  settlementMethodOptions,
+  settlementTypeOptions,
+  warehouseOptions,
+} from '@/mock/purchaseOrderOptions'
+import { getUrgencyOptions } from '@/constants/urgency'
+import PlanSupplierSelect from '@/views/planning/components/PlanSupplierSelect.vue'
+import ContractSelect from '@/views/sales/components/ContractSelect.vue'
+import SalesOrderSearchSelect from './SalesOrderSearchSelect.vue'
+import WorkOrderSearchSelect from './WorkOrderSearchSelect.vue'
+
+const FieldChangeHint = defineComponent({
+  name: 'FieldChangeHint',
+  props: {
+    diff: { type: Object, default: null },
+  },
+  setup(props) {
+    return () => {
+      if (!props.diff) return null
+      return h('div', { class: 'field-change-hint' }, `原${props.diff.label}：${props.diff.oldValue}`)
+    }
+  },
+})
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -364,10 +617,19 @@ const props = defineProps({
 
 const emit = defineEmits(['update:open', 'done'])
 
-const supplierOpts = getAllSupplierOptions()
+const applyTypeOpts = applyTypeOptions.map((v) => ({ label: v, value: v }))
+const urgencyOpts = getUrgencyOptions()
+const purchaserOpts = purchaserOptions.map((v) => ({ label: v, value: v }))
+const contactOpts = contactOptions.map((c) => ({ label: c.label, value: c.value, phone: c.phone }))
+const settlementTypeOpts = settlementTypeOptions.map((v) => ({ label: v, value: v }))
+const settlementMethodOpts = settlementMethodOptions.map((v) => ({ label: v, value: v }))
+const settlementCycleOpts = settlementCycleOptions.map((v) => ({ label: v, value: v }))
+const deliveryMethodOpts = deliveryMethodOptions.map((v) => ({ label: v, value: v }))
+const warehouseOpts = warehouseOptions
 
 const pickedOrderId = ref(undefined)
 const pickedOrder = ref(null)
+const basicInfoCollapsed = ref(false)
 
 const activeOrder = computed(() => props.purchaseOrder || pickedOrder.value)
 const activePending = computed(() => props.pendingChange || null)
@@ -451,10 +713,23 @@ const taxModeHint = computed(() =>
     : '当前：按含税单价录入，系统自动反算不含税价',
 )
 
+function toHeaderDraft(source = {}) {
+  const snap = snapshotPurchaseOrderChangeHeader(source)
+  return {
+    ...snap,
+    deliveryDate: snap.deliveryDate ? dayjs(snap.deliveryDate) : null,
+  }
+}
+
+function toggleBasicInfo() {
+  basicInfoCollapsed.value = !basicInfoCollapsed.value
+}
+
 const form = reactive({
   reasonType: undefined,
   reason: '',
-  newSupplierId: undefined,
+  headerOld: snapshotPurchaseOrderChangeHeader(),
+  header: toHeaderDraft(),
   lines: [],
 })
 
@@ -472,12 +747,56 @@ const supplierChangeBlocked = computed(() =>
   purchaseOrderHasAnyReceiptOrInbound(activeOrder.value || {}),
 )
 
-const supplierChangedPreview = computed(() =>
-  isPurchasePriceChangeSupplierChanged({
-    oldSupplierId: supplierSnapshot.value.oldSupplierId,
-    newSupplierId: form.newSupplierId,
-  }),
-)
+const headerDiffs = computed(() => {
+  const map = {}
+  listPurchaseOrderChangeHeaderDiffs(
+    form.headerOld,
+    snapshotPurchaseOrderChangeHeader(form.header),
+  ).forEach((item) => {
+    map[item.key] = item
+  })
+  return map
+})
+
+const headerDisplayFields = computed(() => {
+  const snap = snapshotPurchaseOrderChangeHeader(form.header)
+  return [
+    {
+      key: 'orderNo',
+      label: '采购单号',
+      value: activeOrder.value?.orderNo || '—',
+      changed: false,
+      diff: null,
+      fullRow: false,
+    },
+    ...PURCHASE_ORDER_CHANGE_HEADER_KEYS.map((key) => ({
+      key,
+      label: PURCHASE_ORDER_CHANGE_HEADER_LABELS[key] || key,
+      value: formatPurchaseOrderChangeHeaderValue(key, snap[key]),
+      changed: Boolean(headerDiffs.value[key]),
+      diff: headerDiffs.value[key] || null,
+      fullRow: key === 'remark' || key === 'shippingAddress',
+    })),
+  ]
+})
+
+const supplierChangedPreview = computed(() => {
+  const oldId = String(form.headerOld?.supplier || supplierSnapshot.value.oldSupplierId || '').trim()
+  const newId = String(form.header?.supplier || '').trim()
+  return Boolean(newId) && newId !== oldId
+})
+
+function onSupplierChange() {
+  if (supplierChangeBlocked.value) {
+    form.header.supplier = form.headerOld.supplier || ''
+    message.warning('已有收货/入库，不可更换供应商')
+  }
+}
+
+function onContactChange(val) {
+  const contact = contactOpts.find((c) => c.value === val)
+  if (contact?.phone) form.header.contactPhone = contact.phone
+}
 
 const moneyKeys = new Set([
   'oldUnitPriceExTax',
@@ -548,15 +867,34 @@ function lineRowClassName(record) {
 function loadFromOrder(order) {
   form.reasonType = undefined
   form.reason = ''
-  form.newSupplierId = undefined
+  form.headerOld = snapshotPurchaseOrderChangeHeader(order)
+  form.header = toHeaderDraft(order)
   taxModeExcluding.value = true
   form.lines = buildPurchasePriceChangeDraftLines(order)
 }
 
 function loadFromPending(pending) {
+  const order = getPurchaseOrderById(pending.purchaseOrderId) || activeOrder.value || {}
   form.reasonType = pending.reasonType
   form.reason = pending.reason || ''
-  form.newSupplierId = pending.newSupplierId || undefined
+  form.headerOld = snapshotPurchaseOrderChangeHeader(
+    pending.headerOld || {
+      ...order,
+      supplier: pending.oldSupplierName || pending.supplierName || order.supplier,
+    },
+  )
+  if (pending.headerNew) {
+    form.header = toHeaderDraft(pending.headerNew)
+  } else {
+    form.header = toHeaderDraft({
+      ...form.headerOld,
+      supplier:
+        pending.newSupplierName ||
+        pending.newSupplierId ||
+        form.headerOld.supplier ||
+        order.supplier,
+    })
+  }
   taxModeExcluding.value = pending.taxModeExcluding !== false
   form.lines = (pending.lines || []).map((row) =>
     normalizePurchasePriceChangeLine(row, taxModeExcluding.value),
@@ -571,7 +909,8 @@ function onPickOrder(id) {
     form.lines = []
     form.reasonType = undefined
     form.reason = ''
-    form.newSupplierId = undefined
+    form.headerOld = snapshotPurchaseOrderChangeHeader()
+    form.header = toHeaderDraft()
   }
 }
 
@@ -597,6 +936,8 @@ watch(
       form.lines = []
       form.reasonType = undefined
       form.reason = ''
+      form.headerOld = snapshotPurchaseOrderChangeHeader()
+      form.header = toHeaderDraft()
       if (props.initialPurchaseOrderId) {
         pickedOrderId.value = props.initialPurchaseOrderId
         onPickOrder(props.initialPurchaseOrderId)
@@ -689,13 +1030,18 @@ function handleCancel() {
 }
 
 function buildSubmitArgs() {
+  const headerNew = snapshotPurchaseOrderChangeHeader(form.header)
+  const oldSupplier = String(form.headerOld?.supplier || '').trim()
+  const newSupplier = String(headerNew.supplier || '').trim()
   return {
     purchaseOrder: activeOrder.value,
     lines: form.lines,
     reasonType: form.reasonType,
     reason: form.reason,
     taxModeExcluding: taxModeExcluding.value,
-    newSupplierId: form.newSupplierId,
+    newSupplierId: newSupplier !== oldSupplier ? newSupplier : '',
+    headerOld: form.headerOld,
+    headerNew,
   }
 }
 
@@ -782,57 +1128,194 @@ function handleReject() {
 
 <style lang="less" scoped>
 .price-change-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   min-height: 120px;
 }
 
 .pick-order-block {
-  margin-bottom: 16px;
+  margin-bottom: 0;
   padding: 12px 16px;
   background: #fff;
   border: 1px solid #e5e6eb;
   border-radius: 8px;
 }
 
-.section-title {
+.section-block {
+  margin-bottom: 0;
+  padding: 8px 12px 12px;
+  border: 1px solid #f0f0f0;
+  border-radius: 6px;
+  background: #fafafa;
+}
+
+.section-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   margin-bottom: 8px;
+}
+
+.section-title {
+  margin-bottom: 0;
   font-size: 14px;
   font-weight: 600;
-  color: #1f2329;
+  color: rgba(0, 0, 0, 0.88);
+}
+
+.collapse-btn {
+  padding: 0;
 }
 
 .field-tip {
-  margin-top: 8px;
+  margin-top: 6px;
   font-size: 12px;
   color: rgba(0, 0, 0, 0.45);
-}
-
-.pending-alert {
-  margin-bottom: 12px;
-}
-
-.modal-basic-card {
-  margin-bottom: 12px;
-  padding: 12px 16px;
-  background: #fff;
-  border: 1px solid var(--divider, #e5e6eb);
-  border-radius: 8px;
-}
-
-.info-value {
-  color: #1f2329;
-  font-size: 14px;
+  line-height: 1.5;
 }
 
 .field-tip.warn {
   color: #d46b08;
 }
 
-.horizontal-form {
+.pending-alert {
+  margin-bottom: 0;
+}
+
+.modal-basic-card,
+.reason-block,
+.lines-block {
+  padding: 12px 16px;
+  background: #fff;
+  border: 1px solid var(--divider, #e5e6eb);
+  border-radius: 8px;
+}
+
+.meta-display {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+}
+
+.reason-meta {
+  margin-bottom: 0;
+}
+
+.header-display {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.header-display-item {
+  width: 25%;
+  min-width: 180px;
+  padding: 6px 10px;
+  border-radius: 4px;
+  box-sizing: border-box;
+
+  &.is-wide {
+    width: 75%;
+    min-width: 240px;
+  }
+
+  &.is-full {
+    width: 100%;
+  }
+
+  &.is-changed {
+    background: #fff7e6;
+  }
+}
+
+.header-display-line {
+  display: flex;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.field-name {
+  flex: 0 0 auto;
+  color: rgba(0, 0, 0, 0.45);
+  font-size: 13px;
+  line-height: 22px;
+  white-space: nowrap;
+}
+
+.field-value {
+  min-width: 0;
+  color: rgba(0, 0, 0, 0.88);
+  font-size: 13px;
+  line-height: 22px;
+  word-break: break-all;
+}
+
+.readonly-kv {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 4px 0;
+}
+
+.header-form {
   width: 100%;
 
   :deep(.ant-form-item) {
+    width: 100%;
     margin-bottom: 0;
+    margin-inline-end: 0;
   }
+
+  :deep(.ant-form-item-row) {
+    flex-wrap: nowrap;
+    align-items: flex-start;
+  }
+
+  :deep(.ant-form-item-label) {
+    flex: 0 0 auto;
+    padding-bottom: 0;
+    padding-top: 4px;
+
+    > label {
+      height: 24px;
+      line-height: 24px;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+  }
+
+  :deep(.ant-form-item-control) {
+    flex: 1;
+    min-width: 0;
+  }
+
+  :deep(.ant-form-item.is-changed .ant-select-selector),
+  :deep(.ant-form-item.is-changed .ant-input),
+  :deep(.ant-form-item.is-changed .ant-input-number),
+  :deep(.ant-form-item.is-changed .ant-picker),
+  :deep(.ant-form-item.is-changed textarea) {
+    background: #fff7e6;
+    border-color: #ffd591;
+  }
+}
+
+.field-change-hint,
+:deep(.field-change-hint) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #d46b08;
+}
+
+.header-display-item.is-changed .field-change-hint {
+  margin-top: 4px;
+}
+
+.horizontal-form {
+  width: 100%;
 }
 
 .table-toolbar {

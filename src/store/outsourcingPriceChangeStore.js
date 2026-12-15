@@ -8,8 +8,10 @@ import { recalcOutsourcingLine, recalcOutsourcingTotals } from '@/mock/outsourci
 import { AUTO_APPROVE_TYPES, isAutoApproveEnabled } from '@/store/functionParamStore'
 import { wxLineHasReceiptOrInboundDoc } from '@/utils/outsourcingInbound'
 import {
+  OUTSOURCING_ORDER_CHANGE_HEADER_KEYS,
   OUTSOURCING_PRICE_CHANGE_NO_PREFIX,
   OUTSOURCING_PRICE_CHANGE_STATUS,
+  isOutsourcingOrderChangeHeaderChanged,
   isOutsourcingPriceChangeLineChanged,
   isOutsourcingPriceChangeSupplierChanged,
   normalizeOutsourcingPriceChangeRecord,
@@ -17,12 +19,13 @@ import {
   recalcOutsourcingPriceChangeLine,
   resolveLatestPlanEndDateFromLines,
   resolveOutsourcingPriceChangeSupplierFields,
+  snapshotOutsourcingOrderChangeHeader,
   summarizeOutsourcingPriceChangeLines,
 } from '@/utils/outsourcingPriceChange'
 
 const STORAGE_KEY = 'i_doms_outsourcing_price_changes'
-/** 存储版本 +1：扩展供应商/数量/交期/工序字段后旧缓存作废 */
-const DATA_VERSION = 2
+/** 存储版本 +1：扩展可改基本信息头字段后旧缓存作废 */
+const DATA_VERSION = 3
 
 function loadFromStorage() {
   try {
@@ -213,16 +216,35 @@ function buildOutsourcingPriceChangePayload({
   reason,
   taxModeExcluding = true,
   newSupplierId,
+  headerOld = null,
+  headerNew = null,
 }) {
   if (!canApplyOutsourcingPriceChange(outsourcingOrder)) {
     return { ok: false, message: '仅「进行中 / 已完成」的外协订单可申请订单变更' }
   }
-  const supplierFields = normalizeSupplierPayload(outsourcingOrder, newSupplierId)
+  const originHeader = snapshotOutsourcingOrderChangeHeader(headerOld || outsourcingOrder)
+  const nextHeader = snapshotOutsourcingOrderChangeHeader({
+    ...(headerNew || outsourcingOrder),
+    supplier:
+      headerNew?.supplier ??
+      newSupplierId ??
+      headerOld?.supplier ??
+      outsourcingOrder?.supplier,
+  })
+  const intendedSupplier = String(nextHeader.supplier || '').trim()
+  const supplierFields = normalizeSupplierPayload(
+    outsourcingOrder,
+    intendedSupplier !== String(originHeader.supplier || '').trim() ? intendedSupplier : '',
+  )
   if (isOutsourcingPriceChangeSupplierChanged(supplierFields)) {
     if (outsourcingOrderHasAnyReceiptOrInbound(outsourcingOrder)) {
       return { ok: false, message: '订单已有收货/入库，不可更换供应商' }
     }
   }
+  if (!intendedSupplier) {
+    return { ok: false, message: '请选择供应商' }
+  }
+  nextHeader.supplier = intendedSupplier
   const prepared = (lines || []).map((row) =>
     recalcOutsourcingPriceChangeLine({ ...row }, { taxModeExcluding: taxModeExcluding !== false }),
   )
@@ -249,8 +271,9 @@ function buildOutsourcingPriceChangePayload({
   }
   const summary = summarizeOutsourcingPriceChangeLines(prepared)
   const supplierChanged = isOutsourcingPriceChangeSupplierChanged(supplierFields)
-  if (!summary.changedCount && !supplierChanged) {
-    return { ok: false, message: '请至少修改一行明细或更换供应商' }
+  const headerChanged = isOutsourcingOrderChangeHeaderChanged(originHeader, nextHeader)
+  if (!summary.changedCount && !supplierChanged && !headerChanged) {
+    return { ok: false, message: '请至少修改一项基本信息或一行明细' }
   }
   if (!reasonType) {
     return { ok: false, message: '请选择变更原因' }
@@ -260,6 +283,8 @@ function buildOutsourcingPriceChangePayload({
     prepared,
     summary,
     supplierFields,
+    originHeader,
+    nextHeader,
     reasonType,
     reasonText: String(reason || '').trim(),
     taxModeExcluding: taxModeExcluding !== false,
@@ -267,9 +292,17 @@ function buildOutsourcingPriceChangePayload({
 }
 
 function applySupplierHeader(order, change) {
-  if (!isOutsourcingPriceChangeSupplierChanged(change)) return false
-  const name = String(change.newSupplierName || change.newSupplierId || '').trim()
-  if (!name) return false
+  const name = String(
+    change.headerNew?.supplier || change.newSupplierName || change.newSupplierId || '',
+  ).trim()
+  const oldName = String(
+    change.headerOld?.supplier ||
+      change.oldSupplierName ||
+      change.oldSupplierId ||
+      order.supplier ||
+      '',
+  ).trim()
+  if (!name || name === oldName) return false
   order.supplier = name
   for (const line of order.lineItems || []) {
     if (line.supplier != null) line.supplier = name
@@ -277,8 +310,31 @@ function applySupplierHeader(order, change) {
   return true
 }
 
-/** 未取消行计划完成日期的最晚值回写订单头 planEndDate / planDate */
+function applyHeaderFields(order, change) {
+  const headerNew = change.headerNew
+  if (!headerNew) return false
+  let changed = false
+  OUTSOURCING_ORDER_CHANGE_HEADER_KEYS.forEach((key) => {
+    if (key === 'supplier') return
+    if (headerNew[key] === undefined) return
+    if (String(order[key] ?? '') === String(headerNew[key] ?? '')) return
+    order[key] = headerNew[key]
+    changed = true
+  })
+  if (headerNew.planEndDate) {
+    order.planDate = headerNew.planEndDate
+  }
+  return changed
+}
+
+/** 行计划完成日有改时，用未取消行最晚值回写订单头 */
 function syncOutsourcingOrderHeaderPlanEnd(order, changeLines) {
+  const anyChanged = (changeLines || []).some(
+    (row) =>
+      !row.cancelled &&
+      String(row.newPlanEndDate || '').trim() !== String(row.oldPlanEndDate || '').trim(),
+  )
+  if (!anyChanged) return
   const latest = resolveLatestPlanEndDateFromLines(changeLines)
   if (!latest) return
   order.planEndDate = latest
@@ -297,6 +353,8 @@ export function submitOutsourcingPriceChange({
   operator = 'admin1',
   asDraft = false,
   newSupplierId,
+  headerOld = null,
+  headerNew = null,
 }) {
   if (getBlockingOutsourcingPriceChange(outsourcingOrder.id)) {
     return { ok: false, message: '已有草稿或待审核的订单变更，请先处理后再发起' }
@@ -308,6 +366,8 @@ export function submitOutsourcingPriceChange({
     reason,
     taxModeExcluding,
     newSupplierId,
+    headerOld,
+    headerNew,
   })
   if (!built.ok) return built
 
@@ -318,6 +378,8 @@ export function submitOutsourcingPriceChange({
     outsourcingOrderId: outsourcingOrder.id,
     outsourcingOrderNo: outsourcingOrder.orderNo,
     ...built.supplierFields,
+    headerOld: built.originHeader,
+    headerNew: built.nextHeader,
     status: asDraft ? OUTSOURCING_PRICE_CHANGE_STATUS.DRAFT : OUTSOURCING_PRICE_CHANGE_STATUS.PENDING,
     reasonType: built.reasonType,
     reason: built.reasonText,
@@ -364,7 +426,16 @@ export function submitOutsourcingPriceChange({
 /** 更新草稿/已驳回外协变更内容 */
 export function updateOutsourcingPriceChange(
   id,
-  { outsourcingOrder, lines, reasonType, reason, taxModeExcluding = true, newSupplierId },
+  {
+    outsourcingOrder,
+    lines,
+    reasonType,
+    reason,
+    taxModeExcluding = true,
+    newSupplierId,
+    headerOld = null,
+    headerNew = null,
+  },
 ) {
   const change = outsourcingPriceChangeState.orders.find((o) => o.id === id)
   if (!change) return { ok: false, message: '订单变更单不存在' }
@@ -383,9 +454,13 @@ export function updateOutsourcingPriceChange(
     reason,
     taxModeExcluding,
     newSupplierId,
+    headerOld: headerOld || change.headerOld,
+    headerNew,
   })
   if (!built.ok) return built
   Object.assign(change, built.supplierFields)
+  change.headerOld = built.originHeader
+  change.headerNew = built.nextHeader
   change.reasonType = built.reasonType
   change.reason = built.reasonText
   change.taxModeExcluding = built.taxModeExcluding
@@ -419,6 +494,8 @@ export function submitExistingOutsourcingPriceChange(id, operator = 'admin1') {
     reason: change.reason,
     taxModeExcluding: change.taxModeExcluding,
     newSupplierId: change.newSupplierId,
+    headerOld: change.headerOld,
+    headerNew: change.headerNew,
   })
   if (!built.ok) return built
 
@@ -431,6 +508,9 @@ export function submitExistingOutsourcingPriceChange(id, operator = 'admin1') {
   change.opinion = ''
   change.autoApproved = false
   change.lines = built.prepared
+  change.headerOld = built.originHeader
+  change.headerNew = built.nextHeader
+  Object.assign(change, built.supplierFields)
   persist()
 
   if (isAutoApproveEnabled(AUTO_APPROVE_TYPES.OUTSOURCING_ORDER_PRICE_CHANGE)) {
@@ -487,6 +567,9 @@ function applyApprovedPrices(change) {
   const taxModeExcluding = change.taxModeExcluding !== false
   let appliedCount = 0
 
+  if (applyHeaderFields(order, change)) {
+    appliedCount += 1
+  }
   if (applySupplierHeader(order, change)) {
     appliedCount += 1
   }

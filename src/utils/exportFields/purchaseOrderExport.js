@@ -37,6 +37,11 @@ export const purchaseOrderExportFields = [
     getValue: (row) => resolvePurchaseOrderChangeStatus(row?.id) || '',
   },
   { key: 'reqNo', title: '来源单号', getValue: (row) => cell(row, 'reqNo') },
+  {
+    key: 'urgency',
+    title: '紧急度',
+    getValue: (row) => cell(row, 'urgency') || '正常',
+  },
   { key: 'applyType', title: '采购类型', getValue: (row) => cell(row, 'applyType') },
   { key: 'supplier', title: '供应商', getValue: (row) => cell(row, 'supplier') },
   { key: 'purchaseQty', title: '采购数量', getValue: (row) => formatPurchaseQty(row) },

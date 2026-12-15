@@ -9,8 +9,10 @@ import { AUTO_APPROVE_TYPES, isAutoApproveEnabled } from '@/store/functionParamS
 import { hasSettleUnit } from '@/utils/settleUnit'
 import { poLineHasReceiptOrInboundDoc } from '@/utils/purchaseLineInbound'
 import {
+  PURCHASE_ORDER_CHANGE_HEADER_KEYS,
   PURCHASE_PRICE_CHANGE_NO_PREFIX,
   PURCHASE_PRICE_CHANGE_STATUS,
+  isPurchaseOrderChangeHeaderChanged,
   isPurchasePriceChangeLineChanged,
   isPurchasePriceChangeSupplierChanged,
   normalizePurchasePriceChangeRecord,
@@ -18,12 +20,13 @@ import {
   recalcPurchasePriceChangeLine,
   resolveLatestDeliveryDateFromLines,
   resolvePurchasePriceChangeSupplierFields,
+  snapshotPurchaseOrderChangeHeader,
   summarizePurchasePriceChangeLines,
 } from '@/utils/purchasePriceChange'
 
 const STORAGE_KEY = 'i_doms_purchase_price_changes'
-/** 存储版本 +1：扩展供应商/数量/交期字段后旧缓存作废 */
-const DATA_VERSION = 2
+/** 存储版本 +1：扩展可改基本信息头字段后旧缓存作废 */
+const DATA_VERSION = 3
 
 function loadFromStorage() {
   try {
@@ -195,16 +198,35 @@ function buildPurchasePriceChangePayload({
   reason,
   taxModeExcluding = true,
   newSupplierId,
+  headerOld = null,
+  headerNew = null,
 }) {
   if (!canApplyPurchasePriceChange(purchaseOrder)) {
     return { ok: false, message: '仅「进行中 / 已完成」的采购订单可申请订单变更' }
   }
-  const supplierFields = normalizeSupplierPayload(purchaseOrder, newSupplierId)
+  const originHeader = snapshotPurchaseOrderChangeHeader(headerOld || purchaseOrder)
+  const nextHeader = snapshotPurchaseOrderChangeHeader({
+    ...(headerNew || purchaseOrder),
+    supplier:
+      headerNew?.supplier ??
+      newSupplierId ??
+      headerOld?.supplier ??
+      purchaseOrder?.supplier,
+  })
+  const intendedSupplier = String(nextHeader.supplier || '').trim()
+  const supplierFields = normalizeSupplierPayload(
+    purchaseOrder,
+    intendedSupplier !== String(originHeader.supplier || '').trim() ? intendedSupplier : '',
+  )
   if (isPurchasePriceChangeSupplierChanged(supplierFields)) {
     if (purchaseOrderHasAnyReceiptOrInbound(purchaseOrder)) {
       return { ok: false, message: '订单已有收货/入库，不可更换供应商' }
     }
   }
+  if (!intendedSupplier) {
+    return { ok: false, message: '请选择供应商' }
+  }
+  nextHeader.supplier = intendedSupplier
   const prepared = (lines || []).map((row) =>
     recalcPurchasePriceChangeLine({ ...row }, { taxModeExcluding: taxModeExcluding !== false }),
   )
@@ -231,8 +253,9 @@ function buildPurchasePriceChangePayload({
   }
   const summary = summarizePurchasePriceChangeLines(prepared)
   const supplierChanged = isPurchasePriceChangeSupplierChanged(supplierFields)
-  if (!summary.changedCount && !supplierChanged) {
-    return { ok: false, message: '请至少修改一行明细或更换供应商' }
+  const headerChanged = isPurchaseOrderChangeHeaderChanged(originHeader, nextHeader)
+  if (!summary.changedCount && !supplierChanged && !headerChanged) {
+    return { ok: false, message: '请至少修改一项基本信息或一行明细' }
   }
   if (!reasonType) {
     return { ok: false, message: '请选择变更原因' }
@@ -242,6 +265,8 @@ function buildPurchasePriceChangePayload({
     prepared,
     summary,
     supplierFields,
+    originHeader,
+    nextHeader,
     reasonType,
     reasonText: String(reason || '').trim(),
     taxModeExcluding: taxModeExcluding !== false,
@@ -260,6 +285,8 @@ export function submitPurchasePriceChange({
   operator = 'admin1',
   asDraft = false,
   newSupplierId,
+  headerOld = null,
+  headerNew = null,
 }) {
   if (getBlockingPurchasePriceChange(purchaseOrder.id)) {
     return { ok: false, message: '已有草稿或待审核的订单变更，请先处理后再发起' }
@@ -271,6 +298,8 @@ export function submitPurchasePriceChange({
     reason,
     taxModeExcluding,
     newSupplierId,
+    headerOld,
+    headerNew,
   })
   if (!built.ok) return built
 
@@ -281,6 +310,8 @@ export function submitPurchasePriceChange({
     purchaseOrderId: purchaseOrder.id,
     purchaseOrderNo: purchaseOrder.orderNo,
     ...built.supplierFields,
+    headerOld: built.originHeader,
+    headerNew: built.nextHeader,
     status: asDraft ? PURCHASE_PRICE_CHANGE_STATUS.DRAFT : PURCHASE_PRICE_CHANGE_STATUS.PENDING,
     reasonType: built.reasonType,
     reason: built.reasonText,
@@ -327,7 +358,16 @@ export function submitPurchasePriceChange({
 /** 更新草稿/已驳回采购变更内容 */
 export function updatePurchasePriceChange(
   id,
-  { purchaseOrder, lines, reasonType, reason, taxModeExcluding = true, newSupplierId },
+  {
+    purchaseOrder,
+    lines,
+    reasonType,
+    reason,
+    taxModeExcluding = true,
+    newSupplierId,
+    headerOld = null,
+    headerNew = null,
+  },
 ) {
   const change = purchasePriceChangeState.orders.find((o) => o.id === id)
   if (!change) return { ok: false, message: '订单变更单不存在' }
@@ -346,9 +386,13 @@ export function updatePurchasePriceChange(
     reason,
     taxModeExcluding,
     newSupplierId,
+    headerOld: headerOld || change.headerOld,
+    headerNew,
   })
   if (!built.ok) return built
   Object.assign(change, built.supplierFields)
+  change.headerOld = built.originHeader
+  change.headerNew = built.nextHeader
   change.reasonType = built.reasonType
   change.reason = built.reasonText
   change.taxModeExcluding = built.taxModeExcluding
@@ -382,6 +426,8 @@ export function submitExistingPurchasePriceChange(id, operator = 'admin1') {
     reason: change.reason,
     taxModeExcluding: change.taxModeExcluding,
     newSupplierId: change.newSupplierId,
+    headerOld: change.headerOld,
+    headerNew: change.headerNew,
   })
   if (!built.ok) return built
 
@@ -394,6 +440,9 @@ export function submitExistingPurchasePriceChange(id, operator = 'admin1') {
   change.opinion = ''
   change.autoApproved = false
   change.lines = built.prepared
+  change.headerOld = built.originHeader
+  change.headerNew = built.nextHeader
+  Object.assign(change, built.supplierFields)
   persist()
 
   if (isAutoApproveEnabled(AUTO_APPROVE_TYPES.PURCHASE_ORDER_PRICE_CHANGE)) {
@@ -457,9 +506,13 @@ function findPoLineForPriceChange(order, row) {
 }
 
 function applySupplierHeader(order, change) {
-  if (!isPurchasePriceChangeSupplierChanged(change)) return false
-  const name = String(change.newSupplierName || change.newSupplierId || '').trim()
-  if (!name) return false
+  const name = String(
+    change.headerNew?.supplier || change.newSupplierName || change.newSupplierId || '',
+  ).trim()
+  const oldName = String(
+    change.headerOld?.supplier || change.oldSupplierName || change.oldSupplierId || order.supplier || '',
+  ).trim()
+  if (!name || name === oldName) return false
   order.supplier = name
   for (const line of order.lineItems || []) {
     if (line.supplier != null) line.supplier = name
@@ -467,8 +520,28 @@ function applySupplierHeader(order, change) {
   return true
 }
 
-/** 未取消行行交期最晚值回写订单头 deliveryDate */
+function applyHeaderFields(order, change) {
+  const headerNew = change.headerNew
+  if (!headerNew) return false
+  let changed = false
+  PURCHASE_ORDER_CHANGE_HEADER_KEYS.forEach((key) => {
+    if (key === 'supplier') return
+    if (headerNew[key] === undefined) return
+    if (String(order[key] ?? '') === String(headerNew[key] ?? '')) return
+    order[key] = headerNew[key]
+    changed = true
+  })
+  return changed
+}
+
+/** 行交期有改时，用未取消行最晚交期回写订单头 */
 function syncPurchaseOrderHeaderDeliveryDate(order, changeLines) {
+  const anyLineDeliveryChanged = (changeLines || []).some(
+    (row) =>
+      !row.cancelled &&
+      String(row.newDeliveryDate || '').trim() !== String(row.oldDeliveryDate || '').trim(),
+  )
+  if (!anyLineDeliveryChanged) return
   const latest = resolveLatestDeliveryDateFromLines(changeLines)
   if (!latest) return
   order.deliveryDate = latest
@@ -480,6 +553,9 @@ function applyApprovedPrices(change) {
   const taxModeExcluding = change.taxModeExcluding !== false
   let appliedCount = 0
 
+  if (applyHeaderFields(order, change)) {
+    appliedCount += 1
+  }
   if (applySupplierHeader(order, change)) {
     appliedCount += 1
   }

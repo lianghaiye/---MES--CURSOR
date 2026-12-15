@@ -44,13 +44,6 @@
           class="pending-alert"
           message="待审核：通过后将回写基本信息与销售明细（数量、交期、税率、单价、折扣、取消行）。后续发货按变更后数量与单价计算。"
         />
-        <a-alert
-          v-else-if="readOnly && activePending"
-          type="info"
-          show-icon
-          class="pending-alert"
-          :message="`变更单状态：${activePending.status || '—'}；关联销售单 ${activePending.salesOrderNo || '—'}。`"
-        />
 
         <div class="section-block reason-block">
           <div class="section-title-row">
@@ -121,9 +114,10 @@
           <a-form v-show="!basicInfoCollapsed && !isLocked" layout="inline" class="header-form">
             <a-row :gutter="[12, 8]" style="width: 100%">
               <a-col :span="6">
-                <a-form-item label="销售单号">
-                  <a-input :value="form.orderNo" size="small" readonly />
-                </a-form-item>
+                <div class="readonly-kv">
+                  <span class="field-name">销售单号：</span>
+                  <span class="field-value">{{ form.orderNo || '—' }}</span>
+                </div>
               </a-col>
               <a-col :span="6">
                 <a-form-item label="紧急度" :class="{ 'is-changed': !!headerDiffs.urgency }">
@@ -609,6 +603,7 @@ import {
   approveSalesPriceChange,
   canApplySalesPriceChange,
   getBlockingPriceChange,
+  getPendingPriceChange,
   rejectSalesPriceChange,
   resolveSalesOrderChangeStatus,
   submitExistingSalesPriceChange,
@@ -1324,6 +1319,13 @@ function handleReject() {
   font-size: 13px;
   line-height: 22px;
   word-break: break-all;
+}
+
+.readonly-kv {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 4px 0;
 }
 
 .header-form {

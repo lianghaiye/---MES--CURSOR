@@ -66,6 +66,7 @@ const fields = computed(() => [
   { key: 'contractNo', label: '合同编号' },
   { key: 'orderSource', label: '订单来源' },
   { key: 'applyType', label: '采购类型' },
+  { key: 'urgency', label: '紧急度', format: (o) => o.urgency || '正常' },
   {
     key: 'accountStatus',
     label: '入账状态',
