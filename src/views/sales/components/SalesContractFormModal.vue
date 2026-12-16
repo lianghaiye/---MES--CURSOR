@@ -481,23 +481,46 @@
             size="small"
             bordered
             :pagination="false"
-            :scroll="{ x: 1680 }"
+            :scroll="{ x: 1880 }"
           >
             <template #bodyCell="{ column, record, index }">
               <template v-if="column.key === 'index'">
                 {{ index + 1 }}
               </template>
-              <template v-else-if="column.key === 'productCode'">
-                <a-input v-model:value="record.productCode" size="small" />
-              </template>
               <template v-else-if="column.key === 'productName'">
-                <a-input v-model:value="record.productName" size="small" />
+                <ContractLineProductSelect
+                  :product-id="record.productId"
+                  :product-name="record.productName"
+                  :product-code="record.productCode"
+                  :from-master="record.fromMaster"
+                  @select="(payload) => applyMasterProduct(record, payload)"
+                  @update:product-name="(name) => onManualProductName(record, name)"
+                  @clear="clearLineProduct(record)"
+                  @more="openLineProductPicker(record)"
+                />
+              </template>
+              <template v-else-if="column.key === 'productCode'">
+                <span v-if="record.fromMaster" class="readonly-cell">{{
+                  record.productCode || '—'
+                }}</span>
+                <a-input v-else v-model:value="record.productCode" size="small" />
               </template>
               <template v-else-if="column.key === 'specModel'">
-                <a-input v-model:value="record.specModel" size="small" placeholder="规格型号" />
+                <span v-if="record.fromMaster" class="readonly-cell">{{
+                  record.specModel || '—'
+                }}</span>
+                <a-input
+                  v-else
+                  v-model:value="record.specModel"
+                  size="small"
+                  placeholder="规格型号"
+                />
               </template>
               <template v-else-if="column.key === 'material'">
-                <a-input v-model:value="record.material" size="small" placeholder="材质" />
+                <span v-if="record.fromMaster" class="readonly-cell">{{
+                  record.material || '—'
+                }}</span>
+                <a-input v-else v-model:value="record.material" size="small" placeholder="材质" />
               </template>
               <template v-else-if="column.key === 'qty'">
                 <a-input-number
@@ -523,28 +546,33 @@
                   @change="() => syncLineAmount(record)"
                 />
               </template>
-              <template v-else-if="column.key === 'unitPrice'">
+              <template v-else-if="column.key === 'unitPriceExTax'">
                 <a-input-number
-                  v-if="form.taxInclusive"
-                  v-model:value="record.unitPriceInTax"
-                  size="small"
-                  :min="0"
-                  :precision="2"
-                  style="width: 100%"
-                  @change="() => syncLineAmount(record)"
-                />
-                <a-input-number
-                  v-else
                   v-model:value="record.unitPriceExTax"
                   size="small"
                   :min="0"
                   :precision="2"
+                  :disabled="form.taxInclusive"
                   style="width: 100%"
-                  @change="() => syncLineAmount(record)"
+                  @change="() => syncLineAmount(record, 'ex')"
                 />
               </template>
-              <template v-else-if="column.key === 'amount'">
-                {{ formatMoney(form.taxInclusive ? record.amountInTax : record.amountExTax) }}
+              <template v-else-if="column.key === 'amountExTax'">
+                {{ formatMoney(record.amountExTax) }}
+              </template>
+              <template v-else-if="column.key === 'unitPriceInTax'">
+                <a-input-number
+                  v-model:value="record.unitPriceInTax"
+                  size="small"
+                  :min="0"
+                  :precision="2"
+                  :disabled="!form.taxInclusive"
+                  style="width: 100%"
+                  @change="() => syncLineAmount(record, 'in')"
+                />
+              </template>
+              <template v-else-if="column.key === 'amountInTax'">
+                {{ formatMoney(record.amountInTax) }}
               </template>
               <template v-else-if="column.key === 'deliveryDate'">
                 <a-date-picker
@@ -586,11 +614,11 @@
                     <template v-else-if="col.key === 'qty'">
                       <strong>{{ formatQty(lineSummary.qty) }}</strong>
                     </template>
-                    <template v-else-if="col.key === 'unitPrice'">
-                      <strong>{{ formatMoney(lineSummary.unitPrice) }}</strong>
+                    <template v-else-if="col.key === 'amountExTax'">
+                      <strong>{{ formatMoney(lineSummary.amountExTax) }}</strong>
                     </template>
-                    <template v-else-if="col.key === 'amount'">
-                      <strong>{{ formatMoney(lineSummary.amount) }}</strong>
+                    <template v-else-if="col.key === 'amountInTax'">
+                      <strong>{{ formatMoney(lineSummary.amountInTax) }}</strong>
                     </template>
                   </a-table-summary-cell>
                 </a-table-summary-row>
@@ -722,6 +750,15 @@
 
   <SelectBomMaterialModal
     v-if="isActive"
+    v-model:open="lineProductPickerOpen"
+    title="选择产品"
+    picker-default-item-type="产品"
+    :multiple="false"
+    @selected="onLineProductPicked"
+  />
+
+  <SelectBomMaterialModal
+    v-if="isActive"
     v-model:open="priceProductPickerOpen"
     title="添加协议价目产品"
     picker-default-item-type="产品"
@@ -765,6 +802,7 @@ import {
   writeBackEmptyCustomerPartyFields,
 } from '@/store/customerStore'
 import CustomerSelect from './CustomerSelect.vue'
+import ContractLineProductSelect from './ContractLineProductSelect.vue'
 import PlanSupplierSelect from '@/views/planning/components/PlanSupplierSelect.vue'
 import { getSupplierByName } from '@/store/supplierStore'
 import {
@@ -793,6 +831,7 @@ import {
 } from '@/constants/salesContract'
 import { settlementCycleOptions } from '@/constants/customerMaster'
 import { salespersonOptions } from '@/mock/salesOrderOptions'
+import { productInfoState } from '@/store/productInfoStore'
 import { normalizeDiscountRate } from '@/utils/salesOrderPricing'
 import SelectBomMaterialModal from '@/views/product-process/components/SelectBomMaterialModal.vue'
 import SalesLineLongTextCell from './SalesLineLongTextCell.vue'
@@ -813,6 +852,8 @@ const emit = defineEmits(['update:open', 'saved'])
 const basicInfoCollapsed = ref(false)
 const partyLegalCollapsed = ref(false)
 const productPickerOpen = ref(false)
+const lineProductPickerOpen = ref(false)
+const linePickerTarget = ref(null)
 const priceProductPickerOpen = ref(false)
 const salespersonOpts = salespersonOptions.map((v) => ({ label: v, value: v }))
 const longTextEdit = reactive({
@@ -852,23 +893,17 @@ const priceColumns = [
 
 const lineColumns = computed(() => [
   { title: '序号', key: 'index', width: 56, align: 'center' },
+  { title: '产品名称', key: 'productName', width: 200 },
   { title: '产品编码', key: 'productCode', width: 120 },
-  { title: '产品名称', key: 'productName', width: 140 },
   { title: '规格型号', key: 'specModel', width: 120 },
   { title: '材质', key: 'material', width: 90 },
-  { title: '数量', key: 'qty', width: 90 },
+  { title: '数量', key: 'qty', width: 90, align: 'right' },
   { title: '单位', key: 'unit', width: 70 },
-  { title: '税率(%)', key: 'taxRate', width: 90 },
-  {
-    title: form.taxInclusive ? '单价(含税)' : '单价(不含税)',
-    key: 'unitPrice',
-    width: 120,
-  },
-  {
-    title: form.taxInclusive ? '金额(含税)' : '金额(不含税)',
-    key: 'amount',
-    width: 110,
-  },
+  { title: '税率(%)', key: 'taxRate', width: 90, align: 'right' },
+  { title: '单价（不含税）', key: 'unitPriceExTax', width: 120, align: 'right' },
+  { title: '金额（不含税）', key: 'amountExTax', width: 120, align: 'right' },
+  { title: '单价（含税）', key: 'unitPriceInTax', width: 120, align: 'right' },
+  { title: '金额（含税）', key: 'amountInTax', width: 120, align: 'right' },
   { title: '交期', key: 'deliveryDate', width: 130 },
   { title: '包装方式', key: 'packagingForm', width: 100 },
   { title: '补充说明', key: 'supplementDesc', width: 100 },
@@ -960,22 +995,18 @@ function round2(n) {
 
 const lineSummary = computed(() => {
   let qty = 0
-  let unitPrice = 0
-  let amount = 0
+  let amountExTax = 0
+  let amountInTax = 0
   form.lineItems.forEach((line) => {
     qty += Number(line.qty) || 0
-    if (form.taxInclusive) {
-      unitPrice += Number(line.unitPriceInTax) || 0
-      amount += Number(line.amountInTax) || 0
-    } else {
-      unitPrice += Number(line.unitPriceExTax) || 0
-      amount += Number(line.amountExTax) || 0
-    }
+    amountExTax += Number(line.amountExTax) || 0
+    amountInTax += Number(line.amountInTax) || 0
   })
   return {
     qty: Math.round(qty * 1000) / 1000,
-    unitPrice: round2(unitPrice),
-    amount: round2(amount),
+    amountExTax: round2(amountExTax),
+    amountInTax: round2(amountInTax),
+    amount: round2(form.taxInclusive ? amountInTax : amountExTax),
   }
 })
 
@@ -1012,11 +1043,13 @@ function formatQty(val) {
   })
 }
 
-function syncLineAmount(line) {
+/** source: 'in' 以含税单价为准反算；'ex' 以不含税单价为准反算；缺省跟基本信息「是否含税」 */
+function syncLineAmount(line, source) {
   const qty = Number(line.qty) || 0
   const taxRate = Number(line.taxRate) || CONTRACT_DEFAULT_TAX_RATE
   const factor = 1 + taxRate / 100
-  if (form.taxInclusive) {
+  const fromEx = source === 'ex' || (source !== 'in' && form.taxInclusive === false)
+  if (!fromEx) {
     const unitIn = Number(line.unitPriceInTax) || 0
     line.unitPriceInTax = unitIn
     line.amountInTax = round2(qty * unitIn)
@@ -1213,6 +1246,7 @@ function onPriceProductsSelected(rows) {
 function createEmptyLine(partial = {}) {
   const line = {
     id: partial.id || `sci-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    fromMaster: partial.fromMaster === true || Boolean(partial.productId),
     productId: partial.productId || '',
     productCode: partial.productCode || '',
     productName: partial.productName || '',
@@ -1233,6 +1267,48 @@ function createEmptyLine(partial = {}) {
   return line
 }
 
+function onManualProductName(line, name) {
+  if (line.fromMaster) return
+  line.productName = name || ''
+}
+
+function clearLineProduct(line) {
+  line.productName = ''
+  if (!line.fromMaster) return
+  line.fromMaster = false
+  line.productId = ''
+  line.productCode = ''
+  line.specModel = ''
+  line.material = ''
+}
+
+function applyMasterProduct(line, payload) {
+  if (!payload || payload.pickType === 'spu') return false
+  const product = productInfoState.products.find((item) => item.id === payload.id)
+  line.fromMaster = true
+  line.productId = payload.id || product?.id || ''
+  line.productCode = payload.code || product?.code || ''
+  line.productName = payload.name || product?.name || ''
+  line.specModel = payload.specModel || product?.specModel || ''
+  line.material = payload.material || product?.material || ''
+  line.unit = payload.inventoryUnit || product?.inventoryUnit || line.unit || '台'
+  const taxRate = product?.outputTaxRate
+  if (taxRate != null && taxRate !== '') line.taxRate = Number(taxRate)
+  const rawPrice =
+    payload.unitPrice != null && payload.unitPrice !== ''
+      ? Number(payload.unitPrice)
+      : product?.unitPrice != null
+        ? Number(product.unitPrice)
+        : null
+  if (rawPrice != null && Number.isFinite(rawPrice)) {
+    line.unitPriceExTax = rawPrice
+    syncLineAmount(line, 'ex')
+  } else {
+    syncLineAmount(line)
+  }
+  return true
+}
+
 function addLineRow() {
   form.lineItems.push(createEmptyLine())
 }
@@ -1242,20 +1318,27 @@ function openProductPicker() {
 }
 
 function mapPickerToContractLine(payload) {
-  const unitPrice =
-    payload.unitPrice != null && payload.unitPrice !== '' ? Number(payload.unitPrice) : null
-  const line = createEmptyLine({
-    productId: payload.id || '',
-    productCode: payload.code || '',
-    productName: payload.name || '',
-    specModel: payload.specModel || '',
-    material: payload.material || '',
-    unit: payload.inventoryUnit || '台',
-    unitPriceExTax: Number.isFinite(unitPrice) ? unitPrice : null,
-    qty: 1,
-  })
-  syncLineAmount(line)
+  const line = createEmptyLine({ qty: 1 })
+  if (!applyMasterProduct(line, payload)) return null
   return line
+}
+
+function openLineProductPicker(record) {
+  linePickerTarget.value = record
+  lineProductPickerOpen.value = true
+}
+
+function onLineProductPicked(rows) {
+  const list = Array.isArray(rows) ? rows : [rows]
+  const payload = list.find((row) => row && row.pickType !== 'spu')
+  const target = linePickerTarget.value
+  lineProductPickerOpen.value = false
+  linePickerTarget.value = null
+  if (!payload || !target) {
+    message.warning('请选择产品 SKU（合同明细暂不支持直接加产品族）')
+    return
+  }
+  applyMasterProduct(target, payload)
 }
 
 function onProductsSelected(rows) {
@@ -1714,6 +1797,10 @@ function handleSave(submit) {
   font-size: 12px;
   font-weight: 400;
   color: rgba(0, 0, 0, 0.45);
+}
+
+.readonly-cell {
+  color: rgba(0, 0, 0, 0.88);
 }
 
 .price-items-rule-alert {
