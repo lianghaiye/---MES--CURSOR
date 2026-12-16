@@ -1140,12 +1140,26 @@ function handleBatchInitiateQc() {
 }
 </script>
 
+<style lang="less">
+/* 仅本页：内容区纵向 flex，主从区才能 flex:1 贴底，避免底部大块灰留白 */
+.page-content:has(.pending-outbound-page) {
+  display: flex;
+  flex-direction: column;
+}
+</style>
+
 <style lang="less" scoped>
 .pending-outbound-page {
   margin: -12px;
   padding: 12px;
   background: var(--page-bg, #f0f2f5);
-  min-height: calc(var(--vh-z, 100vh) - 112px);
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 .filter-card,
@@ -1158,6 +1172,7 @@ function handleBatchInitiateQc() {
 }
 
 .filter-card {
+  flex-shrink: 0;
   padding: 12px 16px;
   margin-bottom: 8px;
 }
@@ -1211,6 +1226,7 @@ function handleBatchInitiateQc() {
 }
 
 .toolbar-row {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1224,6 +1240,7 @@ function handleBatchInitiateQc() {
 }
 
 .summary-bar {
+  flex-shrink: 0;
   margin-bottom: 8px;
   padding: 4px 12px;
 
@@ -1268,10 +1285,11 @@ function handleBatchInitiateQc() {
 }
 
 .master-detail {
+  flex: 1;
+  min-height: 0;
   display: flex;
   gap: 0;
   align-items: stretch;
-  min-height: 520px;
 }
 
 .list-card {
@@ -1279,7 +1297,9 @@ function handleBatchInitiateQc() {
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  max-height: calc(var(--vh-z, 100vh) - 220px);
+  height: 100%;
+  min-height: 0;
+  max-height: none;
 
   .list-title-row {
     display: flex;
@@ -1318,9 +1338,8 @@ function handleBatchInitiateQc() {
   flex: 1;
   min-width: 0;
   padding: 8px 12px 10px;
-  /* 必须用确定 height，仅 max-height 时子级 height:100% 无效 → 内容被裁且无处可滚 */
-  height: calc(var(--vh-z, 100vh) - 220px);
-  max-height: calc(var(--vh-z, 100vh) - 220px);
+  height: 100%;
+  max-height: none;
   min-height: 0;
   overflow: hidden;
   display: flex;

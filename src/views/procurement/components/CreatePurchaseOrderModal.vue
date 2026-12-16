@@ -51,7 +51,7 @@
                   />
                 </a-form-item>
               </a-col>
-              <a-col v-if="form.salesOrderNo" :span="24">
+              <a-col v-if="form.salesOrderNo" :span="24" class="so-info-col">
                 <SalesOrderInfoBox :order-no="form.salesOrderNo" />
               </a-col>
               <a-col :span="6">
@@ -2138,6 +2138,14 @@ function handleSave() {
     flex-direction: column;
     margin-bottom: 0;
   }
+}
+
+/* 销售订单带出信息：压紧与上下字段的行间距 */
+.so-info-col {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  margin-top: -6px;
+  margin-bottom: -6px;
 }
 
 .header-form {

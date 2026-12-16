@@ -138,7 +138,7 @@
 
     <!-- 主从视图（详情标签页也走这里，但隐藏左侧列表，仅显示详情） -->
     <div v-if="isDetailPage || layoutMode === 'split'" class="master-detail">
-      <div v-if="!isDetailPage" class="order-list-panel">
+      <div v-if="!isDetailPage" class="order-list-panel" :style="listPanelStyle">
         <div
           v-for="order in pagedOrders"
           :key="order.id"
@@ -178,6 +178,13 @@
           class="list-pagination"
         />
       </div>
+
+      <div
+        v-if="!isDetailPage"
+        class="panel-resizer"
+        title="拖动调整宽度"
+        @mousedown.prevent="onListPanelResizeMouseDown"
+      />
 
       <div v-if="selectedOrder" class="detail-panel" :class="{ 'is-fullscreen': detailFullscreen }">
         <template v-if="!detailFullscreen">
@@ -905,6 +912,7 @@ import ProductionPlanOrderTree from '@/views/planning/components/ProductionPlanO
 import ProductionPlanTableLayout from '@/views/planning/components/ProductionPlanTableLayout.vue'
 import LayoutModeSwitch from '@/components/LayoutModeSwitch.vue'
 import { getDefaultLayoutMode } from '@/utils/layoutModePreference'
+import { usePanelResize } from '@/composables/usePanelResize'
 import PlanSupplierSelect from '@/views/planning/components/PlanSupplierSelect.vue'
 import { planTagColor as tagColor } from '@/utils/productionPlanTag'
 import {
@@ -1813,8 +1821,20 @@ function handleOutsourceWorkOrderSave(savedRows) {
 
 /** 视图模式持久化 key：与生产工单页 i_doms_wo_layout 同风格，独立存储 */
 const PLAN_LAYOUT_STORAGE_KEY = 'i_doms_plan_layout'
+/** 主从视图左侧卡片区宽度 */
+const PLAN_LIST_PANEL_WIDTH_KEY = 'i_doms_plan_split_list_width'
 /** 当前视图：初始化读取默认视图配置（主从视图 / 列表视图） */
 const layoutMode = ref(getDefaultLayoutMode(PLAN_LAYOUT_STORAGE_KEY))
+
+const {
+  panelStyle: listPanelStyle,
+  onResizeMouseDown: onListPanelResizeMouseDown,
+} = usePanelResize({
+  storageKey: PLAN_LIST_PANEL_WIDTH_KEY,
+  defaultWidth: 300,
+  minWidth: 220,
+  maxWidth: 480,
+})
 
 /** 切换当前视图（不改写默认视图，默认视图通过右侧设置图标维护） */
 function onLayoutModeChange(mode) {
@@ -1976,7 +1996,7 @@ function handleReset() {
   flex: 1;
   min-height: 0;
   display: flex;
-  gap: 8px;
+  gap: 0;
   align-items: stretch;
 }
 
@@ -2015,12 +2035,13 @@ function handleReset() {
 }
 
 .order-list-panel {
-  width: 300px;
+  /* 宽度由 usePanelResize 内联 style 控制 */
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
   height: 100%;
+  min-height: 0;
   overflow-y: auto;
   background: #fff;
   border-radius: 6px;
@@ -2416,11 +2437,16 @@ function handleReset() {
   }
 
   .order-list-panel {
-    width: 100%;
+    width: 100% !important;
+    flex-basis: auto !important;
     height: auto;
     max-height: 280px;
     flex-direction: row;
     flex-wrap: wrap;
+  }
+
+  .panel-resizer {
+    display: none;
   }
 
   .order-card {

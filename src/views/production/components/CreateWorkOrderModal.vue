@@ -52,6 +52,9 @@
               />
             </a-form-item>
           </a-col>
+          <a-col v-if="form.salesOrderNo" :span="24" class="so-info-col">
+            <SalesOrderInfoBox :order-no="form.salesOrderNo" />
+          </a-col>
         </a-row>
       </div>
 
@@ -284,6 +287,7 @@ import ProductMaterialSelect from './ProductMaterialSelect.vue'
 import WorkOrderBomSelect from './WorkOrderBomSelect.vue'
 import WorkOrderOwnerSelect from './WorkOrderOwnerSelect.vue'
 import SalesOrderSearchSelect from '@/views/procurement/components/SalesOrderSearchSelect.vue'
+import SalesOrderInfoBox from '@/views/procurement/components/SalesOrderInfoBox.vue'
 import FormCreateShell from '@/components/FormCreateShell.vue'
 import { useFormCreateModal } from '@/composables/useFormCreateModal.js'
 
@@ -833,6 +837,14 @@ export default { name: 'CreateWorkOrderModal' }
 
 .stacked-field {
   margin-top: 8px;
+}
+
+/* 销售订单带出信息：压紧与上下字段的行间距 */
+.so-info-col {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  margin-top: -6px;
+  margin-bottom: -6px;
 }
 
 .section-block {

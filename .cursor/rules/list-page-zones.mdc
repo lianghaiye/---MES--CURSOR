@@ -13,7 +13,7 @@ alwaysApply: true
 | 区域 | 内容 | 尺寸/说明 |
 |------|------|-----------|
 | **A 页头** | 面包屑 + 页面标题（+ 描述） | 高 **40~56px**；标题 **20px/600**；描述 **14px text-2** |
-| **B 搜索区** | 条件 + 搜索/重置/展开 | 自适应，收起 ≤2 行；见 `list-search-area.mdc` |
+| **B 搜索区** | 条件 + 搜索/重置/展开 | 自适应，收起默认 1 行（前 4 条件）；见 `list-search-area.mdc` |
 | **C 工具栏** | 左业务 / 右视图 | 高 **48px**（padding 8 上下）；见 `list-toolbar.mdc` |
 | **D 列表区** | 表格主体 | flex 填充，min **320px**；padding **8px 12px**；见 `list-table-box.mdc` |
 | **E 分页区** | 共 N 条 + 每页 + 页码 | 高 **48px**，右对齐；见 `list-pagination.mdc` |

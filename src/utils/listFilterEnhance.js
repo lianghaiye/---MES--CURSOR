@@ -2,9 +2,8 @@
  * 列表页筛选区统一：
  * - 一行 5 个
  * - 条件 ≥5：出现展开/收起（默认收起）
- * - 5～9 个（紧凑）：收起最多 4 个条件，搜索/清空/展开钉在第一行末尾；
- *   展开后条件按序铺满，按钮落在第二行（或最后一行）末尾
- * - ≥10 个：收起最多 9 个条件，按钮钉在第二行末尾；展开后按钮随条件落到最后一行末尾
+ * - 收起态一律最多 4 个条件，搜索/清空/展开钉在第一行末尾；
+ *   展开后条件按序铺满，按钮落在最后一行末尾
  *
  * 折叠态存在 WeakMap，避免 Vue 重渲染清掉 ant-row 上的 class 导致「点了没用」。
  */
@@ -13,10 +12,8 @@ const COLLAPSED = 'is-filter-collapsed'
 const COMPACT = 'is-filter-compact'
 /** ≥ 该数量出现展开/收起 */
 const COLLAPSE_AT = 5
-/** 紧凑模式（5～9）收起时可见条件数 */
-const MAX_VISIBLE_COMPACT = 4
-/** 大表单（≥10）收起时可见条件数 */
-const MAX_VISIBLE_LARGE = 9
+/** 收起时可见条件数（与条件总数无关） */
+const MAX_VISIBLE_COLLAPSED = 4
 
 /** @type {WeakMap<Element, boolean>} true=收起 */
 const collapsedMap = new WeakMap()
@@ -72,8 +69,8 @@ function setCollapsed(container, collapsed) {
   container.classList.toggle(COLLAPSED, Boolean(collapsed))
 }
 
-function maxVisibleFor(fieldCount) {
-  return fieldCount >= 10 ? MAX_VISIBLE_LARGE : MAX_VISIBLE_COMPACT
+function maxVisibleFor() {
+  return MAX_VISIBLE_COLLAPSED
 }
 
 function ensureToggle(actionRoot, container) {
@@ -116,10 +113,10 @@ function applyVisibility(container) {
   const cols = fieldChildren(container)
   const fieldCols = cols.filter((c) => !isActionItem(c))
   const collapsed = getCollapsed(container)
-  const maxVisible = maxVisibleFor(fieldCols.length)
+  const maxVisible = maxVisibleFor()
   // 每次按 WeakMap 回写 class，抵消 Vue class patch 清掉的情况
   container.classList.toggle(COLLAPSED, collapsed)
-  container.classList.toggle(COMPACT, fieldCols.length < 10)
+  container.classList.toggle(COMPACT, true)
   fieldCols.forEach((col, idx) => {
     if (collapsed && idx >= maxVisible) col.style.display = 'none'
     else col.style.display = ''
@@ -157,7 +154,7 @@ function enhanceContainer(container) {
     collapsedMap.set(container, true)
   }
   setCollapsed(container, getCollapsed(container))
-  container.classList.toggle(COMPACT, fieldCols.length < 10)
+  container.classList.toggle(COMPACT, true)
   const actionRoot = actionCols[0] || container
   ensureToggle(actionRoot, container)
   applyVisibility(container)

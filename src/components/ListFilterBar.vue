@@ -3,7 +3,8 @@
     class="list-filter-bar"
     :class="{
       'is-collapsed': !expanded && collapsible,
-      'is-compact': collapsible && effectiveCount < 10,
+      // 收起态统一只留前 4 个条件（不再因 ≥10 露出两行）
+      'is-compact': collapsible,
     }"
   >
     <div ref="fieldsEl" class="list-filter-fields">
@@ -64,7 +65,7 @@ import {
 const props = defineProps({
   /**
    * 条件数 ≥ 该值时显示展开/收起。
-   * 默认 5：收起态最多展示 4 个，第 5 个起默认隐藏；≥10 时收起态最多展示 9 个。
+   * 默认 5：收起态最多展示 4 个，第 5 个起默认隐藏；展开后展示全部。
    */
   collapseCount: { type: Number, default: 5 },
   searchText: { type: String, default: '查询' },
@@ -174,27 +175,13 @@ const collapsible = computed(() => effectiveCount.value >= props.collapseCount)
   }
 }
 
-/* ≥10 收起：按钮在第二行末尾 */
-.list-filter-bar.is-collapsed:not(.is-compact) .list-filter-fields > .list-filter-actions-cell {
-  grid-row: 2;
-}
-
-/* 5～9 收起：按钮在第一行末尾 */
-.list-filter-bar.is-collapsed.is-compact .list-filter-fields > .list-filter-actions-cell {
+/* 收起：前 4 条件 + 按钮同行；第 5 个起隐藏 */
+.list-filter-bar.is-collapsed .list-filter-fields > .list-filter-actions-cell {
   grid-row: 1;
 }
 
-.list-filter-bar.is-collapsed:not(.is-compact)
-  .list-filter-fields
-  > .ant-form-item:nth-child(n + 10),
-.list-filter-bar.is-collapsed:not(.is-compact)
-  .list-filter-fields
-  > .list-filter-item:nth-child(n + 10) {
-  display: none !important;
-}
-
-.list-filter-bar.is-collapsed.is-compact .list-filter-fields > .ant-form-item:nth-child(n + 5),
-.list-filter-bar.is-collapsed.is-compact .list-filter-fields > .list-filter-item:nth-child(n + 5) {
+.list-filter-bar.is-collapsed .list-filter-fields > .ant-form-item:nth-child(n + 5),
+.list-filter-bar.is-collapsed .list-filter-fields > .list-filter-item:nth-child(n + 5) {
   display: none !important;
 }
 
@@ -230,13 +217,12 @@ const collapsible = computed(() => effectiveCount.value >= props.collapseCount)
     }
   }
 
-  .list-filter-bar.is-collapsed .list-filter-fields > .list-filter-actions-cell,
-  .list-filter-bar.is-collapsed.is-compact .list-filter-fields > .list-filter-actions-cell {
+  .list-filter-bar.is-collapsed .list-filter-fields > .list-filter-actions-cell {
     grid-row: 2;
   }
 
-  .list-filter-bar.is-collapsed .list-filter-fields > .ant-form-item:nth-child(n + 6),
-  .list-filter-bar.is-collapsed .list-filter-fields > .list-filter-item:nth-child(n + 6) {
+  .list-filter-bar.is-collapsed .list-filter-fields > .ant-form-item:nth-child(n + 5),
+  .list-filter-bar.is-collapsed .list-filter-fields > .list-filter-item:nth-child(n + 5) {
     display: none !important;
   }
 }

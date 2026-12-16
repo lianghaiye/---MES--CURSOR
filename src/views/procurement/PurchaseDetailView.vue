@@ -1,17 +1,5 @@
 <template>
   <div class="purchase-detail-page list-page">
-    <div class="view-tabs-bar">
-      <a-tabs
-        v-model:activeKey="pageViewTab"
-        class="view-tabs detail-tabs detail-tabs-pill detail-tabs-pill--nav-only"
-        :tab-bar-style="{ margin: 0 }"
-      >
-        <a-tab-pane key="list" tab="列表" />
-        <a-tab-pane key="operationLog" :tab="`操作日志 (${operationLogCount})`" />
-      </a-tabs>
-    </div>
-
-    <template v-if="pageViewTab === 'list'">
       <div class="filter-card">
         <a-form :model="filters" layout="inline" class="filter-form horizontal-form">
           <ListFilterBar
@@ -276,13 +264,6 @@
         :selected-count="selectedRowKeys.length"
         @export="doExport"
       />
-    </template>
-
-    <DetailOperationLogTab
-      v-else-if="pageViewTab === 'operationLog'"
-      :record="pageLogRecord"
-      doc-label="采购明细"
-    />
   </div>
 </template>
 
@@ -319,20 +300,9 @@ import {
 } from '@/utils/purchaseDetailLines'
 import { formatDateTimeMinute } from '@/utils/dateTimeDisplay'
 import { useTabs } from '@/composables/useTabs'
-import DetailOperationLogTab from '@/components/DetailOperationLogTab.vue'
-import {
-  getPageOperationLogRecord,
-  ensureDocumentOperationLogs,
-} from '@/utils/documentOperationLog'
 
 const router = useRouter()
 const { openTab } = useTabs()
-
-const pageViewTab = ref('list')
-const pageLogRecord = getPageOperationLogRecord('purchase-detail-list', { docLabel: '采购明细' })
-const operationLogCount = computed(
-  () => ensureDocumentOperationLogs(pageLogRecord, { docLabel: '采购明细' }).length,
-)
 
 const filters = reactive({
   orderNo: '',
@@ -540,14 +510,6 @@ function openPurchaseOrderDetail(record) {
 </script>
 
 <style scoped>
-.view-tabs-bar {
-  margin-bottom: 8px;
-  padding: 8px 12px;
-  background: #fff;
-  border-radius: 6px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-}
-
 .link-code:hover {
   text-decoration: underline;
 }

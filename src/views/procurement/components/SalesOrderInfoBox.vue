@@ -1,11 +1,10 @@
 <template>
   <div v-if="order" class="sales-order-info-box">
-    <div class="info-grid-row">
-      <div v-for="item in items" :key="item.key" class="info-grid-cell">
-        <span class="info-label">{{ item.label }}</span>
-        <span class="info-value">{{ item.value }}</span>
-      </div>
-    </div>
+    <span v-for="(item, idx) in items" :key="item.key" class="info-piece">
+      <template v-if="idx > 0"><span class="info-sep">/</span></template>
+      <span class="info-label">{{ item.label }}</span>
+      <span class="info-value">{{ item.value }}</span>
+    </span>
   </div>
 </template>
 
@@ -56,40 +55,43 @@ const items = computed(() => {
 
 <style lang="less" scoped>
 .sales-order-info-box {
-  width: 100%;
-  margin-top: 4px;
-  padding: 10px 12px;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 0;
+  margin-bottom: 0;
+  margin-left: auto;
+  padding: 1px 8px;
   background: #e6f4ff;
   border: 1px solid #91caff;
-  border-radius: 6px;
+  border-radius: 4px;
   box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0 2px;
+  line-height: 20px;
+  font-size: 12px;
+  min-height: 24px;
+}
 
-  .info-grid-row {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 8px 12px;
-  }
+.info-piece {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  white-space: nowrap;
+}
 
-  .info-grid-cell {
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
-    min-width: 0;
-    line-height: 22px;
-    font-size: 13px;
-  }
+.info-sep {
+  margin: 0 6px 0 4px;
+  color: rgba(0, 0, 0, 0.25);
+}
 
-  .info-label {
-    flex: 0 0 auto;
-    color: rgba(0, 0, 0, 0.45);
-    white-space: nowrap;
-  }
+.info-label {
+  color: rgba(0, 0, 0, 0.45);
+}
 
-  .info-value {
-    flex: 1;
-    min-width: 0;
-    color: rgba(0, 0, 0, 0.88);
-    word-break: break-all;
-  }
+.info-value {
+  color: rgba(0, 0, 0, 0.88);
 }
 </style>
