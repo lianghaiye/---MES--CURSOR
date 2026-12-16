@@ -182,6 +182,18 @@
             <span class="field-label">
               <UnorderedListOutlined />
               入库数量怎么填
+              <a-popover
+                trigger="click"
+                placement="bottomLeft"
+                :overlay-style="{ maxWidth: '360px' }"
+              >
+                <template #content>
+                  <div style="max-width: 340px; font-size: 13px; line-height: 1.6">
+                    {{ inboundEntryModeTip }}
+                  </div>
+                </template>
+                <InfoCircleOutlined class="field-tip-icon" @click.stop />
+              </a-popover>
             </span>
           </template>
           <a-radio-group
@@ -189,20 +201,8 @@
             :options="entryModeOpts"
             @change="onEntryModeChange"
           />
-          <div class="vl-tip">
-            采购单位（{{ purchaseUnitLabel }}）与库存单位（{{
-              stockUnitLabel
-            }}）不同：先填点收数量，再填入库数量。
-            <template v-if="showAreaShortcut">
-              库存单位为面积时，可用「长 × 宽」换算，也可直接填合计{{ stockUnitLabel }}。
-            </template>
-            <template v-if="isPieceManagedBarcode">
-              一物一码须按件填写，不支持「直接填合计」。确认入库后 1 个父批，件码为批次号+四位 SN。
-            </template>
-            <template v-else>
-              「直接填合计」只生成一个批次、无 SN。选「统一单件」或「逐件」时，同一物一码：1 个父批
-              + 四位 SN 件码。
-            </template>
+          <div class="convert-rate-hint">
+            {{ purchaseConvertRateText }}
           </div>
         </a-form-item>
 
@@ -215,10 +215,13 @@
           />
         </a-form-item>
 
-        <template v-if="isUniformMode && showAreaShortcut">
+        <div v-if="isUniformMode && showAreaShortcut" class="piece-list entry-panel">
+          <div class="piece-list-head">
+            <span>统一单件尺寸（单位：{{ draft.dimUnit || 'mm' }} → {{ stockUnitLabel }}）</span>
+          </div>
           <a-row :gutter="12">
             <a-col :span="8">
-              <a-form-item required>
+              <a-form-item required class="entry-panel-item">
                 <template #label>
                   <span class="field-label">长（{{ draft.dimUnit || 'mm' }}）</span>
                 </template>
@@ -235,7 +238,7 @@
               </a-form-item>
             </a-col>
             <a-col :span="8">
-              <a-form-item required>
+              <a-form-item required class="entry-panel-item">
                 <template #label>
                   <span class="field-label">宽（{{ draft.dimUnit || 'mm' }}）</span>
                 </template>
@@ -252,7 +255,7 @@
               </a-form-item>
             </a-col>
             <a-col :span="8">
-              <a-form-item required>
+              <a-form-item required class="entry-panel-item">
                 <template #label>
                   <span class="field-label">单件面积（{{ stockUnitLabel }}）</span>
                 </template>
@@ -268,43 +271,43 @@
               </a-form-item>
             </a-col>
           </a-row>
-        </template>
+        </div>
 
-        <a-form-item v-else-if="isUniformMode" required>
-          <template #label>
-            <span class="field-label">
-              <UnorderedListOutlined />
-              单件数量（{{ stockUnitLabel }}）
-            </span>
-          </template>
-          <a-input-number
-            v-model:value="draft.uniformValue"
-            :min="0.001"
-            :precision="4"
-            :formatter="inputNumberFormatter"
-            :parser="inputNumberParser"
-            placeholder="每件相同数量"
-            style="width: 100%"
-          />
-        </a-form-item>
+        <div v-else-if="isUniformMode" class="piece-list entry-panel">
+          <div class="piece-list-head">
+            <span>统一单件数量（单位：{{ stockUnitLabel }}）</span>
+          </div>
+          <a-form-item required class="entry-panel-item">
+            <a-input-number
+              v-model:value="draft.uniformValue"
+              :min="0.001"
+              :precision="4"
+              :formatter="inputNumberFormatter"
+              :parser="inputNumberParser"
+              placeholder="每件相同数量"
+              style="width: 100%"
+            />
+          </a-form-item>
+        </div>
 
-        <a-form-item v-else-if="isTotalMode" required>
-          <template #label>
-            <span class="field-label">
-              <UnorderedListOutlined />
-              {{ showAreaShortcut ? '合计面积' : '合计数量' }}（{{ stockUnitLabel }}）
+        <div v-else-if="isTotalMode" class="piece-list entry-panel">
+          <div class="piece-list-head">
+            <span>
+              {{ showAreaShortcut ? '合计面积' : '合计数量' }}（单位：{{ stockUnitLabel }}）
             </span>
-          </template>
-          <a-input-number
-            v-model:value="draft.totalValue"
-            :min="0.001"
-            :precision="4"
-            :formatter="inputNumberFormatter"
-            :parser="inputNumberParser"
-            placeholder="本次入库合计"
-            style="width: 100%"
-          />
-        </a-form-item>
+          </div>
+          <a-form-item required class="entry-panel-item">
+            <a-input-number
+              v-model:value="draft.totalValue"
+              :min="0.001"
+              :precision="4"
+              :formatter="inputNumberFormatter"
+              :parser="inputNumberParser"
+              placeholder="本次入库合计"
+              style="width: 100%"
+            />
+          </a-form-item>
+        </div>
 
         <div v-else-if="isPieceMode && showAreaShortcut" class="piece-list">
           <div class="piece-list-head">
@@ -375,12 +378,11 @@
 
         <div v-else-if="isPieceMode" class="piece-list">
           <div class="piece-list-head">
-            <span>逐件数量（单位：{{ stockUnitLabel }}）</span>
+            <span>逐件入库数量（单位：{{ stockUnitLabel }}）</span>
             <span class="piece-progress">
               已填 {{ pieceFilledCount }}/{{ pieceExpectedCount }}
             </span>
           </div>
-
           <div v-if="!pieceExpectedCount" class="vl-tip">
             请先填写点收数量（{{ purchaseUnitLabel }}）
           </div>
@@ -401,7 +403,7 @@
               <a-textarea
                 v-model:value="piecePasteText"
                 :rows="8"
-                :placeholder="`从 Excel 复制后粘贴，每行一个数值，或用逗号/空格分隔。\n共需 ${pieceExpectedCount} 个（单位：${stockUnitLabel}）`"
+                :placeholder="`从 Excel 复制后粘贴，每行一个数值，或用逗号/空格分隔。\n共需 ${pieceExpectedCount} 个入库数量（单位：${stockUnitLabel}）`"
               />
               <div class="piece-paste-bar">
                 <a-button type="primary" size="small" @click="applyPiecePaste">
@@ -413,13 +415,14 @@
 
             <div v-else class="piece-grid-panel">
               <div class="piece-quick-fill">
+                <span class="quick-fill-label">快捷填入库数量（{{ stockUnitLabel }}）</span>
                 <a-input-number
                   v-model:value="pieceQuickFill"
                   :min="0.001"
                   :precision="4"
                   :formatter="inputNumberFormatter"
                   :parser="inputNumberParser"
-                  placeholder="快捷填充值"
+                  :placeholder="`每件 ${stockUnitLabel}`"
                   style="width: 140px"
                 />
                 <a-button size="small" @click="fillEmptyPieces">填充未填项</a-button>
@@ -427,7 +430,7 @@
               </div>
               <div class="piece-grid">
                 <div v-for="idx in piecePageIndexes" :key="idx" class="piece-cell">
-                  <span class="piece-idx">{{ idx + 1 }}</span>
+                  <span class="piece-idx">第{{ idx + 1 }}件</span>
                   <a-input-number
                     v-model:value="pieceDraftList[idx]"
                     :min="0.001"
@@ -436,8 +439,9 @@
                     :parser="inputNumberParser"
                     size="small"
                     style="flex: 1"
-                    placeholder="数量"
+                    :placeholder="stockUnitLabel"
                   />
+                  <span class="piece-unit">{{ stockUnitLabel }}</span>
                 </div>
               </div>
               <div v-if="piecePageCount > 1" class="piece-pagination">
@@ -516,6 +520,7 @@ import {
   DollarOutlined,
   FileTextOutlined,
   HomeOutlined,
+  InfoCircleOutlined,
   UnorderedListOutlined,
 } from '@ant-design/icons-vue'
 import { getWarehouseSelectOptions, warehouseState } from '@/store/warehouseStore'
@@ -527,6 +532,7 @@ import {
 } from '@/utils/inboundLineHelpers'
 import InboundSettleQtyEditor from './InboundSettleQtyEditor.vue'
 import { hasSettleUnit } from '@/utils/settleUnit'
+import { resolvePurchaseConvertRate } from '@/utils/purchaseUomConvert'
 import { isPlateAreaMeasureEnabled } from '@/store/functionParamStore'
 import { materialInfoState } from '@/store/materialInfoStore'
 import {
@@ -676,6 +682,33 @@ const showAreaShortcut = computed(
 const entryModeOpts = computed(() =>
   getInboundEntryModeOptions(barcodeTypeLabel.value, { areaBased: showAreaShortcut.value }),
 )
+
+/** 采购→库存默认换算率（未配置显示 —） */
+const purchaseConvertRateText = computed(() => {
+  const mat = resolvedMaterial.value
+  const rate = resolvePurchaseConvertRate(mat || draft.value || {})
+  if (rate == null) return '默认换算率：—'
+  return `默认换算率：1 ${purchaseUnitLabel.value} = ${formatQty(rate)} ${stockUnitLabel.value}`
+})
+
+const inboundEntryModeTip = computed(() => {
+  const parts = [
+    `采购单位（${purchaseUnitLabel.value}）与库存单位（${stockUnitLabel.value}）不同：先填点收数量，再填入库数量。`,
+  ]
+  if (showAreaShortcut.value) {
+    parts.push(
+      `库存单位为面积时，可用「长 × 宽」换算，也可直接填合计${stockUnitLabel.value}。`,
+    )
+  }
+  if (isPieceManagedBarcode.value) {
+    parts.push('一物一码须按件填写，不支持「直接填合计」。确认入库后 1 个父批，件码为批次号+四位 SN。')
+  } else {
+    parts.push(
+      '「直接填合计」只生成一个批次、无 SN。选「统一单件」或「逐件」时，同一物一码：1 个父批 + 四位 SN 件码。',
+    )
+  }
+  return parts.join('')
+})
 
 /** 后台静默写入计量形态，界面不再让用户选 */
 function autoInboundMeasureMode(stockUnit, isVL) {
@@ -1061,6 +1094,32 @@ function handleOk() {
   margin-bottom: 12px;
 }
 
+.entry-panel {
+  margin-top: 8px;
+  margin-bottom: 8px;
+}
+
+.entry-panel-item {
+  margin-bottom: 0 !important;
+}
+
+.convert-rate-hint {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #1677ff;
+  line-height: 1.5;
+}
+
+.field-tip-icon {
+  color: rgba(0, 0, 0, 0.45);
+  font-size: 14px;
+  cursor: pointer;
+
+  &:hover {
+    color: #1677ff;
+  }
+}
+
 .vl-tip {
   margin-top: 6px;
   font-size: 12px;
@@ -1113,7 +1172,7 @@ function handleOk() {
 
 .piece-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px 10px;
   max-height: 280px;
   overflow: auto;
@@ -1128,11 +1187,24 @@ function handleOk() {
 }
 
 .piece-idx {
-  width: 22px;
+  width: 42px;
   flex-shrink: 0;
   font-size: 12px;
   text-align: right;
   color: rgba(0, 0, 0, 0.45);
+  white-space: nowrap;
+}
+
+.piece-unit {
+  flex-shrink: 0;
+  font-size: 12px;
+  color: rgba(0, 0, 0, 0.65);
+}
+
+.quick-fill-label {
+  font-size: 12px;
+  color: rgba(0, 0, 0, 0.65);
+  white-space: nowrap;
 }
 
 .piece-dim-grid {

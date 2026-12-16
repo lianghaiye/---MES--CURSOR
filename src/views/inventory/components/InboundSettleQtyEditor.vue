@@ -5,61 +5,69 @@
         <span class="field-label">
           <UnorderedListOutlined />
           结算数量怎么填
+          <a-popover
+            trigger="click"
+            placement="bottomLeft"
+            :overlay-style="{ maxWidth: '360px' }"
+          >
+            <template #content>
+              <div style="max-width: 340px; font-size: 13px; line-height: 1.6">
+                {{ settleEntryModeTip }}
+              </div>
+            </template>
+            <InfoCircleOutlined class="field-tip-icon" @click.stop />
+          </a-popover>
         </span>
       </template>
       <a-radio-group :value="mode" :options="modeOptions" @change="onModeChange" />
-      <div class="vl-tip">
-        结算单位（{{ settleUnit }}）与库存单位分开计。入库件数取{{ pieceCountLabel }}，当前
-        {{ pieceCount }}。统一单件：合计 = 单件结算数量 × 入库件数。逐件：合计 =
-        各件之和。直接填合计：只填这一行的合计。
+      <div class="convert-rate-hint">
+        {{ settleConvertRateText }}
       </div>
     </a-form-item>
 
-    <a-form-item v-if="mode === SETTLE_ENTRY_MODE.UNIFORM" required>
-      <template #label>
-        <span class="field-label">
-          <UnorderedListOutlined />
-          单件结算数量（{{ settleUnit }}）
-        </span>
-      </template>
-      <a-input-number
-        :value="line.settleUniformValue"
-        :min="0.0001"
-        :precision="4"
-        :formatter="inputNumberFormatter"
-        :parser="inputNumberParser"
-        placeholder="每件相同"
-        style="width: 100%"
-        @update:value="onUniformInput"
-      />
-    </a-form-item>
+    <div v-if="mode === SETTLE_ENTRY_MODE.UNIFORM" class="piece-list entry-panel">
+      <div class="piece-list-head">
+        <span>统一单件结算数量（单位：{{ settleUnit }}）</span>
+      </div>
+      <a-form-item required class="entry-panel-item">
+        <a-input-number
+          :value="line.settleUniformValue"
+          :min="0.0001"
+          :precision="4"
+          :formatter="inputNumberFormatter"
+          :parser="inputNumberParser"
+          placeholder="每件相同"
+          style="width: 100%"
+          @update:value="onUniformInput"
+        />
+      </a-form-item>
+    </div>
 
-    <a-form-item v-else-if="mode === SETTLE_ENTRY_MODE.TOTAL" required>
-      <template #label>
-        <span class="field-label">
-          <UnorderedListOutlined />
-          结算数量合计（{{ settleUnit }}）
-        </span>
-      </template>
-      <a-input-number
-        :value="line.settleQty"
-        :min="0.0001"
-        :precision="4"
-        :formatter="inputNumberFormatter"
-        :parser="inputNumberParser"
-        placeholder="本行合计"
-        style="width: 100%"
-        @update:value="onTotalInput"
-      />
-    </a-form-item>
+    <div v-else-if="mode === SETTLE_ENTRY_MODE.TOTAL" class="piece-list entry-panel">
+      <div class="piece-list-head">
+        <span>结算数量合计（单位：{{ settleUnit }}）</span>
+      </div>
+      <a-form-item required class="entry-panel-item">
+        <a-input-number
+          :value="line.settleQty"
+          :min="0.0001"
+          :precision="4"
+          :formatter="inputNumberFormatter"
+          :parser="inputNumberParser"
+          placeholder="本行合计"
+          style="width: 100%"
+          @update:value="onTotalInput"
+        />
+      </a-form-item>
+    </div>
 
     <div v-else class="piece-list">
       <div class="piece-list-head">
-        <span>逐件结算数量（{{ settleUnit }}）</span>
+        <span>逐件结算数量（单位：{{ settleUnit }}）</span>
         <span class="piece-progress">已填 {{ filledCount }}/{{ pieceCount }}</span>
       </div>
       <div v-if="!pieceCount" class="vl-tip">请先填写整数入库件数，或改用直接填合计</div>
-      <template v-else>
+      <template v-if="pieceCount">
         <a-radio-group
           v-model:value="pieceEditMode"
           size="small"
@@ -74,7 +82,7 @@
           <a-textarea
             v-model:value="pasteText"
             :rows="6"
-            :placeholder="`每行一个数值，共需 ${pieceCount} 个（${settleUnit}）`"
+            :placeholder="`每行一个数值，共需 ${pieceCount} 个结算数量（单位：${settleUnit}）`"
           />
           <div class="piece-paste-bar">
             <a-button type="primary" size="small" @click="applyPaste">应用粘贴内容</a-button>
@@ -83,11 +91,14 @@
         </div>
         <div v-else>
           <div class="piece-quick-fill">
+            <span class="quick-fill-label">快捷填结算数量（{{ settleUnit }}）</span>
             <a-input-number
               v-model:value="quickFill"
               :min="0.0001"
               :precision="4"
-              placeholder="快捷填充值"
+              :formatter="inputNumberFormatter"
+              :parser="inputNumberParser"
+              :placeholder="`每件 ${settleUnit}`"
               style="width: 140px"
             />
             <a-button size="small" @click="fillEmpty">填充未填项</a-button>
@@ -95,16 +106,19 @@
           </div>
           <div class="piece-grid">
             <div v-for="idx in pageIndexes" :key="idx" class="piece-cell">
-              <span class="piece-idx">{{ idx + 1 }}</span>
+              <span class="piece-idx">第{{ idx + 1 }}件</span>
               <a-input-number
                 :value="(line.settlePieceValues || [])[idx]"
                 :min="0.0001"
                 :precision="4"
+                :formatter="inputNumberFormatter"
+                :parser="inputNumberParser"
                 size="small"
                 style="flex: 1"
-                placeholder="数量"
+                :placeholder="settleUnit"
                 @update:value="(v) => onPieceInput(idx, v)"
               />
+              <span class="piece-unit">{{ settleUnit }}</span>
             </div>
           </div>
           <div v-if="pageCount > 1" class="piece-pagination">
@@ -130,7 +144,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
-import { UnorderedListOutlined } from '@ant-design/icons-vue'
+import { InfoCircleOutlined, UnorderedListOutlined } from '@ant-design/icons-vue'
 import { formatNumber, inputNumberFormatter, inputNumberParser } from '@/utils/numberFormat'
 import {
   SETTLE_ENTRY_MODE,
@@ -139,6 +153,7 @@ import {
   resolveInboundPieceCount,
   resolveSettleEntryMode,
 } from '@/utils/inboundLineHelpers'
+import { resolveSettleEstimateRate } from '@/utils/settleUnit'
 
 const props = defineProps({
   line: { type: Object, required: true },
@@ -159,6 +174,23 @@ const pieceCount = computed(() => resolveInboundPieceCount(props.line || {}))
 const pieceCountLabel = computed(() =>
   isInboundDualUnitLine(props.line || {}) ? '点收数量' : '入库数量',
 )
+
+const settleEntryModeTip = computed(
+  () =>
+    `结算单位（${settleUnit.value}）与库存单位分开计。入库件数取${pieceCountLabel.value}，当前 ${pieceCount.value}。统一单件：合计 = 单件结算数量 × 入库件数。逐件：合计 = 各件之和。直接填合计：只填这一行的合计。`,
+)
+
+/** 结算默认换算率（主数据 / 最近批次；未配置显示 —） */
+const settleConvertRateText = computed(() => {
+  const line = props.line || {}
+  const { rate, source } = resolveSettleEstimateRate(line)
+  if (rate == null) return '默认换算率：—'
+  const pieceUnit = isInboundDualUnitLine(line)
+    ? line.purchaseUnit || '件'
+    : line.unit || line.inventoryUnit || '件'
+  const srcHint = source === 'batch' ? '（最近批次）' : '（主数据）'
+  return `默认换算率：1 ${pieceUnit} = ${formatQty(rate)} ${settleUnit.value}${srcHint}`
+})
 
 const filledCount = computed(() => {
   const list = props.line?.settlePieceValues || []
@@ -334,8 +366,34 @@ watch(
   gap: 6px;
 }
 
+.field-tip-icon {
+  color: rgba(0, 0, 0, 0.45);
+  font-size: 14px;
+  cursor: pointer;
+
+  &:hover {
+    color: #1677ff;
+  }
+}
+
 .entry-mode-item {
   margin-bottom: 12px;
+}
+
+.entry-panel {
+  margin-top: 8px;
+  margin-bottom: 8px;
+}
+
+.entry-panel-item {
+  margin-bottom: 0 !important;
+}
+
+.convert-rate-hint {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #1677ff;
+  line-height: 1.5;
 }
 
 .vl-tip {
@@ -376,8 +434,15 @@ watch(
 .piece-quick-fill,
 .piece-paste-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+
+.quick-fill-label {
+  font-size: 12px;
+  color: rgba(0, 0, 0, 0.65);
+  white-space: nowrap;
 }
 
 .piece-grid {
@@ -389,12 +454,28 @@ watch(
 .piece-cell {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
+  min-width: 0;
+}
+
+.piece-unit {
+  flex-shrink: 0;
+  font-size: 12px;
+  color: rgba(0, 0, 0, 0.65);
 }
 
 .piece-idx {
-  width: 28px;
-  color: rgba(0, 0, 0, 0.45);
+  width: 42px;
+  flex-shrink: 0;
+  font-size: 12px;
   text-align: right;
+  color: rgba(0, 0, 0, 0.45);
+  white-space: nowrap;
+}
+
+.piece-pagination {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 10px;
 }
 </style>
