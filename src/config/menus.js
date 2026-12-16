@@ -2,8 +2,8 @@
 export const topModules = [
   { key: 'home', label: '首页', path: '/home' },
   { key: 'product-process', label: '产品工艺', path: '/product-process' },
-  { key: 'sales', label: '销售管理', path: '/sales' },
   { key: 'contracts', label: '合同管理', path: '/contracts' },
+  { key: 'sales', label: '销售管理', path: '/sales' },
   { key: 'planning', label: '计划排产', path: '/planning' },
   { key: 'production', label: '生产管理', path: '/production' },
   { key: 'report-management', label: '报工管理', path: '/report-management' },
