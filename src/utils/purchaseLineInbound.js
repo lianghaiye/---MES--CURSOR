@@ -108,8 +108,8 @@ export function calcPoLineAppliedOccupyQty(po, line) {
   return calcPoLineAppliedReceiptQty(po, line) + calcPoLinePendingInboundQty(po, line)
 }
 
-/** 已确认入库数量 */
-export function calcPoLineReceivedQty(po, line) {
+/** 已确认入库数量（未扣退货；毛入库） */
+export function calcPoLineGrossReceivedQty(po, line) {
   if (!line) return 0
   const fromField = Number(line.receivedQty) || 0
   let fromOrders = 0
@@ -119,7 +119,13 @@ export function calcPoLineReceivedQty(po, line) {
       if (lineIdMatches(li, line.id)) fromOrders += Number(li.qty) || 0
     })
   })
-  const raw = Math.max(fromField, fromOrders)
+  return Math.max(fromField, fromOrders)
+}
+
+/** 已确认入库数量（已扣已完成入库退货） */
+export function calcPoLineReceivedQty(po, line) {
+  if (!line) return 0
+  const raw = calcPoLineGrossReceivedQty(po, line)
   try {
     // eslint-disable-next-line global-require
     const { calcPoLineCompletedInboundReturnQty } = require('@/utils/orderReturnLines')

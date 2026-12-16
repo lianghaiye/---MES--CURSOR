@@ -144,6 +144,14 @@
                       </a-tooltip>
                     </span>
                   </template>
+                  <template v-else-if="column.key === 'settleQty'">
+                    <span class="col-title-with-tip">
+                      结算数量
+                      <a-tooltip :title="SETTLE_QTY_TOOLTIP">
+                        <InfoCircleOutlined class="col-tip-icon" />
+                      </a-tooltip>
+                    </span>
+                  </template>
                   <template v-else>{{ column.title }}</template>
                 </template>
                 <template #bodyCell="{ column, record: line, index }">
@@ -557,6 +565,7 @@ import { assemblyWorkOrderState } from '@/store/assemblyWorkOrderStore'
 import { getInboundOrdersByPurchaseOrder } from '@/store/inboundOrderStore'
 import {
   calcPoLineAppliedOccupyQty,
+  calcPoLineGrossReceivedQty,
   calcPoLineInboundSettleQty,
   calcPoLineInboundStatus,
   calcPoLineReceivedQty,
@@ -582,7 +591,15 @@ import { formatDateTimeMinute, resolveApprovalTime } from '@/utils/dateTimeDispl
 import { QC_TASK_RESULT } from '@/constants/qcTaskResult'
 import { getQcTaskRouteBundle } from '@/utils/qcTaskRoutes'
 import { qcTaskState } from '@/store/qcTaskStore'
-import { listReturnLinesForPurchaseOrder, calcPoLineReturnQty } from '@/utils/orderReturnLines'
+import {
+  listReturnLinesForPurchaseOrder,
+  calcPoLineReturnQty,
+  calcPoLineReturnSettleQty,
+} from '@/utils/orderReturnLines'
+
+/** 结算数量列头说明 */
+const SETTLE_QTY_TOOLTIP =
+  '有结算单位：入库结算量 − 退货结算量；无结算单位：入库件数 − 退货数量（采购/库存单位）'
 import { purchaseReceiptState } from '@/store/purchaseReceiptStore'
 import { purchaseReturnState } from '@/store/purchaseReturnStore'
 import { buildPoSettleTabRows, purchaseSettleState } from '@/store/purchaseSettleStore'
@@ -718,14 +735,9 @@ const lineColumns = [
     ellipsis: true,
   },
   { title: '入库数量', key: 'inboundQty', width: 120, align: 'right' },
-  { title: '结算数量', key: 'settleQty', width: 120, align: 'right' },
-  {
-    title: '已入账/结算数量',
-    key: 'accountedSettleQty',
-    width: 130,
-    align: 'right',
-  },
   { title: '退货数量', key: 'returnQty', width: 120, align: 'right' },
+  { title: '结算数量', key: 'settleQty', width: 120, align: 'right' },
+  { title: '入账数量', key: 'accountedSettleQty', width: 120, align: 'right' },
   { title: '入库质检要求', key: 'inboundQcRequirement', width: 110 },
   { title: '质检结果', key: 'qcResult', width: 100 },
   { title: '处理方案', key: 'treatmentPlan', width: 200, ellipsis: true },
@@ -988,19 +1000,43 @@ function lineEstimateSettleQtyText(line) {
   return formatQtyWithUnit(line.settleQty, unit)
 }
 
-function lineSettleQtyText(line) {
-  void relatedInboundOrders.value
-  const qty = calcPoLineInboundSettleQty(record.value, line)
-  const unit = resolvePoLineSettleUnit(record.value, line)
-  if (!(qty > 0) && !unit) return '—'
-  return formatQtyWithUnit(qty, unit)
+/** 行展示用采购/库存单位 */
+function lineInventoryUnit(line) {
+  return String(line?.unit || line?.purchaseUnit || line?.inventoryUnit || '').trim()
 }
 
+/**
+ * 结算数量：
+ * - 有结算单位 → 入库结算量 − 退货结算量
+ * - 无结算单位 → 毛入库件数 − 退货数量（采购/库存单位）
+ */
+function lineSettleQtyText(line) {
+  void relatedInboundOrders.value
+  void purchaseReturnState.returns
+  void purchaseReceiptState.receipts
+  void qcTaskState.tasks
+  const settleUnit = resolvePoLineSettleUnit(record.value, line)
+  if (settleUnit) {
+    const net = Math.max(
+      0,
+      calcPoLineInboundSettleQty(record.value, line) -
+        calcPoLineReturnSettleQty(record.value, line),
+    )
+    return formatQtyWithUnit(net, settleUnit)
+  }
+  const net = Math.max(
+    0,
+    calcPoLineGrossReceivedQty(record.value, line) - lineReturnQty(line),
+  )
+  return formatQtyWithUnit(net, lineInventoryUnit(line))
+}
+
+/** 入账数量：有结算单位用结算单位，否则用采购/库存单位 */
 function lineAccountedSettleQtyText(line) {
   void purchaseSettleState.settles
   const qty = calcPoLineAccountedSettleQty(line?.id, purchaseSettleState.settles)
-  const unit = resolvePoLineSettleUnit(record.value, line)
-  if (!(qty > 0) && !unit) return '—'
+  const settleUnit = resolvePoLineSettleUnit(record.value, line)
+  const unit = settleUnit || lineInventoryUnit(line)
   return formatQtyWithUnit(qty, unit)
 }
 

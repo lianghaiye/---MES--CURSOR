@@ -137,7 +137,7 @@ export function refreshAllPurchaseOrderAccountStatus(settles = []) {
 }
 
 /**
- * 采购明细「已入账/结算数量」：已进入草稿/对账中/已确认对账单的入库结算量累计（不含退货红冲、费用补差）
+ * 采购明细「入账数量」：已进入草稿/对账中/已确认对账单的入库结算量累计（不含退货红冲、费用补差）
  * 与可再扫量口径一致：草稿/对账中即占量，跨账期累加。
  */
 export function calcPoLineAccountedSettleQty(poLineId, settles = []) {
