@@ -2,10 +2,7 @@
  * 设备维保方案匹配 / 试算
  * 优先级：单设备 > 设备分类 > 全局（同层取最近更新）
  */
-import {
-  EQUIPMENT_PLAN_SCOPE_TYPE,
-  equipmentPlanMatchesDevice,
-} from '@/mock/equipmentPlanTemplate'
+import { EQUIPMENT_PLAN_SCOPE_TYPE, equipmentPlanMatchesDevice } from '@/mock/equipmentPlanTemplate'
 import { equipmentPlanTemplateState } from '@/store/equipmentPlanTemplateStore'
 import { getDeviceById, equipmentState } from '@/store/equipmentStore'
 

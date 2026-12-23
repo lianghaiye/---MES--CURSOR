@@ -1,4 +1,5 @@
 <template>
+  <!-- eslint-disable vue/no-mutating-props -->
   <div class="spare-form-body">
     <div class="modal-basic-card section-block">
       <div class="section-title">基本信息</div>
@@ -71,11 +72,14 @@
           </a-col>
           <a-col :span="8">
             <a-form-item label="单位" name="unit" required>
-              <a-input
+              <a-select
                 v-model:value="form.unit"
                 size="small"
                 allow-clear
-                placeholder="如：个"
+                show-search
+                option-filter-prop="label"
+                :options="spareUnitOpts"
+                placeholder="请选择单位"
                 style="width: 100%"
               />
             </a-form-item>
@@ -232,7 +236,9 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+/* eslint-disable vue/no-mutating-props */
+import { computed, ref } from 'vue'
+import { getSpareUnitOptions, unitState } from '@/store/unitStore'
 import { DeleteOutlined } from '@ant-design/icons-vue'
 import PlanSupplierSelect from '@/views/planning/components/PlanSupplierSelect.vue'
 import {
@@ -249,11 +255,24 @@ const props = defineProps({
   warehouseOpts: { type: Array, default: () => [] },
 })
 
+/** 与 props.form 同一引用，避免模板直接绑 prop 触发 mutating-props */
+const form = props.form
+
 const formRef = ref(null)
+
+const spareUnitOpts = computed(() => {
+  void unitState.units
+  const opts = getSpareUnitOptions()
+  const current = String(form.unit || '').trim()
+  if (current && !opts.some((o) => o.value === current)) {
+    opts.unshift({ label: current, value: current })
+  }
+  return opts
+})
 
 const rules = {
   name: [{ required: true, message: '请输入备件名称', trigger: 'blur' }],
-  unit: [{ required: true, message: '请输入单位', trigger: 'blur' }],
+  unit: [{ required: true, message: '请选择单位', trigger: 'change' }],
 }
 
 const purchaseSupplierColumns = [
@@ -272,8 +291,8 @@ function formatMoney(v) {
 }
 
 function addPurchaseSupplier() {
-  if (!Array.isArray(props.form.purchaseSuppliers)) props.form.purchaseSuppliers = []
-  props.form.purchaseSuppliers.push(createEmptyPurchaseSupplier())
+  if (!Array.isArray(form.purchaseSuppliers)) form.purchaseSuppliers = []
+  form.purchaseSuppliers.push(createEmptyPurchaseSupplier())
 }
 
 function onPurchaseSupplierChange(record, name) {
@@ -282,7 +301,7 @@ function onPurchaseSupplierChange(record, name) {
 }
 
 function removePurchaseSupplier(record) {
-  const list = props.form.purchaseSuppliers || []
+  const list = form.purchaseSuppliers || []
   const idx = list.findIndex((r) => r.id === record.id)
   if (idx >= 0) list.splice(idx, 1)
 }

@@ -4,7 +4,8 @@
     :title="title"
     :confirm-loading="saving"
     destroy-on-close
-    :width="mode === 'finish' ? 720 : 520"
+    :width="mode === 'finish' ? 860 : 520"
+    :ok-text="mode === 'finish' ? '确认' : '确定'"
     @ok="handleOk"
     @cancel="emit('update:open', false)"
   >
@@ -12,7 +13,7 @@
       <div class="meta">
         <div>{{ order.orderNo }} · {{ order.deviceCode }} {{ order.deviceName }}</div>
         <div>来源：{{ order.source }} · 状态：{{ order.status }}</div>
-        <div>故障：{{ order.faultDesc }}</div>
+        <div>故障：{{ order.faultDesc || '—' }}</div>
       </div>
 
       <a-form layout="inline" class="horizontal-form" style="width: 100%">
@@ -35,35 +36,37 @@
             <a-col :span="24">
               <a-form-item label="处理结果" required class="remark-item">
                 <div class="result-presets">
-                  <a-checkable-tag
-                    v-for="item in REPAIR_RESULT_PRESETS"
-                    :key="item"
-                    :checked="selectedResultPresets.includes(item)"
-                    @change="(checked) => toggleResultPreset(item, checked)"
+                  <a-button
+                    v-for="label in REPAIR_RESULT_PRESETS"
+                    :key="label"
+                    size="small"
+                    html-type="button"
+                    :type="selectedResults.includes(label) ? 'primary' : 'default'"
+                    @click="onToggleResult(label)"
                   >
-                    {{ item }}
-                  </a-checkable-tag>
+                    {{ label }}
+                  </a-button>
                 </div>
                 <a-textarea
                   v-model:value="result"
                   :rows="3"
                   size="small"
-                  placeholder="可点选上方常见处理情况，或自行填写"
+                  placeholder="可点选上方结果，也可直接填写"
                 />
               </a-form-item>
             </a-col>
             <a-col :span="24">
               <a-form-item label="备件消耗" class="remark-item">
                 <div class="spare-lines">
-                  <div v-for="(row, idx) in spareUsages" :key="row._key" class="spare-block">
+                  <div v-for="(row, idx) in spareUsages" :key="row._key" class="spare-line-block">
                     <div class="spare-line">
                       <SparePartSelect
                         v-model="row.ids"
                         size="small"
                         class="spare-pick"
+                        show-more
                         :mode-single="true"
-                        :show-more="true"
-                        placeholder="选择备件"
+                        placeholder="输入编码、名称或规格搜索"
                       />
                       <a-input-number
                         v-model:value="row.qty"
@@ -73,14 +76,14 @@
                         :precision="2"
                         placeholder="用量"
                       />
-                      <span class="spare-unit">{{ spareUnitOf(row) }}</span>
+                      <span class="spare-unit">{{ spareUnit(row) }}</span>
                       <a-button type="link" size="small" danger @click="removeSpareRow(idx)">
                         删除
                       </a-button>
                     </div>
-                    <div v-if="spareMetaOf(row)" class="spare-meta">
-                      <span>规格型号：{{ spareMetaOf(row).spec }}</span>
-                      <span>材质：{{ spareMetaOf(row).material }}</span>
+                    <div v-if="sparePartOf(row)" class="spare-meta">
+                      <span>规格型号：{{ spareSpec(row) }}</span>
+                      <span>材质：{{ spareMaterial(row) }}</span>
                     </div>
                   </div>
                   <a-button type="dashed" size="small" block @click="addSpareRow">
@@ -104,11 +107,7 @@
         </template>
         <template v-else>
           <p>确认验收通过？工单将变为「已完成」，设备状态恢复为「在用」。</p>
-          <a-checkbox
-            v-if="canRecheck"
-            v-model:checked="generateRecheck"
-            style="margin-top: 8px"
-          >
+          <a-checkbox v-if="canRecheck" v-model:checked="generateRecheck" style="margin-top: 8px">
             生成复检任务（写入今日点检/巡检任务列表）
           </a-checkbox>
           <div v-if="canRecheck" class="recheck-hint">
@@ -123,14 +122,16 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
-import { REPAIR_RESULT_PRESETS } from '@/constants/equipmentRepairPresets'
 import { acceptRepairOrder, dispatchRepairOrder, finishRepairOrder } from '@/store/equipmentStore'
-import {
-  getEquipmentSparePartById,
-  resolveSpareDisplayText,
-} from '@/store/equipmentSparePartStore'
+import { getEquipmentSparePartById, resolveSpareDisplayText } from '@/store/equipmentSparePartStore'
+import { formatSpareUsageLine } from '@/mock/equipmentSpareParts'
 import SparePartSelect from '@/views/equipment/spare-parts/components/SparePartSelect.vue'
 import WorkOrderOwnerSelect from '@/views/production/components/WorkOrderOwnerSelect.vue'
+import {
+  REPAIR_RESULT_PRESETS,
+  detectRepairResultPresets,
+  toggleRepairResultPreset,
+} from '@/mock/repairResultPresets'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -142,50 +143,10 @@ const emit = defineEmits(['update:open', 'saved'])
 const saving = ref(false)
 const handlers = ref([])
 const result = ref('')
-/** 完工点选的常见处理项（与自由填写的处理结果分开存） */
-const selectedResultPresets = ref([])
+const selectedResults = ref([])
 const spareUsages = ref([])
 const remark = ref('')
 const generateRecheck = ref(true)
-
-const presetSet = new Set(REPAIR_RESULT_PRESETS)
-
-function splitResultParts(text) {
-  return String(text || '')
-    .split(/[；;]+/)
-    .map((s) => s.trim())
-    .filter(Boolean)
-}
-
-/** 兼容旧数据：从 result 文本里拆出曾拼入的快捷项 */
-function hydrateResultPresets(order) {
-  const saved = Array.isArray(order?.resultPresets)
-    ? order.resultPresets.map((s) => String(s || '').trim()).filter((s) => presetSet.has(s))
-    : []
-  if (saved.length) return saved
-  return splitResultParts(order?.result).filter((p) => presetSet.has(p))
-}
-
-function freeResultText(order, presets) {
-  const raw = String(order?.result || '').trim()
-  if (!raw) return ''
-  if (Array.isArray(order?.resultPresets) && order.resultPresets.length) return raw
-  const presetHit = new Set(presets)
-  return splitResultParts(raw)
-    .filter((p) => !presetHit.has(p))
-    .join('；')
-}
-
-function toggleResultPreset(item, checked) {
-  const list = selectedResultPresets.value.slice()
-  const idx = list.indexOf(item)
-  if (checked) {
-    if (idx < 0) list.push(item)
-  } else if (idx >= 0) {
-    list.splice(idx, 1)
-  }
-  selectedResultPresets.value = list
-}
 
 function splitNames(text) {
   return String(text || '')
@@ -203,36 +164,42 @@ function newSpareRow(sparePartId = '', qty = 1) {
   }
 }
 
+function sparePartOf(row) {
+  const id = Array.isArray(row?.ids) ? row.ids[0] : ''
+  if (!id) return null
+  return getEquipmentSparePartById(id)
+}
+
+function spareUnit(row) {
+  return sparePartOf(row)?.unit || ''
+}
+
+function spareSpec(row) {
+  const spec = sparePartOf(row)?.spec
+  return spec != null && String(spec).trim() !== '' ? String(spec) : '—'
+}
+
+function spareMaterial(row) {
+  const material = sparePartOf(row)?.material
+  return material != null && String(material).trim() !== '' ? String(material) : '—'
+}
+
+function onToggleResult(label) {
+  const next = toggleRepairResultPreset(result.value, label, selectedResults.value)
+  result.value = next.text
+  selectedResults.value = next.selected
+}
+
+watch(result, (text) => {
+  selectedResults.value = detectRepairResultPresets(text)
+})
+
 function addSpareRow() {
   spareUsages.value.push(newSpareRow())
 }
 
 function removeSpareRow(idx) {
   spareUsages.value.splice(idx, 1)
-}
-
-function sparePartOf(row) {
-  const id = Array.isArray(row?.ids) ? row.ids[0] : ''
-  return id ? getEquipmentSparePartById(id) : null
-}
-
-function spareUnitOf(row) {
-  const part = sparePartOf(row)
-  const unit = String(part?.unit || '').trim()
-  return unit || '—'
-}
-
-function spareMetaOf(row) {
-  const part = sparePartOf(row)
-  if (!part) return null
-  const display = (v) => {
-    const s = String(v || '').trim()
-    return s || '—'
-  }
-  return {
-    spec: display(part.spec),
-    material: display(part.material),
-  }
 }
 
 const title = computed(() => {
@@ -251,9 +218,7 @@ watch(
   ([open]) => {
     if (!open) return
     handlers.value = splitNames(props.order?.handler)
-    const presets = hydrateResultPresets(props.order)
-    selectedResultPresets.value = presets
-    result.value = freeResultText(props.order, presets)
+    result.value = props.order?.result || ''
     remark.value = props.order?.remark || ''
     generateRecheck.value = canRecheck.value
     const usages = Array.isArray(props.order?.spareUsages) ? props.order.spareUsages : []
@@ -275,20 +240,22 @@ function buildSparePayload() {
       if (!id) return null
       const part = getEquipmentSparePartById(id)
       const name = part?.name || resolveSpareDisplayText([id], '') || id
+      const unit = part?.unit || ''
+      const spec = part?.spec || ''
+      const material = part?.material || ''
       const qty = row.qty != null && row.qty !== '' ? Number(row.qty) : null
       return {
         sparePartId: id,
         name,
-        code: part?.code || '',
-        spec: part?.spec || '',
-        material: part?.material || '',
-        unit: part?.unit || '',
+        unit,
+        spec,
+        material,
         qty: Number.isFinite(qty) ? qty : null,
       }
     })
     .filter(Boolean)
   const snap = rows
-    .map((r) => (r.qty != null ? `${r.name}×${r.qty}` : r.name))
+    .map((r) => formatSpareUsageLine(r))
     .filter(Boolean)
     .join('；')
   return { spareUsages: rows, spareParts: snap }
@@ -306,14 +273,6 @@ async function handleOk() {
       }
       res = dispatchRepairOrder(props.order.id, names.join('、'))
     } else if (props.mode === 'finish') {
-      const presets = (selectedResultPresets.value || [])
-        .map((s) => String(s || '').trim())
-        .filter((s) => presetSet.has(s))
-      const resultText = String(result.value || '').trim()
-      if (!presets.length && !resultText) {
-        message.warning('请点选处理结果项或填写处理结果')
-        return
-      }
       const bad = (spareUsages.value || []).find((row) => {
         const id = Array.isArray(row.ids) ? row.ids[0] : ''
         if (!id) return false
@@ -325,8 +284,7 @@ async function handleOk() {
       }
       const spare = buildSparePayload()
       res = finishRepairOrder(props.order.id, {
-        resultPresets: presets,
-        result: resultText,
+        result: result.value,
         spareUsages: spare.spareUsages,
         spareParts: spare.spareParts,
         remark: remark.value,
@@ -367,33 +325,19 @@ async function handleOk() {
   color: rgba(0, 0, 0, 0.65);
   font-size: 13px;
 }
-.result-presets {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 8px;
-  width: 100%;
-}
-.result-presets :deep(.ant-tag) {
-  margin-inline-end: 0;
-  cursor: pointer;
-  user-select: none;
-  background: #fff;
-  border: 1px dashed #d9d9d9;
-  color: rgba(0, 0, 0, 0.88);
-}
-.result-presets :deep(.ant-tag-checkable-checked) {
-  background: #1677ff;
-  border: 1px solid #1677ff;
-  color: #fff;
-}
 .spare-lines {
   width: 100%;
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
-.spare-block {
+.result-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.spare-line-block {
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -408,22 +352,21 @@ async function handleOk() {
   min-width: 0;
 }
 .spare-qty {
-  width: 100px;
+  width: 96px;
 }
 .spare-unit {
-  min-width: 28px;
+  flex: 0 0 36px;
   color: #4e5969;
-  font-size: 13px;
-  flex-shrink: 0;
+  font-size: 14px;
+  line-height: 32px;
 }
 .spare-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px 20px;
-  padding-left: 2px;
-  font-size: 12px;
+  gap: 4px 16px;
+  font-size: 13px;
+  line-height: 22px;
   color: #4e5969;
-  line-height: 20px;
 }
 .recheck-hint {
   margin-top: 6px;

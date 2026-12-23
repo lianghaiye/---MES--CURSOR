@@ -67,14 +67,6 @@
                 />
               </a-form-item>
             </template>
-            <template #deviceId>
-              <a-form-item label="设备名称">
-                <EquipmentDeviceSearchSelect
-                  v-model="filters.deviceId"
-                  placeholder="请选择设备名称"
-                />
-              </a-form-item>
-            </template>
             <template #taskSource>
               <a-form-item label="任务来源">
                 <a-select
@@ -125,13 +117,8 @@
           <PlusOutlined />
           新增任务
         </a-button>
-        <a-button size="small" @click="scheduleOpen = true">添加定时任务</a-button>
-        <a-button
-          danger
-          size="small"
-          :disabled="!selectedOrderIds.length"
-          @click="handleBatchVoid"
-        >
+        <a-button size="small" @click="openScheduleCreate">添加定时任务</a-button>
+        <a-button danger size="small" :disabled="!selectedOrderIds.length" @click="handleBatchVoid">
           作废{{ selectedOrderIds.length ? ` (${selectedOrderIds.length})` : '' }}
         </a-button>
       </a-space>
@@ -170,7 +157,9 @@
           </template>
           <template v-else-if="column.key === 'sheetConclusion'">
             <template v-if="sheetConclusionText(record) === '—'">—</template>
-            <a-tag v-else :color="sheetConclusionColor(record)">{{ sheetConclusionText(record) }}</a-tag>
+            <a-tag v-else class="conclusion-tag" :color="sheetConclusionColor(record)">{{
+              sheetConclusionText(record)
+            }}</a-tag>
           </template>
           <template v-else-if="column.key === 'deviceStatus'">
             <a-tag v-if="record.deviceStatus" :color="deviceStatusColor(record.deviceStatus)">
@@ -194,13 +183,7 @@
           </template>
           <template v-else-if="column.key === 'repairOrderNo'">
             <template v-if="repairNoOf(record) === '—'">—</template>
-            <a-button
-              v-else
-              type="link"
-              size="small"
-              class="link-code"
-              @click="openRepair(record)"
-            >
+            <a-button v-else type="link" size="small" class="link-code" @click="openRepair(record)">
               {{ repairNoOf(record) }}
             </a-button>
           </template>
@@ -274,11 +257,6 @@
       </div>
     </div>
 
-    <ScheduleFormModal
-      v-model:open="scheduleOpen"
-      :default-kind="scheduleDefaultKind"
-      @saved="onScheduleSaved"
-    />
     <EquipmentOrderHeaderEditModal
       v-model:open="editOpen"
       kind="check"
@@ -334,9 +312,7 @@ import {
   voidCheckOrder,
   voidCheckOrderLine,
 } from '@/store/equipmentStore'
-import ScheduleFormModal from './ScheduleFormModal.vue'
 import EquipmentOrderHeaderEditModal from './EquipmentOrderHeaderEditModal.vue'
-import EquipmentDeviceSearchSelect from './EquipmentDeviceSearchSelect.vue'
 
 const props = defineProps({
   /** 点检 | 巡检 */
@@ -361,7 +337,6 @@ const filters = reactive({
   lineStatus: undefined,
   sheetConclusion: undefined,
   planDate: undefined,
-  deviceId: '',
   taskSource: undefined,
   creator: '',
   createdAtRange: undefined,
@@ -373,7 +348,6 @@ const filterFieldDefs = [
   { key: 'lineStatus', label: '执行状态', defaultVisible: true, clearTo: undefined },
   { key: 'sheetConclusion', label: '任务结论', defaultVisible: true, clearTo: undefined },
   { key: 'planDate', label: '计划日期', defaultVisible: true, clearTo: undefined },
-  { key: 'deviceId', label: '设备名称', defaultVisible: true, clearTo: '' },
   { key: 'taskSource', label: '任务来源', defaultVisible: true, clearTo: undefined },
   { key: 'creator', label: '创建人', defaultVisible: true, clearTo: '' },
   { key: 'createdAtRange', label: '创建时间', defaultVisible: true, clearTo: undefined },
@@ -391,7 +365,6 @@ const {
 
 const applied = ref({ ...filters })
 const tick = ref(0)
-const scheduleOpen = ref(false)
 const pagination = reactive({ current: 1, pageSize: 10 })
 
 const scheduleDefaultKind = computed(() =>
@@ -417,7 +390,7 @@ const ORDER_MERGE_KEYS = new Set([
 const baseColumns = [
   { title: '序号', key: 'index', width: 56, align: 'center', fixed: 'left' },
   { title: '状态', key: 'orderStatus', width: 96 },
-  { title: '工单号', key: 'orderNo', width: 150 },
+  { title: '任务单号', key: 'orderNo', width: 150 },
   { title: '计划日期', key: 'planDate', dataIndex: 'planDate', width: 110 },
   { title: '派工', key: 'assignText', dataIndex: 'assignText', width: 110, ellipsis: true },
   ...(props.bizLabel === '巡检'
@@ -428,7 +401,12 @@ const baseColumns = [
       ]
     : []),
   { title: '执行状态', key: 'lineStatus', width: 96 },
-  { title: '点巡结论', key: 'sheetConclusion', width: 120 },
+  {
+    title: '点巡结论',
+    key: 'sheetConclusion',
+    width: 180,
+    customCell: () => ({ class: 'conclusion-cell' }),
+  },
   { title: '设备名称', dataIndex: 'deviceName', width: 130, ellipsis: true },
   { title: '设备编码', dataIndex: 'deviceCode', width: 120 },
   { title: '设备类别', dataIndex: 'deviceCategory', width: 110, ellipsis: true },
@@ -503,10 +481,7 @@ const selectedOrderIds = computed(() => {
   const ids = new Set()
   selectedRowKeys.value.forEach((key) => {
     const row = sortedList.value.find((r) => r.id === key)
-    if (
-      row?.orderId &&
-      row.orderStatus === EQUIPMENT_ORDER_STATUS.PENDING
-    ) {
+    if (row?.orderId && row.orderStatus === EQUIPMENT_ORDER_STATUS.PENDING) {
       ids.add(row.orderId)
     }
   })
@@ -629,7 +604,6 @@ function handleReset() {
   filters.lineStatus = undefined
   filters.sheetConclusion = undefined
   filters.planDate = undefined
-  filters.deviceId = ''
   filters.taskSource = undefined
   filters.creator = ''
   filters.createdAtRange = undefined
@@ -698,6 +672,18 @@ function handleCreate() {
     return
   }
   openCreateTab(router, openTab, { path: page.newPath, title: page.title })
+}
+
+function openScheduleCreate() {
+  openCreateTab(router, openTab, {
+    path: '/equipment/schedules/new',
+    title: '新增定时任务',
+    query: {
+      kind: scheduleDefaultKind.value,
+      returnTo: listPath.value,
+      returnTitle: isPatrol.value ? '巡检任务' : '点检任务',
+    },
+  })
 }
 
 function openOrderDetail(record) {
@@ -772,9 +758,7 @@ function handleCreateRepair(record) {
 function handleVoidLine(record) {
   const wholeOrder = canEditOrder(record)
   Modal.confirm({
-    title: wholeOrder
-      ? `作废整单${props.bizLabel}？`
-      : `作废该${props.bizLabel}明细？`,
+    title: wholeOrder ? `作废整单${props.bizLabel}？` : `作废该${props.bizLabel}明细？`,
     content: wholeOrder
       ? '将作废本单全部待执行明细，作废后不可再执行。'
       : '作废后不可再执行，确认作废？',
@@ -782,28 +766,15 @@ function handleVoidLine(record) {
     okType: 'danger',
     cancelText: '取消',
     onOk() {
-      const res = wholeOrder
-        ? voidCheckOrder(record.orderId)
-        : voidCheckOrderLine(record.id)
+      const res = wholeOrder ? voidCheckOrder(record.orderId) : voidCheckOrderLine(record.id)
       if (!res.ok) {
         message.warning(res.message || '作废失败')
         return Promise.reject()
       }
-      message.success(
-        wholeOrder ? `已整单作废（${res.voidedCount || 0} 项）` : '已作废',
-      )
+      message.success(wholeOrder ? `已整单作废（${res.voidedCount || 0} 项）` : '已作废')
       tick.value += 1
     },
   })
-}
-
-function onSaved() {
-  tick.value += 1
-}
-
-function onScheduleSaved() {
-  message.success('定时任务已保存')
-  tick.value += 1
 }
 </script>
 
@@ -812,6 +783,17 @@ function onScheduleSaved() {
 .link-code {
   padding: 0;
   height: auto;
+}
+:deep(td.conclusion-cell) {
+  overflow: hidden;
+}
+.conclusion-tag {
+  max-width: 100%;
+  height: auto;
+  margin-inline-end: 0;
+  white-space: normal;
+  line-height: 20px;
+  vertical-align: top;
 }
 .action-empty {
   color: #c9cdd4;

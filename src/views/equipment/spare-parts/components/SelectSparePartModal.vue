@@ -16,7 +16,7 @@
               v-model:value="filters.keyword"
               allow-clear
               size="small"
-              placeholder="编码 / 名称 / 规格 / 材质"
+              placeholder="编码 / 名称 / 规格"
               @press-enter="handleSearch"
             />
           </a-form-item>
@@ -129,8 +129,8 @@ import { listSpareCategorySelectOptions } from '@/store/equipmentSpareCategorySt
 const props = defineProps({
   open: { type: Boolean, default: false },
   selectedIds: { type: Array, default: () => [] },
-  /** false = 单选（维修消耗等） */
-  multiple: { type: Boolean, default: true },
+  /** 单选：一行消耗只选一个备件 */
+  single: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['update:open', 'confirm'])
@@ -176,10 +176,6 @@ const pagedList = computed(() => {
 })
 
 function syncSelectionFromKeys(keys, rows = []) {
-  let nextKeys = (keys || []).filter(Boolean)
-  if (!props.multiple && nextKeys.length > 1) {
-    nextKeys = [nextKeys[nextKeys.length - 1]]
-  }
   const map = new Map()
   selectedRows.value.forEach((r) => {
     if (r?.id) map.set(r.id, r)
@@ -187,26 +183,33 @@ function syncSelectionFromKeys(keys, rows = []) {
   ;(rows || []).forEach((r) => {
     if (r?.id) map.set(r.id, r)
   })
-  nextKeys.forEach((id) => {
+  keys.forEach((id) => {
     if (!map.has(id)) {
       const hit = getEquipmentSparePartById(id)
       if (hit) map.set(id, hit)
     }
   })
-  selectedRowKeys.value = nextKeys
-  selectedRows.value = nextKeys.map((id) => map.get(id)).filter(Boolean)
+  selectedRowKeys.value = keys.filter(Boolean)
+  selectedRows.value = keys.map((id) => map.get(id)).filter(Boolean)
 }
 
 const rowSelection = computed(() => ({
-  type: props.multiple ? 'checkbox' : 'radio',
+  type: props.single ? 'radio' : 'checkbox',
   selectedRowKeys: selectedRowKeys.value,
   preserveSelectedRowKeys: true,
-  onChange: (keys, rows) => syncSelectionFromKeys(keys, rows),
+  onChange: (keys, rows) => {
+    if (props.single) {
+      const key = keys[keys.length - 1]
+      syncSelectionFromKeys(key ? [key] : [], rows)
+      return
+    }
+    syncSelectionFromKeys(keys, rows)
+  },
 }))
 
 function toggleRow(record) {
   const key = record.id
-  if (!props.multiple) {
+  if (props.single) {
     syncSelectionFromKeys([key], [record])
     return
   }

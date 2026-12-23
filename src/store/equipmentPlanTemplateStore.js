@@ -50,11 +50,7 @@ export const equipmentPlanTemplateState = reactive({
 
 export function ensureEquipmentPlanTemplateSeed() {
   if (!equipmentPlanTemplateState.templates.length) {
-    equipmentPlanTemplateState.templates.splice(
-      0,
-      0,
-      ...cloneEquipmentPlanTemplates(),
-    )
+    equipmentPlanTemplateState.templates.splice(0, 0, ...cloneEquipmentPlanTemplates())
     try {
       localStorage.setItem(SEED_KEY, SEED_VERSION)
     } catch {

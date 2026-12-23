@@ -57,10 +57,15 @@
             </a-tag>
           </template>
           <template v-else-if="column.key === 'sheetConclusion'">
-            <template v-if="!record.sheetConclusion && record.status === INSPECTION_TASK_STATUS.PENDING">
+            <template
+              v-if="!record.sheetConclusion && record.status === INSPECTION_TASK_STATUS.PENDING"
+            >
               —
             </template>
-            <a-tag v-else-if="record.sheetConclusion" :color="conclusionColor(record.sheetConclusion)">
+            <a-tag
+              v-else-if="record.sheetConclusion"
+              :color="conclusionColor(record.sheetConclusion)"
+            >
               {{ record.sheetConclusion }}
             </a-tag>
             <template v-else>—</template>
@@ -79,6 +84,7 @@
           </template>
         </template>
       </a-table>
+      <EquipmentOperationLogCard :record="order" />
     </template>
   </a-drawer>
 </template>
@@ -97,6 +103,7 @@ import {
   displayEquipmentOrderStatus,
 } from '@/mock/equipmentSeed'
 import { getCheckOrderById } from '@/store/equipmentStore'
+import EquipmentOperationLogCard from './EquipmentOperationLogCard.vue'
 
 const props = defineProps({
   open: { type: Boolean, default: false },

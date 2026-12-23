@@ -54,9 +54,7 @@ export function getCheckItemJudgeMeta(item = {}) {
       .map((v) => String(v || '').trim())
       .filter(Boolean)
     if (!labels.length && Array.isArray(item.optionRows)) {
-      labels = item.optionRows
-        .map((r) => String(r?.value || '').trim())
-        .filter(Boolean)
+      labels = item.optionRows.map((r) => String(r?.value || '').trim()).filter(Boolean)
     }
     if (!labels.length) {
       labels = ['正常', '异常']

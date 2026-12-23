@@ -20,20 +20,10 @@
               <a-tag :color="isPatrol ? 'cyan' : 'blue'">{{ bizLabel }}</a-tag>
             </div>
             <a-space :size="8">
-              <a-button
-                v-if="canEditHeader"
-                type="primary"
-                size="small"
-                @click="editOpen = true"
-              >
+              <a-button v-if="canEditHeader" type="primary" size="small" @click="editOpen = true">
                 编辑
               </a-button>
-              <a-button
-                v-if="canVoidOrder"
-                danger
-                size="small"
-                @click="handleVoidOrder"
-              >
+              <a-button v-if="canVoidOrder" danger size="small" @click="handleVoidOrder">
                 整单作废
               </a-button>
               <a-button size="small" @click="handleBack">返回列表</a-button>
@@ -46,7 +36,7 @@
             >
               <a-tab-pane key="overview" tab="概览" />
               <a-tab-pane v-if="isPatrol" key="route" :tab="`路线执行 (${lines.length})`" />
-              <a-tab-pane key="operationLog" :tab="`操作日志 (${operationLogCount})`" />
+              <a-tab-pane key="logs" :tab="`操作日志 (${operationLogCount})`" />
             </a-tabs>
           </div>
         </div>
@@ -131,6 +121,14 @@
                         <span class="device-name">{{ stop.deviceName || '' }}</span>
                       </div>
                       <a-space :size="6" wrap>
+                        <a-button
+                          v-if="canExecuteLine(stop.line)"
+                          type="primary"
+                          size="small"
+                          @click="openExecute(stop.line)"
+                        >
+                          执行
+                        </a-button>
                         <a-tag :color="stop.requireCheckItems ? 'blue' : 'default'">
                           {{ stop.requireCheckItems ? '填表' : '打卡' }}
                         </a-tag>
@@ -144,14 +142,6 @@
                         >
                           {{ stop.conclusion }}
                         </a-tag>
-                        <a-button
-                          v-if="stop.status === INSPECTION_TASK_STATUS.PENDING"
-                          type="primary"
-                          size="small"
-                          @click="openExecuteLine(stop.line)"
-                        >
-                          执行
-                        </a-button>
                       </a-space>
                     </div>
                     <div class="timeline-meta">
@@ -217,14 +207,6 @@
                   <span class="muted">方案：{{ display(line.standardName) }}</span>
                   <span class="muted">执行人：{{ display(line.executor) }}</span>
                   <span class="muted">执行时间：{{ display(line.executedAt) }}</span>
-                  <a-button
-                    v-if="line.status === INSPECTION_TASK_STATUS.PENDING"
-                    type="primary"
-                    size="small"
-                    @click="openExecuteLine(line)"
-                  >
-                    执行
-                  </a-button>
                 </a-space>
               </div>
 
@@ -314,6 +296,16 @@
             :key="line.id"
             :title="lineSectionTitle(line, idx)"
           >
+            <template #actions>
+              <a-button
+                v-if="canExecuteLine(line)"
+                type="primary"
+                size="small"
+                @click="openExecute(line)"
+              >
+                执行
+              </a-button>
+            </template>
             <div class="line-summary">
               <a-space :size="8" wrap>
                 <a-tag :color="lineStatusColor(line.status)">
@@ -325,23 +317,12 @@
                 >
                   {{ sheetConclusionOf(line) }}
                 </a-tag>
-                <a-tag
-                  v-if="line.routeId"
-                  :color="line.requireCheckItems ? 'blue' : 'default'"
-                >
+                <a-tag v-if="line.routeId" :color="line.requireCheckItems ? 'blue' : 'default'">
                   {{ line.requireCheckItems ? '必填检查项·填表' : '打卡型' }}
                 </a-tag>
                 <span class="muted">方案：{{ display(line.standardName) }}</span>
                 <span class="muted">执行人：{{ display(line.executor) }}</span>
                 <span class="muted">执行时间：{{ display(line.executedAt) }}</span>
-                <a-button
-                  v-if="line.status === INSPECTION_TASK_STATUS.PENDING"
-                  type="primary"
-                  size="small"
-                  @click="openExecuteLine(line)"
-                >
-                  执行
-                </a-button>
               </a-space>
             </div>
 
@@ -453,11 +434,10 @@
             </template>
           </DetailSectionCard>
         </template>
-
-        <DetailOperationLogTab
-          v-if="activeTab === 'operationLog'"
+        <EquipmentOperationLogCard
+          v-else-if="activeTab === 'logs'"
           :record="order"
-          :doc-label="`${bizLabel}单`"
+          title="操作日志"
         />
       </template>
     </a-spin>
@@ -476,13 +456,13 @@ export default { name: 'CheckOrderDetailView' }
 </script>
 
 <script setup>
-import { computed, onActivated, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Empty, Modal, message } from 'ant-design-vue'
 import { ArrowLeftOutlined } from '@ant-design/icons-vue'
 import DetailSectionCard from '@/components/DetailSectionCard.vue'
-import DetailOperationLogTab from '@/components/DetailOperationLogTab.vue'
-import { ensureDocumentOperationLogs } from '@/utils/documentOperationLog'
+import EquipmentOperationLogCard from './components/EquipmentOperationLogCard.vue'
+import { ensureEquipmentTemplateOperationLogs } from '@/utils/equipmentTemplateOperationLog'
 import { useTabs } from '@/composables/useTabs'
 import {
   CHECK_ITEM_CONCLUSION,
@@ -511,19 +491,13 @@ const loading = ref(true)
 const order = ref(null)
 const activeTab = ref('overview')
 const editOpen = ref(false)
+const operationLogCount = computed(() => ensureEquipmentTemplateOperationLogs(order.value).length)
 
-const canEditHeader = computed(
-  () => order.value?.status === EQUIPMENT_ORDER_STATUS.PENDING,
-)
-const canVoidOrder = computed(
-  () => order.value?.status === EQUIPMENT_ORDER_STATUS.PENDING,
-)
+const canEditHeader = computed(() => order.value?.status === EQUIPMENT_ORDER_STATUS.PENDING)
+const canVoidOrder = computed(() => order.value?.status === EQUIPMENT_ORDER_STATUS.PENDING)
 
 const bizLabel = computed(() => String(route.meta?.bizLabel || '点检'))
 const isPatrol = computed(() => bizLabel.value === '巡检')
-const operationLogCount = computed(
-  () => ensureDocumentOperationLogs(order.value, { docLabel: `${bizLabel.value}单` }).length,
-)
 const listPath = computed(() =>
   isPatrol.value ? '/equipment/patrol-tasks' : '/equipment/inspection-tasks',
 )
@@ -531,9 +505,7 @@ const listPath = computed(() =>
 const lines = computed(() => {
   const list = order.value?.lines || []
   if (!isPatrol.value) return list
-  return list
-    .slice()
-    .sort((a, b) => (Number(a.routeStopSeq) || 0) - (Number(b.routeStopSeq) || 0))
+  return list.slice().sort((a, b) => (Number(a.routeStopSeq) || 0) - (Number(b.routeStopSeq) || 0))
 })
 
 const routeInfo = computed(() => {
@@ -850,18 +822,22 @@ function handleVoidOrder() {
   })
 }
 
+function canExecuteLine(line) {
+  if (!line) return false
+  return !line.status || line.status === INSPECTION_TASK_STATUS.PENDING
+}
+
+function openExecute(line) {
+  if (!canExecuteLine(line) || !line.id) return
+  const path = `/equipment/patrol-tasks/execute/${line.id}`
+  const device = line.deviceCode || line.deviceName || ''
+  openTab(path, `执行巡检${device ? ` ${device}` : ''}`.trim())
+  router.push(path)
+}
+
 function handleBack() {
   closeTab?.(route.fullPath)
   router.push(listPath.value)
-}
-
-function openExecuteLine(line) {
-  if (!line?.id) return
-  const path = isPatrol.value
-    ? `/equipment/patrol-tasks/execute/${line.id}`
-    : `/equipment/inspection-tasks/execute/${line.id}`
-  openTab(path, isPatrol.value ? '执行巡检' : '执行点检')
-  router.push(path)
 }
 
 function openRepair(line) {
@@ -884,8 +860,6 @@ watch(
   () => loadOrder(),
   { immediate: true },
 )
-
-onActivated(() => loadOrder())
 </script>
 
 <style lang="less" scoped>

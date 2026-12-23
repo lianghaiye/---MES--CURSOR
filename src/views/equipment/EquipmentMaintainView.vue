@@ -68,14 +68,6 @@
                 />
               </a-form-item>
             </template>
-            <template #deviceId>
-              <a-form-item label="设备名称">
-                <EquipmentDeviceSearchSelect
-                  v-model="filters.deviceId"
-                  placeholder="请选择设备名称"
-                />
-              </a-form-item>
-            </template>
             <template #planDate>
               <a-form-item label="计划日期">
                 <a-date-picker
@@ -100,17 +92,12 @@
 
     <div class="toolbar-row">
       <a-space :size="8">
-        <a-button type="primary" size="small" @click="createOpen = true">
+        <a-button type="primary" size="small" @click="openCreate">
           <PlusOutlined />
           新建保养工单
         </a-button>
-        <a-button size="small" @click="scheduleOpen = true">添加定时任务</a-button>
-        <a-button
-          danger
-          size="small"
-          :disabled="!selectedOrderIds.length"
-          @click="handleBatchVoid"
-        >
+        <a-button size="small" @click="openScheduleCreate">添加定时任务</a-button>
+        <a-button danger size="small" :disabled="!selectedOrderIds.length" @click="handleBatchVoid">
           作废{{ selectedOrderIds.length ? ` (${selectedOrderIds.length})` : '' }}
         </a-button>
       </a-space>
@@ -143,9 +130,9 @@
             </a-button>
           </template>
           <template v-else-if="column.key === 'lineStatus'">
-            <a-tag :color="lineStatusColor(record.lineStatus)">
-              {{ displayMaintainLineExecStatus(record.lineStatus) }}
-            </a-tag>
+            <a-tag :color="lineStatusColor(record.lineStatus)">{{
+              displayMaintainLineStatus(record.lineStatus)
+            }}</a-tag>
           </template>
           <template v-else-if="column.key === 'sheetConclusion'">
             <template v-if="conclusionText(record) === '—'">—</template>
@@ -156,13 +143,7 @@
           </template>
           <template v-else-if="column.key === 'repairOrderNo'">
             <template v-if="repairNoOf(record) === '—'">—</template>
-            <a-button
-              v-else
-              type="link"
-              size="small"
-              class="link-code"
-              @click="openRepair(record)"
-            >
+            <a-button v-else type="link" size="small" class="link-code" @click="openRepair(record)">
               {{ repairNoOf(record) }}
             </a-button>
           </template>
@@ -193,10 +174,7 @@
                 {{ canEditOrder(record) ? '整单作废' : '作废' }}
               </a-button>
               <a-button
-                v-if="
-                  record.lineStatus === MAINTAIN_ORDER_STATUS.ABNORMAL &&
-                  repairNoOf(record) === '—'
-                "
+                v-if="canTransferRepair(record)"
                 type="link"
                 size="small"
                 @click="handleCreateRepair(record)"
@@ -207,10 +185,7 @@
                 v-if="
                   !canEditOrder(record) &&
                   record.lineStatus !== MAINTAIN_ORDER_STATUS.PENDING &&
-                  !(
-                    record.lineStatus === MAINTAIN_ORDER_STATUS.ABNORMAL &&
-                    repairNoOf(record) === '—'
-                  )
+                  !canTransferRepair(record)
                 "
                 class="action-empty"
               >
@@ -236,12 +211,6 @@
       </div>
     </div>
 
-    <MaintainOrderFormModal v-model:open="createOpen" @saved="onSaved" />
-    <ScheduleFormModal
-      v-model:open="scheduleOpen"
-      :default-kind="SCHEDULE_KIND.MAINTAIN"
-      @saved="onScheduleSaved"
-    />
     <EquipmentOrderHeaderEditModal
       v-model:open="editOpen"
       kind="maintain"
@@ -273,17 +242,16 @@ import {
   useMergedDetailSelection,
 } from '@/composables/useMergedDetailSelection'
 import { useTabs } from '@/composables/useTabs'
+import { openCreateTab } from '@/utils/openCreateTab'
 import {
   EQUIPMENT_ORDER_STATUS,
   EQUIPMENT_ORDER_STATUS_FILTER_OPTIONS,
-  MAINTAIN_CONCLUSION,
   MAINTAIN_CONCLUSION_FILTER_OPTIONS,
-  CHECK_LINE_EXEC_STATUS,
   MAINTAIN_ORDER_STATUS,
+  MAINTAIN_SHEET_CONCLUSION,
   MAINTAIN_TYPE_OPTIONS,
-  SCHEDULE_KIND,
   displayEquipmentOrderStatus,
-  displayMaintainLineExecStatus,
+  displayMaintainLineStatus,
 } from '@/mock/equipmentSeed'
 import {
   createRepairFromMaintainLine,
@@ -293,10 +261,7 @@ import {
   voidMaintainOrder,
   voidMaintainOrderLine,
 } from '@/store/equipmentStore'
-import MaintainOrderFormModal from './components/MaintainOrderFormModal.vue'
-import ScheduleFormModal from './components/ScheduleFormModal.vue'
 import EquipmentOrderHeaderEditModal from './components/EquipmentOrderHeaderEditModal.vue'
-import EquipmentDeviceSearchSelect from './components/EquipmentDeviceSearchSelect.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -312,7 +277,6 @@ const filters = reactive({
   lineStatus: undefined,
   maintainType: undefined,
   sheetConclusion: undefined,
-  deviceId: '',
   planDate: undefined,
 })
 
@@ -322,7 +286,6 @@ const filterFieldDefs = [
   { key: 'lineStatus', label: '执行状态', defaultVisible: true, clearTo: undefined },
   { key: 'maintainType', label: '保养类型', defaultVisible: true, clearTo: undefined },
   { key: 'sheetConclusion', label: '保养结论', defaultVisible: true, clearTo: undefined },
-  { key: 'deviceId', label: '设备名称', defaultVisible: true, clearTo: '' },
   { key: 'planDate', label: '计划日期', defaultVisible: true, clearTo: undefined },
 ]
 
@@ -338,16 +301,13 @@ const {
 
 const applied = ref({ ...filters })
 const tick = ref(0)
-const createOpen = ref(false)
-const scheduleOpen = ref(false)
 const pagination = reactive({ current: 1, pageSize: 10 })
 
 const orderStatusOpts = EQUIPMENT_ORDER_STATUS_FILTER_OPTIONS
-/** 执行状态筛选项不含「异常」（异常属于保养结论） */
 const lineStatusOpts = [
-  { label: CHECK_LINE_EXEC_STATUS.PENDING, value: MAINTAIN_ORDER_STATUS.PENDING },
-  { label: CHECK_LINE_EXEC_STATUS.DONE, value: MAINTAIN_ORDER_STATUS.DONE },
-  { label: CHECK_LINE_EXEC_STATUS.VOIDED, value: MAINTAIN_ORDER_STATUS.VOIDED },
+  { label: MAINTAIN_ORDER_STATUS.PENDING, value: MAINTAIN_ORDER_STATUS.PENDING },
+  { label: MAINTAIN_ORDER_STATUS.DONE, value: MAINTAIN_ORDER_STATUS.DONE },
+  { label: MAINTAIN_ORDER_STATUS.VOIDED, value: MAINTAIN_ORDER_STATUS.VOIDED },
 ]
 const conclusionOpts = MAINTAIN_CONCLUSION_FILTER_OPTIONS
 
@@ -363,11 +323,11 @@ const ORDER_MERGE_KEYS = new Set([
 const baseColumns = [
   { title: '序号', key: 'index', width: 56, align: 'center', fixed: 'left' },
   { title: '状态', key: 'orderStatus', width: 96 },
-  { title: '工单号', key: 'orderNo', width: 150 },
+  { title: '任务单号', key: 'orderNo', width: 150 },
   { title: '计划日期', key: 'planDate', dataIndex: 'planDate', width: 110 },
   { title: '派工', key: 'assignText', dataIndex: 'assignText', width: 110, ellipsis: true },
   { title: '执行状态', key: 'lineStatus', width: 96 },
-  { title: '保养结论', key: 'sheetConclusion', width: 130 },
+  { title: '保养结论', key: 'sheetConclusion', width: 150 },
   { title: '设备名称', dataIndex: 'deviceName', width: 130, ellipsis: true },
   { title: '设备编码', dataIndex: 'deviceCode', width: 120 },
   { title: '设备类别', dataIndex: 'deviceCategory', width: 110, ellipsis: true },
@@ -437,10 +397,7 @@ const selectedOrderIds = computed(() => {
   const ids = new Set()
   selectedRowKeys.value.forEach((key) => {
     const row = sortedList.value.find((r) => r.id === key)
-    if (
-      row?.orderId &&
-      row.orderStatus === EQUIPMENT_ORDER_STATUS.PENDING
-    ) {
+    if (row?.orderId && row.orderStatus === EQUIPMENT_ORDER_STATUS.PENDING) {
       ids.add(row.orderId)
     }
   })
@@ -480,21 +437,23 @@ function conclusionText(record) {
 
 function conclusionColor(record) {
   const c = conclusionText(record)
-  if (c === MAINTAIN_CONCLUSION.ABNORMAL_REPAIR) return 'error'
-  if (c === MAINTAIN_CONCLUSION.ABNORMAL_HANDLED) return 'orange'
-  if (c === MAINTAIN_CONCLUSION.ABNORMAL_WATCH) return 'gold'
-  if (c === MAINTAIN_CONCLUSION.DONE) return 'success'
+  if (c === '—') return 'default'
+  if (c === MAINTAIN_SHEET_CONCLUSION.DONE) return 'success'
+  if (String(c).startsWith('异常')) return 'error'
   return 'default'
+}
+
+function canTransferRepair(record) {
+  if (repairNoOf(record) !== '—') return false
+  const c = resolveMaintainLineConclusion(record)
+  return c === MAINTAIN_SHEET_CONCLUSION.WATCH || c === '异常'
 }
 
 function dispositionText(record) {
   if (record.lineStatus === MAINTAIN_ORDER_STATUS.PENDING) return '—'
-  const c = conclusionText(record)
-  if (c === MAINTAIN_CONCLUSION.ABNORMAL_REPAIR || repairNoOf(record) !== '—') {
-    return '生成维修工单'
-  }
-  if (c === MAINTAIN_CONCLUSION.ABNORMAL_WATCH) return '观察跟进'
-  if (c === MAINTAIN_CONCLUSION.ABNORMAL_HANDLED) return '已现场处理'
+  if (record.disposition === 'repair' || repairNoOf(record) !== '—') return '已转维修'
+  if (record.disposition === 'watch') return '观察跟进'
+  if (record.disposition === 'handled') return '已现场处理'
   return '—'
 }
 
@@ -514,10 +473,10 @@ function orderStatusColor(status) {
 }
 
 function lineStatusColor(status) {
-  const exec = displayMaintainLineExecStatus(status)
-  if (exec === CHECK_LINE_EXEC_STATUS.VOIDED) return 'default'
-  if (exec === CHECK_LINE_EXEC_STATUS.DONE) return 'success'
-  if (exec === MAINTAIN_ORDER_STATUS.OVERDUE) return 'warning'
+  const shown = displayMaintainLineStatus(status)
+  if (shown === MAINTAIN_ORDER_STATUS.VOIDED) return 'default'
+  if (shown === MAINTAIN_ORDER_STATUS.DONE) return 'success'
+  if (status === MAINTAIN_ORDER_STATUS.OVERDUE) return 'warning'
   return 'processing'
 }
 
@@ -533,7 +492,6 @@ function handleReset() {
   filters.lineStatus = undefined
   filters.maintainType = undefined
   filters.sheetConclusion = undefined
-  filters.deviceId = ''
   filters.planDate = undefined
   handleSearch()
 }
@@ -601,8 +559,7 @@ function openOrderDetail(record) {
 
 function openExecute(record) {
   const path = `/equipment/maintain-orders/execute/${record.id}`
-  const title =
-    record.lineStatus === MAINTAIN_ORDER_STATUS.PENDING ? '执行保养' : '查看保养'
+  const title = record.lineStatus === MAINTAIN_ORDER_STATUS.PENDING ? '执行保养' : '查看保养'
   openTab(path, title)
   router.push(path)
 }
@@ -666,28 +623,34 @@ function handleVoidLine(record) {
     okType: 'danger',
     cancelText: '取消',
     onOk() {
-      const res = wholeOrder
-        ? voidMaintainOrder(record.orderId)
-        : voidMaintainOrderLine(record.id)
+      const res = wholeOrder ? voidMaintainOrder(record.orderId) : voidMaintainOrderLine(record.id)
       if (!res.ok) {
         message.warning(res.message || '作废失败')
         return Promise.reject()
       }
-      message.success(
-        wholeOrder ? `已整单作废（${res.voidedCount || 0} 项）` : '已作废',
-      )
+      message.success(wholeOrder ? `已整单作废（${res.voidedCount || 0} 项）` : '已作废')
       tick.value += 1
     },
   })
 }
 
-function onSaved() {
-  tick.value += 1
+function openCreate() {
+  openCreateTab(router, openTab, {
+    path: '/equipment/maintain-orders/new',
+    title: '新建保养工单',
+  })
 }
 
-function onScheduleSaved() {
-  message.success('定时任务已保存')
-  tick.value += 1
+function openScheduleCreate() {
+  openCreateTab(router, openTab, {
+    path: '/equipment/schedules/new',
+    title: '新增定时任务',
+    query: {
+      kind: '保养',
+      returnTo: '/equipment/maintain-orders',
+      returnTitle: '保养工单',
+    },
+  })
 }
 </script>
 

@@ -158,6 +158,10 @@ const props = defineProps({
   excludeScrapped: { type: Boolean, default: true },
   /** 多选（默认）/ 单选 */
   multiple: { type: Boolean, default: true },
+  /** 不出现在可选列表中的设备 id（如当前主设备、已挂辅助设备） */
+  excludeIds: { type: Array, default: () => [] },
+  /** 默认排除已归档 */
+  excludeArchived: { type: Boolean, default: true },
 })
 
 const emit = defineEmits(['update:open', 'confirm'])
@@ -189,7 +193,10 @@ const filteredList = computed(() => {
   const category = applied.value.category
   const status = applied.value.status
   const selectedSet = new Set(selectedRowKeys.value)
+  const excludeSet = new Set((props.excludeIds || []).map((id) => String(id)))
   return (equipmentState.devices || []).filter((d) => {
+    if (excludeSet.has(String(d.id)) && !selectedSet.has(d.id)) return false
+    if (props.excludeArchived && d.archived && !selectedSet.has(d.id)) return false
     if (
       props.excludeScrapped &&
       d.status === EQUIPMENT_STATUS.SCRAPPED &&

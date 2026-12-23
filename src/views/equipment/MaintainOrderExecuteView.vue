@@ -2,7 +2,12 @@
   <FormCreateShell page-mode :title="pageTitle" @cancel="goBack">
     <template #footer>
       <a-button @click="goBack">取消</a-button>
-      <a-button type="primary" :loading="saving" :disabled="!line || alreadyDone" @click="handleSubmit">
+      <a-button
+        type="primary"
+        :loading="saving"
+        :disabled="!line || alreadyDone"
+        @click="handleSubmit"
+      >
         提交
       </a-button>
     </template>
@@ -44,7 +49,9 @@
             </a-col>
             <a-col :span="8">
               <span class="info-label">执行状态：</span>
-              <a-tag :color="lineStatusColor(line.status)">{{ displayLineStatus(line.status) }}</a-tag>
+              <a-tag :color="lineStatusColor(line.status)">{{
+                displayLineStatus(line.status)
+              }}</a-tag>
             </a-col>
           </a-row>
         </div>
@@ -89,6 +96,10 @@
           </div>
           <div v-else class="muted">无保养项目</div>
         </div>
+        <div v-if="line.sheetConclusion || line.abnormalDesc" class="result-remark">
+          保养结论：{{ line.sheetConclusion || '—' }}
+        </div>
+        <div v-if="line.abnormalDesc" class="result-remark">异常现状：{{ line.abnormalDesc }}</div>
         <div v-if="line.remark" class="result-remark">备注：{{ line.remark }}</div>
         <div v-if="line.repairOrderNo" class="result-remark">
           维修工单：{{ line.repairOrderNo }}
@@ -159,45 +170,30 @@
         </div>
 
         <div class="fault-box">
-          <div class="fault-title">保养结果</div>
-          <a-radio-group
-            v-model:value="resultMode"
-            :disabled="alreadyDone"
-            size="small"
-            class="result-mode"
-          >
-            <a-radio value="ok">保养完成</a-radio>
-            <a-radio value="abnormal">发现异常</a-radio>
+          <div class="result-title">保养结果</div>
+          <a-radio-group v-model:value="foundAbnormal">
+            <a-radio :value="false">保养完成</a-radio>
+            <a-radio :value="true">发现异常</a-radio>
           </a-radio-group>
-          <div v-if="resultMode === 'abnormal'" class="abnormal-box">
+          <template v-if="foundAbnormal">
             <div class="fault-hint">请选择异常处置（可不转维修）</div>
-            <a-radio-group
-              v-model:value="abnormalDisposition"
-              :disabled="alreadyDone"
-              size="small"
-              class="disposition-group"
-            >
-              <a-radio
-                v-for="opt in MAINTAIN_ABNORMAL_DISPOSITION_OPTIONS"
-                :key="opt.value"
-                :value="opt.value"
-              >
-                {{ opt.label }}
-              </a-radio>
+            <a-radio-group v-model:value="abnormalDisposition">
+              <a-radio value="handled">异常-已现场处理</a-radio>
+              <a-radio value="watch">异常-观察跟进</a-radio>
+              <a-radio value="repair">异常-转维修</a-radio>
             </a-radio-group>
             <a-textarea
               v-model:value="faultDesc"
               :rows="2"
               size="small"
-              :disabled="alreadyDone"
               :placeholder="
-                abnormalDisposition === MAINTAIN_ABNORMAL_DISPOSITION.REPAIR
-                  ? '请描述异常现象（转维修必填）'
+                abnormalDisposition === 'repair'
+                  ? '请描述异常现状（必填）'
                   : '请描述异常现象（选填）'
               "
               class="fault-desc"
             />
-          </div>
+          </template>
         </div>
       </div>
     </template>
@@ -215,10 +211,10 @@ import { message } from 'ant-design-vue'
 import FormCreateShell from '@/components/FormCreateShell.vue'
 import { useFormCreatePage } from '@/composables/useFormCreatePage'
 import {
-  MAINTAIN_ABNORMAL_DISPOSITION,
-  MAINTAIN_ABNORMAL_DISPOSITION_OPTIONS,
   MAINTAIN_ORDER_STATUS,
+  MAINTAIN_SHEET_CONCLUSION,
   SCHEDULE_ASSIGN_TYPE,
+  displayMaintainLineStatus,
 } from '@/mock/equipmentSeed'
 import { getEmployeeGroupById } from '@/store/employeeGroupStore'
 import {
@@ -242,8 +238,8 @@ const saving = ref(false)
 const line = ref(null)
 const executors = ref([])
 const remark = ref('')
-const resultMode = ref('ok')
-const abnormalDisposition = ref(MAINTAIN_ABNORMAL_DISPOSITION.HANDLED)
+const foundAbnormal = ref(false)
+const abnormalDisposition = ref('handled')
 const faultDesc = ref('')
 const items = ref([])
 const doneMap = reactive({})
@@ -288,7 +284,10 @@ function splitNames(text) {
 function defaultExecutors(row) {
   if (!row) return []
   const order = row._order || {}
-  if (order.assignType === SCHEDULE_ASSIGN_TYPE.GROUP || row.assignType === SCHEDULE_ASSIGN_TYPE.GROUP) {
+  if (
+    order.assignType === SCHEDULE_ASSIGN_TYPE.GROUP ||
+    row.assignType === SCHEDULE_ASSIGN_TYPE.GROUP
+  ) {
     const groupId = order.groupId || row.groupId
     const group = groupId ? getEmployeeGroupById(groupId) : null
     const workers = (group?.workers || []).map((w) => w.name).filter(Boolean)
@@ -314,7 +313,7 @@ function enrichMaintainItem(it = {}) {
   return {
     ...it,
     maintainType: it.maintainType || src.maintainType || '',
-    hours: it.hours != null && it.hours !== '' ? it.hours : src.hours ?? null,
+    hours: it.hours != null && it.hours !== '' ? it.hours : (src.hours ?? null),
     sparePartIds:
       Array.isArray(it.sparePartIds) && it.sparePartIds.length
         ? it.sparePartIds
@@ -338,16 +337,12 @@ function spareText(item) {
 }
 
 function displayLineStatus(status) {
-  if (!status || status === MAINTAIN_ORDER_STATUS.PENDING) return '待执行'
-  if (status === MAINTAIN_ORDER_STATUS.DONE || status === MAINTAIN_ORDER_STATUS.ABNORMAL) {
-    return '已完成'
-  }
-  return status
+  return displayMaintainLineStatus(status)
 }
 
 function lineStatusColor(status) {
-  if (status === MAINTAIN_ORDER_STATUS.DONE) return 'success'
-  if (status === MAINTAIN_ORDER_STATUS.ABNORMAL) return 'error'
+  const shown = displayMaintainLineStatus(status)
+  if (shown === MAINTAIN_ORDER_STATUS.DONE) return 'success'
   if (status === MAINTAIN_ORDER_STATUS.OVERDUE) return 'warning'
   return 'processing'
 }
@@ -374,16 +369,9 @@ function loadLine() {
     }
     executors.value = defaultExecutors(line.value)
     remark.value = meta.remark || ''
-    if (meta.status === MAINTAIN_ORDER_STATUS.ABNORMAL) {
-      resultMode.value = 'abnormal'
-      abnormalDisposition.value =
-        meta.disposition || MAINTAIN_ABNORMAL_DISPOSITION.HANDLED
-      faultDesc.value = meta.abnormalDesc || ''
-    } else {
-      resultMode.value = 'ok'
-      abnormalDisposition.value = MAINTAIN_ABNORMAL_DISPOSITION.HANDLED
-      faultDesc.value = ''
-    }
+    foundAbnormal.value = false
+    abnormalDisposition.value = 'handled'
+    faultDesc.value = ''
     items.value = (meta.items || []).map((it) => ({ ...it }))
     Object.keys(doneMap).forEach((k) => delete doneMap[k])
     items.value.forEach((it) => {
@@ -407,17 +395,18 @@ async function handleSubmit() {
     message.warning('请选择执行人')
     return
   }
-  const hasAbnormal = resultMode.value === 'abnormal'
-  if (hasAbnormal && !abnormalDisposition.value) {
-    message.warning('请选择异常处置方式')
-    return
-  }
+  const sheetConclusion = !foundAbnormal.value
+    ? MAINTAIN_SHEET_CONCLUSION.DONE
+    : abnormalDisposition.value === 'watch'
+      ? MAINTAIN_SHEET_CONCLUSION.WATCH
+      : abnormalDisposition.value === 'repair'
+        ? MAINTAIN_SHEET_CONCLUSION.REPAIR
+        : MAINTAIN_SHEET_CONCLUSION.HANDLED
   if (
-    hasAbnormal &&
-    abnormalDisposition.value === MAINTAIN_ABNORMAL_DISPOSITION.REPAIR &&
+    sheetConclusion === MAINTAIN_SHEET_CONCLUSION.REPAIR &&
     !String(faultDesc.value || '').trim()
   ) {
-    message.warning('转维修时请填写异常描述')
+    message.warning('异常-转维修时请填写异常现状')
     return
   }
   saving.value = true
@@ -426,9 +415,8 @@ async function handleSubmit() {
       executor: names.join('、'),
       remark: remark.value,
       doneMap: { ...doneMap },
-      hasAbnormal,
-      abnormalDisposition: hasAbnormal ? abnormalDisposition.value : '',
-      faultDesc: faultDesc.value,
+      sheetConclusion,
+      faultDesc: foundAbnormal.value ? faultDesc.value : '',
     })
     if (!res.ok) {
       message.warning(res.message || '提交失败')
@@ -609,32 +597,27 @@ async function handleSubmit() {
   font-size: 13px;
   color: #4e5969;
 }
-.fault-title {
+.fault-box {
+  margin-top: 16px;
+  padding: 12px;
+  background: #fff;
+  border: 1px solid #e5e6eb;
+  border-radius: 8px;
+}
+.result-title {
   margin-bottom: 8px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   color: #1f2329;
 }
-.result-mode,
-.disposition-group {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-}
-.abnormal-box {
-  margin-top: 10px;
-}
-.fault-box {
-  margin-top: 16px;
-  padding: 10px 12px;
-  background: #fafafa;
-  border: 1px dashed #e5e6eb;
-  border-radius: 8px;
+.fault-box :deep(.ant-radio-wrapper) {
+  margin-inline-end: 16px;
+  margin-bottom: 4px;
 }
 .fault-hint {
-  margin-bottom: 8px;
+  margin-top: 4px;
   font-size: 12px;
-  color: #86909c;
+  color: #8c8c8c;
 }
 .fault-desc {
   margin-top: 8px;

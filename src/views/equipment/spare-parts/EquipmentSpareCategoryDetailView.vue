@@ -14,11 +14,7 @@
               <a-tag>{{ levelLabel }}</a-tag>
             </div>
             <a-space :size="8">
-              <a-button
-                v-if="record.level === 1"
-                size="small"
-                @click="openCreateChild"
-              >
+              <a-button v-if="record.level === 1" size="small" @click="openCreateChild">
                 子分类
               </a-button>
               <a-button type="primary" size="small" @click="openEdit">编辑</a-button>
@@ -31,13 +27,13 @@
               class="detail-tabs detail-tabs-pill detail-tabs-pill--nav-only"
             >
               <a-tab-pane key="basic" tab="基本信息" />
-              <a-tab-pane key="operationLog" :tab="`操作日志 (${operationLogCount})`" />
+              <a-tab-pane key="logs" :tab="`操作日志 (${operationLogCount})`" />
             </a-tabs>
           </div>
         </div>
 
         <div class="tab-body">
-          <div v-show="activeTab === 'basic'">
+          <template v-if="activeTab === 'basic'">
             <DetailSectionCard title="基本信息">
               <DetailInfoGrid :meta-items="metaItems" :fields="basicFields" flush />
             </DetailSectionCard>
@@ -56,7 +52,9 @@
                 <template #bodyCell="{ column, record: row, index }">
                   <template v-if="column.key === 'index'">{{ index + 1 }}</template>
                   <template v-else-if="column.key === 'code'">
-                    <a class="link-code" @click.prevent="openChildDetail(row)">{{ row.code || '—' }}</a>
+                    <a class="link-code" @click.prevent="openChildDetail(row)">{{
+                      row.code || '—'
+                    }}</a>
                   </template>
                   <template v-else-if="column.key === 'partCount'">
                     {{ countSparePartsByCategoryName(row.name) }}
@@ -67,12 +65,8 @@
                 </template>
               </a-table>
             </DetailSectionCard>
-          </div>
-          <DetailOperationLogTab
-            v-if="activeTab === 'operationLog'"
-            :record="record"
-            doc-label="备件分类"
-          />
+          </template>
+          <EquipmentOperationLogCard v-else :record="record" title="操作日志" />
         </div>
       </template>
     </a-spin>
@@ -95,9 +89,9 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeftOutlined } from '@ant-design/icons-vue'
 import DetailSectionCard from '@/components/DetailSectionCard.vue'
-import DetailOperationLogTab from '@/components/DetailOperationLogTab.vue'
-import { ensureDocumentOperationLogs } from '@/utils/documentOperationLog'
 import DetailInfoGrid from '@/views/product-process/components/DetailInfoGrid.vue'
+import EquipmentOperationLogCard from '@/views/equipment/components/EquipmentOperationLogCard.vue'
+import { ensureEquipmentTemplateOperationLogs } from '@/utils/equipmentTemplateOperationLog'
 import { useTabs } from '@/composables/useTabs'
 import {
   countSparePartsByCategoryName,
@@ -113,19 +107,15 @@ const router = useRouter()
 const { openTab, closeTab } = useTabs()
 
 const loading = ref(false)
-const record = ref(null)
 const activeTab = ref('basic')
-const operationLogCount = computed(
-  () => ensureDocumentOperationLogs(record.value, { docLabel: '备件分类' }).length,
-)
+const operationLogCount = computed(() => ensureEquipmentTemplateOperationLogs(record.value).length)
+const record = ref(null)
 const editOpen = ref(false)
 const editRecord = ref(null)
 const defaultParentId = ref('')
 const tick = ref(0)
 
-const levelLabel = computed(() =>
-  record.value?.level === 2 ? '二级分类' : '一级分类',
-)
+const levelLabel = computed(() => (record.value?.level === 2 ? '二级分类' : '一级分类'))
 
 const parentName = computed(() => {
   const parentId = record.value?.parentId
@@ -233,16 +223,20 @@ watch(
 .eq-spare-category-detail-page {
   margin: -12px;
   padding: 12px;
-  min-height: calc(var(--vh-z, 100vh) - 112px);
+  height: calc(var(--vh-z, 100vh) - 112px);
+  max-height: calc(var(--vh-z, 100vh) - 112px);
+  min-height: 0;
   background: var(--page-bg, #f0f2f5);
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   box-sizing: border-box;
 
   :deep(.ant-spin-nested-loading),
   :deep(.ant-spin-container) {
     flex: 1;
     min-height: 0;
+    height: 100%;
     display: flex;
     flex-direction: column;
   }
@@ -253,7 +247,6 @@ watch(
   position: sticky;
   top: 0;
   z-index: 30;
-  margin-bottom: 8px;
   background: var(--page-bg, #f0f2f5);
 }
 
@@ -288,7 +281,13 @@ watch(
 }
 
 .tab-body {
-  padding: 8px 12px 12px;
+  flex: 1;
+  min-height: 0;
+  padding: 8px 12px 16px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .detail-sub-table {
@@ -298,11 +297,5 @@ watch(
 .link-code {
   color: #1677ff;
   cursor: pointer;
-}
-
-.detail-sticky-bar .detail-tabs-wrap {
-  border: 1px solid #e5e6eb;
-  border-top: none;
-  border-radius: 0 0 8px 8px;
 }
 </style>

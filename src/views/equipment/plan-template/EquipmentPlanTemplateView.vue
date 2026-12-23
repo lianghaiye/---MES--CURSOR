@@ -152,7 +152,9 @@
                 {{ record.status === '启用' ? '停用' : '启用' }}
               </a-button>
               <a-button type="link" size="small" @click="handleEdit(record)">编辑</a-button>
-              <a-button type="link" size="small" danger @click="handleDelete(record)">删除</a-button>
+              <a-button type="link" size="small" danger @click="handleDelete(record)"
+                >删除</a-button
+              >
             </a-space>
           </template>
           <template v-else>

@@ -233,6 +233,11 @@ export function getPurchaseUnitOptions() {
     .map((u) => ({ label: u.name, value: u.name, code: u.code }))
 }
 
+/** 备件单位下拉：离散暂无独立备件适用类型，回落到启用单位 */
+export function getSpareUnitOptions() {
+  return getAllEnabledUnitOptions()
+}
+
 /** 全部启用单位（BOM/工单等通用计量） */
 export function getAllEnabledUnitOptions() {
   void unitState.units

@@ -26,6 +26,7 @@
               class="detail-tabs detail-tabs-pill detail-tabs-pill--nav-only"
             >
               <a-tab-pane key="basic" tab="基本信息" />
+              <a-tab-pane key="aux" :tab="`辅助设备 (${auxRows.length})`" />
               <a-tab-pane key="maintain" :tab="`保养记录 (${maintainRows.length})`" />
               <a-tab-pane key="repair" :tab="`维修记录 (${repairRows.length})`" />
               <a-tab-pane key="operationLog" :tab="`操作日志 (${operationLogCount})`" />
@@ -37,6 +38,57 @@
           <template v-if="activeTab === 'basic'">
             <DetailSectionCard title="基本信息">
               <DetailInfoGrid :meta-items="metaItems" :fields="basicFields" flush />
+            </DetailSectionCard>
+            <DetailSectionCard v-if="parentRows.length" title="所属主设备">
+              <a-table
+                :columns="relatedDeviceColumns"
+                :data-source="parentRows"
+                row-key="id"
+                size="small"
+                bordered
+                :pagination="false"
+                :locale="{ emptyText: '暂无所属主设备' }"
+              >
+                <template #bodyCell="{ column, record: row, index }">
+                  <template v-if="column.key === 'index'">{{ index + 1 }}</template>
+                  <template v-else-if="column.key === 'code'">
+                    <a class="doc-link" @click.prevent="goDeviceDetail(row)">{{ row.code || '—' }}</a>
+                  </template>
+                  <template v-else-if="column.key === 'status'">
+                    <a-tag :color="deviceStatusColor(row.status)">{{ row.status || '—' }}</a-tag>
+                  </template>
+                  <template v-else>
+                    {{ display(row[column.dataIndex]) }}
+                  </template>
+                </template>
+              </a-table>
+            </DetailSectionCard>
+          </template>
+
+          <template v-else-if="activeTab === 'aux'">
+            <DetailSectionCard title="辅助设备">
+              <a-table
+                :columns="relatedDeviceColumns"
+                :data-source="auxRows"
+                row-key="id"
+                size="small"
+                bordered
+                :pagination="false"
+                :locale="{ emptyText: '暂无辅助设备' }"
+              >
+                <template #bodyCell="{ column, record: row, index }">
+                  <template v-if="column.key === 'index'">{{ index + 1 }}</template>
+                  <template v-else-if="column.key === 'code'">
+                    <a class="doc-link" @click.prevent="goDeviceDetail(row)">{{ row.code || '—' }}</a>
+                  </template>
+                  <template v-else-if="column.key === 'status'">
+                    <a-tag :color="deviceStatusColor(row.status)">{{ row.status || '—' }}</a-tag>
+                  </template>
+                  <template v-else>
+                    {{ display(row[column.dataIndex]) }}
+                  </template>
+                </template>
+              </a-table>
             </DetailSectionCard>
           </template>
 
@@ -122,7 +174,11 @@
             </DetailSectionCard>
           </template>
 
-          <DetailOperationLogTab v-else :record="record" doc-label="设备台账" />
+          <DetailOperationLogTab
+            v-else-if="activeTab === 'operationLog'"
+            :record="record"
+            doc-label="设备台账"
+          />
         </div>
       </template>
     </a-spin>
@@ -157,6 +213,8 @@ import {
   equipmentState,
   filterMaintainOrderLines,
   getDeviceById,
+  listAuxDevicesOf,
+  listParentDevicesOf,
   listRepairOrders,
   resolveMaintainLineConclusion,
 } from '@/store/equipmentStore'
@@ -226,6 +284,16 @@ const maintainColumns = [
   { title: '派工', dataIndex: 'assignText', width: 110, ellipsis: true },
 ]
 
+const relatedDeviceColumns = [
+  { title: '序号', key: 'index', width: 56, align: 'center' },
+  { title: '设备编码', key: 'code', width: 140 },
+  { title: '设备名称', dataIndex: 'name', ellipsis: true },
+  { title: '设备类别', dataIndex: 'category', width: 120 },
+  { title: '规格型号', dataIndex: 'model', width: 120 },
+  { title: '工作中心', dataIndex: 'workshop', width: 120 },
+  { title: '状态', key: 'status', width: 90 },
+]
+
 const repairColumns = [
   { title: '序号', key: 'index', width: 56, align: 'center' },
   { title: '维修单号', key: 'orderNo', width: 140 },
@@ -237,6 +305,18 @@ const repairColumns = [
   { title: '报修时间', dataIndex: 'reportedAt', width: 160 },
   { title: '维修时间', dataIndex: 'finishedAt', width: 160 },
 ]
+
+const auxRows = computed(() => {
+  void equipmentState.devices.length
+  const id = record.value?.id
+  return id ? listAuxDevicesOf(id) : []
+})
+
+const parentRows = computed(() => {
+  void equipmentState.devices.length
+  const id = record.value?.id
+  return id ? listParentDevicesOf(id) : []
+})
 
 const maintainRows = computed(() => {
   void equipmentState.maintainOrders.length
@@ -326,6 +406,13 @@ function openQr() {
 
 function onSaved() {
   loadRecord()
+}
+
+function goDeviceDetail(row) {
+  if (!row?.id) return
+  const path = `/equipment/devices/${row.id}`
+  openTab(path, `设备 ${row.code || row.name || ''}`.trim())
+  router.push({ name: 'equipment-devices-detail', params: { id: row.id } })
 }
 
 function goMaintainDetail(row) {

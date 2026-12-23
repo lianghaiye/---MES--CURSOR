@@ -122,6 +122,12 @@
           <template v-else-if="column.key === 'category'">
             <a-tag>{{ record.category }}</a-tag>
           </template>
+          <template v-else-if="column.key === 'auxDevices'">
+            {{ formatDeviceNames(listAuxDevicesOf(record.id)) }}
+          </template>
+          <template v-else-if="column.key === 'parentDevices'">
+            {{ formatDeviceNames(listParentDevicesOf(record.id)) }}
+          </template>
           <template v-else-if="column.key === 'action'">
             <a-space :size="0">
               <a-button type="link" size="small" @click="openEdit(record)">编辑</a-button>
@@ -186,8 +192,10 @@ import { EQUIPMENT_STATUS, EQUIPMENT_STATUS_OPTIONS } from '@/mock/equipmentSeed
 import {
   archiveDevice,
   equipmentState,
+  listAuxDevicesOf,
   listCategorySelectOptions,
   listDevices,
+  listParentDevicesOf,
   unarchiveDevice,
 } from '@/store/equipmentStore'
 import DeviceFormModal from './components/DeviceFormModal.vue'
@@ -258,6 +266,8 @@ const baseColumns = [
   { title: '设备名称', dataIndex: 'name', width: 140, ellipsis: true },
   { title: '设备类别', key: 'category', width: 110 },
   { title: '设备序列号', dataIndex: 'serialNo', width: 140, ellipsis: true },
+  { title: '辅助设备', key: 'auxDevices', width: 180, ellipsis: true },
+  { title: '所属主设备', key: 'parentDevices', width: 180, ellipsis: true },
   { title: '规格型号', dataIndex: 'model', width: 110 },
   { title: '工作中心', dataIndex: 'workshop', width: 110 },
   { title: '位置', dataIndex: 'location', width: 100 },
@@ -271,8 +281,8 @@ const baseColumns = [
 ]
 
 const { columnSettings, columnDrawerOpen, displayColumns, tableScrollX, defaultColumnSettings } =
-  useTableColumnSettings('equipment-device-list-cols-v4', baseColumns, {
-    minScrollX: 1600,
+  useTableColumnSettings('equipment-device-list-cols-v5', baseColumns, {
+    minScrollX: 1960,
   })
 
 function openQr(record) {
@@ -309,6 +319,11 @@ const pagedList = computed(() => {
 
 function rowIndex(index) {
   return (pagination.current - 1) * pagination.pageSize + index + 1
+}
+
+function formatDeviceNames(rows) {
+  if (!rows?.length) return '—'
+  return rows.map((d) => d.name || d.code || '—').join('、')
 }
 
 function cell(record, column) {

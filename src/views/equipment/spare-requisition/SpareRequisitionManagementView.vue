@@ -36,7 +36,12 @@
             </template>
             <template #reqNo>
               <a-form-item label="申请单号">
-                <a-input v-model:value="filters.reqNo" allow-clear size="small" placeholder="模糊" />
+                <a-input
+                  v-model:value="filters.reqNo"
+                  allow-clear
+                  size="small"
+                  placeholder="模糊"
+                />
               </a-form-item>
             </template>
             <template #applicant>
@@ -242,7 +247,12 @@ function equipmentText(record) {
 
 function relatedOrderText(record) {
   if (Array.isArray(record.relatedOrders) && record.relatedOrders.length) {
-    return record.relatedOrders.map((o) => o.label || o.orderNo).filter(Boolean).join('；') || '—'
+    return (
+      record.relatedOrders
+        .map((o) => o.label || o.orderNo)
+        .filter(Boolean)
+        .join('；') || '—'
+    )
   }
   const parts = []
   if (record.repairOrderNo) parts.push(`维修 ${record.repairOrderNo}`)

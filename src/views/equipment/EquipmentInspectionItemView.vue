@@ -61,7 +61,9 @@
           <template v-else-if="column.key === 'action'">
             <a-space :size="0">
               <a-button type="link" size="small" @click="openEdit(record)">编辑</a-button>
-              <a-button type="link" size="small" danger @click="handleDelete(record)">删除</a-button>
+              <a-button type="link" size="small" danger @click="handleDelete(record)"
+                >删除</a-button
+              >
             </a-space>
           </template>
           <template v-else>
@@ -84,20 +86,14 @@ import ListFilterBar from '@/components/ListFilterBar.vue'
 import ListFilterFields from '@/components/ListFilterFields.vue'
 import ListFilterSettingModal from '@/components/ListFilterSettingModal.vue'
 import { useListFilterSettings } from '@/composables/useListFilterSettings'
-import {
-  deleteInspectionItem,
-  equipmentState,
-  listInspectionItems,
-} from '@/store/equipmentStore'
+import { deleteInspectionItem, equipmentState, listInspectionItems } from '@/store/equipmentStore'
 import InspectionItemFormModal from './components/InspectionItemFormModal.vue'
 import EquipmentImportModal from './components/EquipmentImportModal.vue'
 
 const filters = reactive({ keyword: '' })
 
 /** 点检项列表搜索条件元数据 */
-const filterFieldDefs = [
-  { key: 'keyword', label: '关键字', defaultVisible: true, clearTo: '' },
-]
+const filterFieldDefs = [{ key: 'keyword', label: '关键字', defaultVisible: true, clearTo: '' }]
 
 const {
   filterSettings,

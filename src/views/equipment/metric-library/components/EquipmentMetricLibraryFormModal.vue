@@ -42,20 +42,12 @@
                 </a-col>
                 <a-col :span="8">
                   <a-form-item label="指标名称" required>
-                    <a-input
-                      v-model:value="form.name"
-                      allow-clear
-                      placeholder="请输入指标名称"
-                    />
+                    <a-input v-model:value="form.name" allow-clear placeholder="请输入指标名称" />
                   </a-form-item>
                 </a-col>
                 <a-col :span="8">
                   <a-form-item label="检查部位">
-                    <a-input
-                      v-model:value="form.part"
-                      allow-clear
-                      placeholder="如：主轴箱"
-                    />
+                    <a-input v-model:value="form.part" allow-clear placeholder="如：主轴箱" />
                   </a-form-item>
                 </a-col>
                 <a-col :span="8">
@@ -297,11 +289,7 @@ const { isActive, shellTitle, handleCancel, closeAfterSave } = useFormCreateModa
 
 /** 交给 QcFieldEditorForm 的 model（不含 itemKind/part/method 壳字段） */
 const qcModel = computed(() => {
-  const {
-    itemKind: _k,
-    inputMode: _i,
-    ...rest
-  } = form
+  const { itemKind: _k, inputMode: _i, ...rest } = form
   return rest
 })
 
@@ -672,9 +660,7 @@ function saveMaintain() {
   }
   const modePayload = buildPayloadByInputMode(EQUIPMENT_INPUT_MODE.DONE, {})
   // 备件多选落 id；spare 写名称快照供旧列表/导入兼容
-  const sparePartIds = Array.isArray(form.sparePartIds)
-    ? form.sparePartIds.filter(Boolean)
-    : []
+  const sparePartIds = Array.isArray(form.sparePartIds) ? form.sparePartIds.filter(Boolean) : []
   const spareSnap = resolveSpareDisplayText(sparePartIds, '')
   return {
     name: String(form.name).trim(),

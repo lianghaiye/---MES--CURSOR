@@ -17,12 +17,12 @@
       <div class="section-title">基本信息</div>
       <a-form layout="inline" class="header-form horizontal-form" :model="form">
         <a-row :gutter="[12, 12]" style="width: 100%">
-          <a-col :span="8">
+          <a-col :span="12">
             <a-form-item label="申请部门">
               <a-input v-model:value="form.dept" size="small" placeholder="如：设备部" />
             </a-form-item>
           </a-col>
-          <a-col :span="8">
+          <a-col :span="12">
             <a-form-item label="发货仓库">
               <a-select
                 v-model:value="form.warehouse"
@@ -41,9 +41,10 @@
             <a-form-item label="关联设备">
               <EquipmentDeviceMultiSelect
                 v-model="form.equipmentIds"
-                trigger="button"
-                button-text="选择设备"
+                compact
+                count-unit="台"
                 picker-title="选择关联设备"
+                placeholder="选择设备"
               />
             </a-form-item>
           </a-col>
@@ -51,8 +52,9 @@
             <a-form-item label="关联工单">
               <EquipmentOrderMultiSelect
                 v-model="form.relatedOrderKeys"
-                trigger="button"
-                button-text="选择工单"
+                compact
+                count-unit="单"
+                placeholder="选择工单"
               />
             </a-form-item>
           </a-col>
@@ -136,14 +138,8 @@ import { getWarehouseSelectOptions, warehouseState } from '@/store/warehouseStor
 import { getStockQty } from '@/store/stockStore'
 import { getEquipmentSparePartById } from '@/store/equipmentSparePartStore'
 import { getDeviceById } from '@/store/equipmentStore'
-import {
-  AUTO_APPROVE_TYPES,
-  isAutoApproveEnabled,
-} from '@/store/functionParamStore'
-import {
-  SPARE_DEFAULT_WAREHOUSE,
-  submitSpareRequisition,
-} from '@/store/spareRequisitionStore'
+import { AUTO_APPROVE_TYPES, isAutoApproveEnabled } from '@/store/functionParamStore'
+import { SPARE_DEFAULT_WAREHOUSE, submitSpareRequisition } from '@/store/spareRequisitionStore'
 import { resolveRelatedOrdersFromKeys } from '@/utils/equipmentOrderOptions'
 import EquipmentDeviceMultiSelect from '@/views/equipment/components/EquipmentDeviceMultiSelect.vue'
 import EquipmentOrderMultiSelect from '@/views/equipment/components/EquipmentOrderMultiSelect.vue'
@@ -209,6 +205,8 @@ function addLine() {
   form.lines.push(createEmptyLine())
 }
 
+addLine()
+
 function removeLine(record) {
   const idx = form.lines.findIndex((l) => l.id === record.id)
   if (idx >= 0) form.lines.splice(idx, 1)
@@ -246,9 +244,7 @@ function onSpareChange(record, ids) {
   }
 
   const usedElsewhere = new Set(
-    form.lines
-      .filter((l) => l.id !== record.id && l.sparePartId)
-      .map((l) => l.sparePartId),
+    form.lines.filter((l) => l.id !== record.id && l.sparePartId).map((l) => l.sparePartId),
   )
   const unique = []
   selected.forEach((id) => {
@@ -311,8 +307,14 @@ function buildEquipmentSnapshot() {
   const devices = (form.equipmentIds || []).map((id) => getDeviceById(id)).filter(Boolean)
   return {
     equipmentIds: devices.map((d) => d.id),
-    equipmentCode: devices.map((d) => d.code).filter(Boolean).join('、'),
-    equipmentName: devices.map((d) => d.name).filter(Boolean).join('、'),
+    equipmentCode: devices
+      .map((d) => d.code)
+      .filter(Boolean)
+      .join('、'),
+    equipmentName: devices
+      .map((d) => d.name)
+      .filter(Boolean)
+      .join('、'),
     equipments: devices.map((d) => ({
       id: d.id,
       code: d.code || '',

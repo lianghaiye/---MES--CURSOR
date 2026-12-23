@@ -190,7 +190,12 @@ watch(
         // 旧方案仅有 itemIds：打开时用 ids 占位展示，完整字段在保存前可再挑库补齐
         items: (props.record.items || []).length
           ? props.record.items.map((it) => ({ ...it }))
-          : (props.record.itemIds || []).map((id) => ({ id, libraryFieldId: id, name: id, code: '' })),
+          : (props.record.itemIds || []).map((id) => ({
+              id,
+              libraryFieldId: id,
+              name: id,
+              code: '',
+            })),
       })
       // 用库补全仅有 id 的行
       hydrateItemsFromLibrary()

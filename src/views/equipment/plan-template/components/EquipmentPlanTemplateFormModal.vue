@@ -321,9 +321,7 @@ const bizScopeOpts = equipmentPlanBizScopeOptions.map((v) => ({ label: v, value:
 /** 巡检模板挑指标时按点巡检（scenes=点检）过滤 */
 const metricPickScene = computed(() => metricSceneForPlanBizScope(form.bizScope))
 /** 保养不做整单正常/异常判定 */
-const showSheetPassSection = computed(
-  () => form.bizScope !== EQUIPMENT_PLAN_BIZ_SCOPE.MAINTAIN,
-)
+const showSheetPassSection = computed(() => form.bizScope !== EQUIPMENT_PLAN_BIZ_SCOPE.MAINTAIN)
 const scopeTypeOpts = equipmentPlanScopeTypeOptions
 const sheetPassRuleOpts = QC_TEMPLATE_SHEET_PASS_RULE_OPTIONS.map((o) => ({
   ...o,
@@ -590,8 +588,8 @@ function loadRecord(record) {
     remark: record.remark || '',
     fields: (record.fields || []).map((f) => ({ ...f })),
     sheetPassRule: record.sheetPassRule || QC_TEMPLATE_SHEET_PASS_RULE.MANUAL,
-    sheetConclusionOptionItems: (record.sheetConclusionOptionItems ||
-      createDefaultEquipmentConclusionOptions()
+    sheetConclusionOptionItems: (
+      record.sheetConclusionOptionItems || createDefaultEquipmentConclusionOptions()
     ).map((o) => ({ ...o })),
   })
   const objs = record.objects || []
@@ -688,9 +686,7 @@ function handleSave() {
       message.warning(res.message || '保存失败')
       return
     }
-    message.success(
-      isEdit.value ? '方案已更新' : `已创建 ${res.template.code}，请在列表完成启用。`,
-    )
+    message.success(isEdit.value ? '方案已更新' : `已创建 ${res.template.code}，请在列表完成启用。`)
     emit('saved', res.template)
     closeAfterSave()
   } finally {

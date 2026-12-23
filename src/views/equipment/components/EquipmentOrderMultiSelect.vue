@@ -1,17 +1,6 @@
 <template>
-  <div class="eq-order-multi" :class="{ 'is-compact': compact, 'is-button': isButton }">
-    <template v-if="isButton">
-      <div class="trigger-row">
-        <a-button size="small" :disabled="disabled" @click="openPicker">
-          {{ buttonText }}
-        </a-button>
-        <span v-if="selectedOptions.length" class="selected-count">
-          已选 {{ selectedOptions.length }} 单
-        </span>
-      </div>
-    </template>
+  <div class="eq-order-multi" :class="{ 'is-compact': compact }">
     <a-select
-      v-else
       :value="modelValue"
       mode="multiple"
       show-search
@@ -24,7 +13,7 @@
       :filter-option="false"
       :options="displayOptions"
       :max-tag-count="0"
-      :max-tag-placeholder="() => ''"
+      :max-tag-placeholder="countPlaceholder"
       @search="onSearch"
       @dropdown-visible-change="onDropdownVisibleChange"
       @change="onSelectChange"
@@ -66,9 +55,8 @@ export default { name: 'EquipmentOrderMultiSelect' }
 
 <script setup>
 /**
- * 关联工单多选：维修+保养
- * - select：下拉边搜边选 + 「选择更多」
- * - button：按钮打开选择弹窗；已选以标签展示
+ * 关联工单多选：维修+保养，下拉边搜边选 + 「选择更多」
+ * 已选结果展示在选择器下方（小标签，可点叉删除）
  */
 import { computed, ref } from 'vue'
 import {
@@ -86,18 +74,21 @@ const props = defineProps({
   size: { type: String, default: 'small' },
   disabled: { type: Boolean, default: false },
   compact: { type: Boolean, default: false },
-  /** select=下拉；button=按钮打开弹窗 */
-  trigger: { type: String, default: 'select' },
-  buttonText: { type: String, default: '选择工单' },
+  /** 有已选项时，选择框内显示「已选 N 单」 */
+  countUnit: { type: String, default: '' },
   maxTagCount: { type: [Number, String], default: 2 },
 })
 
 const emit = defineEmits(['update:modelValue', 'change'])
 
+function countPlaceholder() {
+  const n = (props.modelValue || []).length
+  if (!props.countUnit || !n) return ''
+  return `已选 ${n} ${props.countUnit}`
+}
+
 const pickerOpen = ref(false)
 const searchKeyword = ref('')
-
-const isButton = computed(() => props.trigger === 'button')
 
 const allOptions = computed(() => listEquipmentOrderOptions())
 
@@ -130,7 +121,8 @@ const displayOptions = computed(() => {
   const ensure = []
   selected.forEach((key) => {
     if (sliced.some((opt) => opt.value === key)) return
-    const hit = allOptions.value.find((opt) => opt.value === key) || getEquipmentOrderOptionByKey(key)
+    const hit =
+      allOptions.value.find((opt) => opt.value === key) || getEquipmentOrderOptionByKey(key)
     if (hit) ensure.push(hit)
   })
   return [...ensure, ...sliced].map((opt) => ({ label: opt.label, value: opt.value }))
@@ -173,19 +165,6 @@ function onPickedFromModal(keys) {
   width: 100%;
 }
 
-.trigger-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 32px;
-}
-
-.selected-count {
-  font-size: 12px;
-  color: #86909c;
-  white-space: nowrap;
-}
-
 .eq-order-multi-select {
   width: 100%;
 
@@ -218,10 +197,6 @@ function onPickedFromModal(keys) {
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 6px;
-}
-
-.is-button .selected-tags {
-  margin-top: 8px;
 }
 
 .selected-tag {

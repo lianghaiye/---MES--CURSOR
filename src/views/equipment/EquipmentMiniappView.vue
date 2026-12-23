@@ -120,16 +120,14 @@ const deviceOptions = computed(() =>
 const pendingTasks = computed(() => {
   if (!current.value) return []
   return listCheckOrderLines().filter(
-    (t) =>
-      t.deviceId === current.value.id && t.status === INSPECTION_TASK_STATUS.PENDING,
+    (t) => t.deviceId === current.value.id && t.status === INSPECTION_TASK_STATUS.PENDING,
   )
 })
 
 const pendingMaintain = computed(() => {
   if (!current.value) return []
   return listMaintainOrderLines().filter(
-    (o) =>
-      o.deviceId === current.value.id && o.status === MAINTAIN_ORDER_STATUS.PENDING,
+    (o) => o.deviceId === current.value.id && o.status === MAINTAIN_ORDER_STATUS.PENDING,
   )
 })
 

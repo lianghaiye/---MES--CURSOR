@@ -9,10 +9,7 @@ import {
   pickFieldStandardProps,
 } from '@/utils/qcFieldStandard'
 import { QC_TASK_RESULT } from '@/constants/qcTaskResult'
-import {
-  QC_TEMPLATE_SHEET_PASS_RULE,
-  normalizeSheetPassRule,
-} from '@/utils/qcTemplateSheetPass'
+import { QC_TEMPLATE_SHEET_PASS_RULE, normalizeSheetPassRule } from '@/utils/qcTemplateSheetPass'
 import { normalizeSheetConclusionOptionItems } from '@/utils/qcConclusionField'
 import { pickComplexFieldProps } from '@/utils/qcComplexField'
 import {
@@ -99,11 +96,7 @@ export function normalizePlanField(f = {}, idx = 0) {
     spare: String(f.spare || '').trim(),
     ...standard,
     ...complex,
-    standardText:
-      f.standardText ||
-      f.standard ||
-      buildStandardText({ ...f, ...standard }) ||
-      '',
+    standardText: f.standardText || f.standard || buildStandardText({ ...f, ...standard }) || '',
   }
 }
 
@@ -165,10 +158,7 @@ export function createEquipmentPlanTemplate(partial = {}) {
     scopeType,
     objects,
     /** 兼容旧方案：主适用分类（取 objects 首个分类或 category） */
-    category:
-      partial.category ||
-      objects.find((o) => o.type === 'category')?.value ||
-      '',
+    category: partial.category || objects.find((o) => o.type === 'category')?.value || '',
     // 点检/保养频次均由调度配置；以下字段仅兼容旧数据
     cycle: partial.cycle || '',
     cycleDays: Number(partial.cycleDays) > 0 ? Number(partial.cycleDays) : 0,
@@ -301,7 +291,49 @@ export function createEquipmentPlanTemplateSeed() {
       ]
     : []
 
-  return [...insp, ...patrol, ...main]
+  // 离散台账分类：点检已有机加工/起重专项方案，其余分类补一条通用方案
+  const extraInspCategories = ['焊接设备', '泵类测试台', '公用设备']
+  const extraInspObjects = extraInspCategories.map((name) => ({
+    type: 'category',
+    value: name,
+    label: name,
+  }))
+  const extraInsp = insp[0]
+    ? [
+        createEquipmentPlanTemplate({
+          ...insp[0],
+          id: 'eq-is-discrete-extra',
+          code: 'IS-EXTRA-DAY',
+          name: '焊接/测试/公用日点检',
+          category: '焊接设备',
+          scopeType: EQUIPMENT_PLAN_SCOPE_TYPE.CATEGORY,
+          objects: extraInspObjects,
+          remark: '覆盖离散台账中尚无专项点检方案的分类，手工新增点检任务按此匹配检查项',
+        }),
+      ]
+    : []
+  const extraPatrolCategories = ['焊接设备', '起重设备', '泵类测试台', '公用设备']
+  const extraPatrolObjects = extraPatrolCategories.map((name) => ({
+    type: 'category',
+    value: name,
+    label: name,
+  }))
+  const extraPatrol = extraInsp[0]
+    ? [
+        createEquipmentPlanTemplate({
+          ...extraInsp[0],
+          id: 'eq-pt-patrol-extra',
+          code: 'XJFA-002',
+          name: '焊接/起重/测试/公用巡检',
+          category: '焊接设备',
+          objects: extraPatrolObjects,
+          bizScope: EQUIPMENT_PLAN_BIZ_SCOPE.PATROL,
+          remark: '覆盖离散台账巡检路线上的非机加工分类设备',
+        }),
+      ]
+    : []
+
+  return [...insp, ...extraInsp, ...patrol, ...extraPatrol, ...main]
 }
 
 export function cloneEquipmentPlanTemplates() {
@@ -309,7 +341,9 @@ export function cloneEquipmentPlanTemplates() {
 }
 
 export function filterEquipmentPlanTemplates(list = [], filters = {}) {
-  const scopeObjectKw = String(filters.scopeObject || '').trim().toLowerCase()
+  const scopeObjectKw = String(filters.scopeObject || '')
+    .trim()
+    .toLowerCase()
   const creator = String(filters.creator || '').trim()
   const createdAtRange = filters.createdAtRange
   return (list || []).filter((row) => {
@@ -336,7 +370,12 @@ export function filterEquipmentPlanTemplates(list = [], filters = {}) {
       if (!hay.includes(scopeObjectKw)) return false
     }
     if (creator && !String(row.creator || '').includes(creator)) return false
-    if (Array.isArray(createdAtRange) && createdAtRange.length === 2 && createdAtRange[0] && createdAtRange[1]) {
+    if (
+      Array.isArray(createdAtRange) &&
+      createdAtRange.length === 2 &&
+      createdAtRange[0] &&
+      createdAtRange[1]
+    ) {
       const day = String(row.createdAt || '').slice(0, 10)
       if (!day || day < createdAtRange[0] || day > createdAtRange[1]) return false
     }

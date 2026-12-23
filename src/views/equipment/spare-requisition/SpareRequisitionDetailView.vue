@@ -28,7 +28,7 @@
             >
               <a-tab-pane key="basic" tab="基本信息" />
               <a-tab-pane key="outbound" :tab="`出库信息 (${outboundRows.length})`" />
-              <a-tab-pane key="operationLog" :tab="`操作日志 (${operationLogCount})`" />
+              <a-tab-pane key="logs" :tab="`操作日志 (${operationLogCount})`" />
             </a-tabs>
           </div>
         </div>
@@ -64,13 +64,7 @@
             </DetailSectionCard>
           </template>
 
-          <DetailOperationLogTab
-            v-else-if="activeTab === 'operationLog'"
-            :record="record"
-            doc-label="备件申领"
-          />
-
-          <template v-else>
+          <template v-else-if="activeTab === 'outbound'">
             <DetailSectionCard title="出库信息">
               <a-table
                 :columns="outboundColumns"
@@ -79,34 +73,30 @@
                 size="small"
                 bordered
                 :pagination="false"
-                :scroll="{ x: outboundTableScrollX }"
-                :locale="{ emptyText: '暂无出库信息' }"
+                :scroll="{ x: 1680 }"
+                :locale="{ emptyText: '暂无出库单（审核通过后生成）' }"
               >
                 <template #bodyCell="{ column, record: row, index }">
-                  <template v-if="column.key === 'index'">{{ index + 1 }}</template>
-                  <template v-else-if="column.key === 'outboundOrderNo'">
-                    <a
-                      v-if="row.outboundId || row.outboundOrderNo"
-                      class="doc-link"
-                      @click.prevent="goOutbound({ id: row.outboundId, docNo: row.outboundOrderNo })"
-                    >
-                      {{ row.outboundOrderNo || '—' }}
+                  <template v-if="column.key === 'seq'">{{ index + 1 }}</template>
+                  <template v-else-if="column.key === 'docNo'">
+                    <a v-if="row.docNo" class="doc-link" @click.prevent="goOutbound(row)">
+                      {{ row.docNo }}
                     </a>
                     <span v-else>—</span>
                   </template>
-                  <template v-else-if="column.key === 'applyQty'">
-                    {{ formatOutboundQtyInt(row.applyQty) }}
+                  <template v-else-if="column.key === 'applyQty' || column.key === 'actualQty'">
+                    {{ row[column.key] == null || row[column.key] === '' ? '—' : row[column.key] }}
                   </template>
-                  <template v-else-if="column.key === 'actualQty'">
-                    {{ formatOutboundQtyInt(row.actualQty) }}
-                  </template>
-                  <template v-else>
-                    {{ row[column.dataIndex] || '—' }}
-                  </template>
+                  <template v-else>{{ display(row[column.dataIndex]) }}</template>
                 </template>
               </a-table>
             </DetailSectionCard>
           </template>
+          <EquipmentOperationLogCard
+            v-else-if="activeTab === 'logs'"
+            :record="record"
+            title="操作日志"
+          />
         </div>
       </template>
     </a-spin>
@@ -123,8 +113,6 @@ import { useRoute, useRouter } from 'vue-router'
 import { Modal, message } from 'ant-design-vue'
 import { ArrowLeftOutlined } from '@ant-design/icons-vue'
 import DetailSectionCard from '@/components/DetailSectionCard.vue'
-import DetailOperationLogTab from '@/components/DetailOperationLogTab.vue'
-import { ensureDocumentOperationLogs } from '@/utils/documentOperationLog'
 import { useTabs } from '@/composables/useTabs'
 import {
   SPARE_REQ_AUDIT,
@@ -132,14 +120,11 @@ import {
   getSpareRequisitionById,
   rejectSpareRequisition,
 } from '@/store/spareRequisitionStore'
-import { getOutboundOrderById, outboundState } from '@/store/outboundStore'
-import { formatOutboundQtyInt } from '@/utils/deliveryOrder'
-import {
-  createOutboundIssueLineColumns,
-  flattenOutboundOrdersToIssueLines,
-  getOutboundIssueLineScrollX,
-} from '@/utils/outboundIssueLines'
+import { getOutboundOrderById } from '@/store/outboundStore'
+import { getEquipmentSparePartByCode } from '@/store/equipmentSparePartStore'
 import SpareRequisitionBasicInfoSection from './components/SpareRequisitionBasicInfoSection.vue'
+import EquipmentOperationLogCard from '@/views/equipment/components/EquipmentOperationLogCard.vue'
+import { ensureEquipmentTemplateOperationLogs } from '@/utils/equipmentTemplateOperationLog'
 
 const LIST_PATH = '/equipment/spare-requisition'
 const route = useRoute()
@@ -149,6 +134,7 @@ const { openTab, closeTab } = useTabs()
 const loading = ref(false)
 const record = ref(null)
 const activeTab = ref('basic')
+const operationLogCount = computed(() => ensureEquipmentTemplateOperationLogs(record.value).length)
 
 const lineColumns = [
   { title: '序号', key: 'seq', width: 56, align: 'center' },
@@ -161,15 +147,25 @@ const lineColumns = [
   { title: '发货仓库', dataIndex: 'shipWarehouse', width: 140 },
 ]
 
-const operationLogCount = computed(
-  () => ensureDocumentOperationLogs(record.value, { docLabel: '备件申领' }).length,
-)
-
-const outboundColumns = createOutboundIssueLineColumns()
-const outboundTableScrollX = getOutboundIssueLineScrollX(outboundColumns)
+const outboundColumns = [
+  { title: '序号', key: 'seq', width: 56, align: 'center', fixed: 'left' },
+  { title: '出库状态', dataIndex: 'status', width: 96 },
+  { title: '出库单号', key: 'docNo', dataIndex: 'docNo', width: 160 },
+  { title: '物料名称', dataIndex: 'itemName', width: 140, ellipsis: true },
+  { title: '编号', dataIndex: 'itemCode', width: 120 },
+  { title: '规格型号', dataIndex: 'specModel', width: 120, ellipsis: true },
+  { title: '材质', dataIndex: 'material', width: 100, ellipsis: true },
+  { title: '申请出库数量', key: 'applyQty', width: 120, align: 'right' },
+  { title: '实际出库数量', key: 'actualQty', width: 120, align: 'right' },
+  { title: '条码号/批次号', dataIndex: 'barcodeBatchNo', width: 140, ellipsis: true },
+  { title: '出库仓库', dataIndex: 'warehouse', width: 120, ellipsis: true },
+  { title: '出库时间', dataIndex: 'outboundTime', width: 160 },
+  { title: '确认人', dataIndex: 'confirmer', width: 100 },
+  { title: '创建时间', dataIndex: 'createdAt', width: 160 },
+  { title: '创建人', dataIndex: 'creator', width: 100 },
+]
 
 const outboundRows = computed(() => {
-  void outboundState.orders
   const row = record.value
   if (!row) return []
   const refs = Array.isArray(row.outboundOrders) ? row.outboundOrders : []
@@ -178,20 +174,39 @@ const outboundRows = computed(() => {
     : row.outboundId || row.outboundDocNo
       ? [{ id: row.outboundId, docNo: row.outboundDocNo }]
       : []
-  const orders = list
-    .map((ref) => {
-      const order = ref.id ? getOutboundOrderById(ref.id) : null
-      if (order) return order
-      if (!ref.docNo && !ref.id) return null
-      return {
-        id: ref.id || '',
-        docNo: ref.docNo || '',
-        status: row.outboundStatus || '',
-        lineItems: [],
-      }
+  const rows = []
+  list.forEach((ref) => {
+    const order = ref.id ? getOutboundOrderById(ref.id) : null
+    const lines =
+      Array.isArray(order?.lineItems) && order.lineItems.length ? order.lineItems : [null]
+    lines.forEach((line, index) => {
+      const part = line?.itemCode ? getEquipmentSparePartByCode(line.itemCode) : null
+      const status = line?.lineStatus || order?.status || row.outboundStatus || ''
+      const shipped = status === '已出库'
+      const applyQty = line?.shipQty
+      rows.push({
+        id: `${order?.id || ref.id || ref.docNo}-${line?.id || index}`,
+        orderId: order?.id || ref.id || '',
+        docNo: order?.docNo || ref.docNo || '',
+        status,
+        itemName: line?.itemName || '',
+        itemCode: line?.itemCode || '',
+        specModel: line?.specModel || part?.spec || '',
+        material: line?.material || part?.material || '',
+        applyQty: applyQty == null || applyQty === '' ? null : applyQty,
+        actualQty: shipped ? Number(applyQty) || 0 : 0,
+        barcodeBatchNo: line?.barcodeBatchNo || '',
+        warehouse: line?.shipWarehouse || order?.warehouse || '',
+        outboundTime: shipped
+          ? order?.completedAt || order?.auditDate || order?.outboundTime || ''
+          : '',
+        confirmer: shipped ? order?.auditor || order?.warehouseKeeper || '' : '',
+        createdAt: order?.createdAt || '',
+        creator: order?.creator || '',
+      })
     })
-    .filter(Boolean)
-  return flattenOutboundOrdersToIssueLines(orders)
+  })
+  return rows
 })
 
 function display(v) {
@@ -256,8 +271,8 @@ function onReject() {
 }
 
 function goOutbound(row) {
-  if (!row?.id && !row?.docNo) return
-  const path = row.id ? `/inventory/outbound/${row.id}` : '/inventory/outbound'
+  if (!row?.orderId && !row?.docNo) return
+  const path = row.orderId ? `/inventory/outbound/${row.orderId}` : '/inventory/outbound'
   openTab(path, `出库 ${row.docNo || ''}`.trim())
   router.push(path)
 }
@@ -273,16 +288,20 @@ watch(
 .sr-detail-page {
   margin: -12px;
   padding: 12px;
-  min-height: calc(var(--vh-z, 100vh) - 112px);
+  height: calc(var(--vh-z, 100vh) - 112px);
+  max-height: calc(var(--vh-z, 100vh) - 112px);
+  min-height: 0;
   background: var(--page-bg, #f0f2f5);
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   box-sizing: border-box;
 
   :deep(.ant-spin-nested-loading),
   :deep(.ant-spin-container) {
     flex: 1;
     min-height: 0;
+    height: 100%;
     display: flex;
     flex-direction: column;
   }
@@ -293,7 +312,6 @@ watch(
   position: sticky;
   top: 0;
   z-index: 30;
-  margin-bottom: 8px;
   background: var(--page-bg, #f0f2f5);
 }
 
@@ -323,7 +341,13 @@ watch(
 }
 
 .tab-body {
-  padding: 8px 12px 12px;
+  flex: 1;
+  min-height: 0;
+  padding: 8px 12px 16px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .doc-link {

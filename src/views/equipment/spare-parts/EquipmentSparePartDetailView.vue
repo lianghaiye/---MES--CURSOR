@@ -14,11 +14,16 @@
               <a-tag :color="record.status === '启用' ? 'success' : 'default'">
                 {{ record.status || '—' }}
               </a-tag>
+              <a-tag v-if="record.archived" color="warning">已归档</a-tag>
             </div>
             <a-space :size="8">
               <a-button size="small" @click="goStockDetail">查看库存明细</a-button>
               <a-button size="small" @click="goConsumption">备件消耗情况</a-button>
-              <a-button type="primary" size="small" @click="handleEdit">编辑</a-button>
+              <a-button v-if="!record.archived" size="small" @click="confirmArchive">归档</a-button>
+              <a-button v-else size="small" @click="confirmUnarchive">取消归档</a-button>
+              <a-button v-if="!record.archived" type="primary" size="small" @click="handleEdit">
+                编辑
+              </a-button>
               <a-button size="small" @click="handleBack">返回列表</a-button>
             </a-space>
           </div>
@@ -28,13 +33,13 @@
               class="detail-tabs detail-tabs-pill detail-tabs-pill--nav-only"
             >
               <a-tab-pane key="basic" tab="基本信息" />
-              <a-tab-pane key="operationLog" :tab="`操作日志 (${operationLogCount})`" />
+              <a-tab-pane key="logs" :tab="`操作日志 (${operationLogCount})`" />
             </a-tabs>
           </div>
         </div>
 
         <div class="tab-body">
-          <div v-show="activeTab === 'basic'">
+          <template v-if="activeTab === 'basic'">
             <DetailSectionCard title="基本信息">
               <DetailInfoGrid :meta-items="metaItems" :fields="basicFields" flush />
             </DetailSectionCard>
@@ -53,7 +58,11 @@
               >
                 <template #bodyCell="{ column, record: row }">
                   <template v-if="column.key === 'unitPriceInclTax'">
-                    {{ displayMoney(calcPurchasePriceInclTax(row.unitPriceExTax, record.inputTaxRate)) }}
+                    {{
+                      displayMoney(
+                        calcPurchasePriceInclTax(row.unitPriceExTax, record.inputTaxRate),
+                      )
+                    }}
                   </template>
                   <template v-else>
                     {{ display(row[column.dataIndex] ?? row[column.key]) }}
@@ -69,12 +78,8 @@
             <DetailSectionCard title="预警信息">
               <DetailInfoGrid :fields="alertFields" flush />
             </DetailSectionCard>
-          </div>
-          <DetailOperationLogTab
-            v-if="activeTab === 'operationLog'"
-            :record="record"
-            doc-label="备件台账"
-          />
+          </template>
+          <EquipmentOperationLogCard v-else :record="record" title="操作日志" />
         </div>
       </template>
     </a-spin>
@@ -88,22 +93,21 @@ export default { name: 'EquipmentSparePartDetailView' }
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { Modal, message } from 'ant-design-vue'
 import { ArrowLeftOutlined } from '@ant-design/icons-vue'
 import DetailSectionCard from '@/components/DetailSectionCard.vue'
-import DetailOperationLogTab from '@/components/DetailOperationLogTab.vue'
-import { ensureDocumentOperationLogs } from '@/utils/documentOperationLog'
 import DetailInfoGrid from '@/views/product-process/components/DetailInfoGrid.vue'
+import EquipmentOperationLogCard from '@/views/equipment/components/EquipmentOperationLogCard.vue'
 import { openCreateTab } from '@/utils/openCreateTab'
 import { useTabs } from '@/composables/useTabs'
-import { getEquipmentSparePartById } from '@/store/equipmentSparePartStore'
 import {
-  getWarehouseStockQty,
-  getWarehouseStockTotalByItemCode,
-  listSpareConsumptionSummary,
-} from '@/store/equipmentSpareConsumption'
-import { SPARE_DEFAULT_WAREHOUSE } from '@/mock/spareRequisitionSeed'
-import { stockState } from '@/store/stockStore'
+  archiveEquipmentSparePart,
+  getEquipmentSparePartById,
+  unarchiveEquipmentSparePart,
+} from '@/store/equipmentSparePartStore'
 import { calcPurchasePriceInclTax } from '@/utils/purchaseSuppliers'
+import { listSpareConsumptionSummary } from '@/utils/spareConsumptionQuery'
+import { ensureEquipmentTemplateOperationLogs } from '@/utils/equipmentTemplateOperationLog'
 
 const LIST_PATH = '/equipment/spare-parts'
 const route = useRoute()
@@ -111,11 +115,9 @@ const router = useRouter()
 const { openTab, closeTab } = useTabs()
 
 const loading = ref(false)
-const record = ref(null)
 const activeTab = ref('basic')
-const operationLogCount = computed(
-  () => ensureDocumentOperationLogs(record.value, { docLabel: '备件台账' }).length,
-)
+const operationLogCount = computed(() => ensureEquipmentTemplateOperationLogs(record.value).length)
+const record = ref(null)
 
 const metaItems = computed(() => {
   const row = record.value
@@ -154,10 +156,7 @@ const purchaseFields = computed(() => {
     {
       key: 'inputTaxRate',
       label: '进项税',
-      value:
-        row.inputTaxRate != null && row.inputTaxRate !== ''
-          ? `${row.inputTaxRate}%`
-          : '—',
+      value: row.inputTaxRate != null && row.inputTaxRate !== '' ? `${row.inputTaxRate}%` : '—',
     },
   ]
 })
@@ -175,42 +174,6 @@ const supplierColumns = [
   { title: '供货期(天)', dataIndex: 'leadTimeDays', key: 'leadTimeDays', width: 110 },
 ]
 
-const stockFields = computed(() => {
-  const row = record.value
-  if (!row) return []
-  void stockState.records.length
-  const wh = row.defaultWarehouseName || SPARE_DEFAULT_WAREHOUSE
-  const summary = listSpareConsumptionSummary({}).find((r) => r.id === row.id)
-  return [
-    { key: 'warehouse', label: '默认仓库', value: display(wh) },
-    {
-      key: 'warehouseStockQty',
-      label: '仓库现存量',
-      value: displayQty(getWarehouseStockQty(row.code, wh)),
-    },
-    {
-      key: 'warehouseStockTotal',
-      label: '各仓合计',
-      value: displayQty(getWarehouseStockTotalByItemCode(row.code)),
-    },
-    {
-      key: 'confirmedOutboundQty',
-      label: '已申领出库',
-      value: displayQty(summary?.confirmedOutboundQty ?? 0),
-    },
-    {
-      key: 'approvedPendingOutboundQty',
-      label: '申领待出库',
-      value: displayQty(summary?.approvedPendingOutboundQty ?? 0),
-    },
-    {
-      key: 'repairConsumedQty',
-      label: '维修登记消耗',
-      value: displayQty(summary?.repairConsumedQty ?? 0),
-    },
-  ]
-})
-
 const alertFields = computed(() => {
   const row = record.value
   if (!row) return []
@@ -225,30 +188,10 @@ const alertFields = computed(() => {
     {
       key: 'minStockQty',
       label: '最低库存',
-      value: enabled
-        ? displayQty(row.minStockQty != null ? row.minStockQty : row.safeQty)
-        : '—',
+      value: enabled ? displayQty(row.minStockQty != null ? row.minStockQty : row.safeQty) : '—',
     },
   ]
 })
-
-function goStockDetail() {
-  const code = record.value?.code || ''
-  const path = code
-    ? `/inventory/stock-detail?itemCode=${encodeURIComponent(code)}`
-    : '/inventory/stock-detail'
-  openTab(path, '库存明细')
-  router.push(path)
-}
-
-function goConsumption() {
-  const code = record.value?.code || ''
-  const path = code
-    ? `/equipment/spare-consumption?keyword=${encodeURIComponent(code)}`
-    : '/equipment/spare-consumption'
-  openTab(path, '备件消耗情况')
-  router.push(path)
-}
 
 function display(v) {
   return v != null && String(v).trim() !== '' ? String(v) : '—'
@@ -262,6 +205,44 @@ function displayQty(v) {
 function displayMoney(v) {
   if (v == null || v === '' || Number.isNaN(Number(v))) return '—'
   return Number(v).toFixed(2)
+}
+
+const stockFields = computed(() => {
+  const row = record.value
+  if (!row) return []
+  const hit = listSpareConsumptionSummary().find((item) => item.id === row.id)
+  return [
+    {
+      key: 'warehouse',
+      label: '默认仓库',
+      value: display(hit?.warehouse || row.defaultWarehouseName),
+    },
+    { key: 'onHand', label: '仓库现存量', value: displayQty(hit?.onHand ?? 0) },
+    { key: 'spareTotal', label: '备仓合计', value: displayQty(hit?.spareTotal ?? 0) },
+    { key: 'issuedQty', label: '已申领出库', value: displayQty(hit?.issuedQty ?? 0) },
+    { key: 'pendingQty', label: '申领待出库', value: displayQty(hit?.pendingQty ?? 0) },
+    { key: 'repairQty', label: '维修登记消耗', value: displayQty(hit?.repairQty ?? 0) },
+  ]
+})
+
+function goStockDetail() {
+  const row = record.value
+  if (!row) return
+  const query = new URLSearchParams({
+    itemCode: row.code || '',
+    warehouse: row.defaultWarehouseName || '备件仓',
+  })
+  const path = `/inventory/stock-detail?${query.toString()}`
+  openTab(path, '库存明细')
+  router.push(path)
+}
+
+function goConsumption() {
+  const row = record.value
+  if (!row?.code) return
+  const path = `/equipment/spare-consumption?keyword=${encodeURIComponent(row.code)}`
+  openTab(path, '备件消耗情况')
+  router.push(path)
 }
 
 function loadRecord() {
@@ -280,8 +261,52 @@ function handleBack() {
   router.push(LIST_PATH)
 }
 
+function confirmArchive() {
+  const current = record.value
+  if (!current?.id) return
+  Modal.confirm({
+    title: '归档',
+    content: `确定归档「${current.code || ''} ${current.name || ''}」吗？归档后不能再被申领或选用。已有申领和出库记录仍保留。`,
+    okText: '归档',
+    cancelText: '取消',
+    onOk() {
+      const res = archiveEquipmentSparePart(current.id)
+      if (!res.ok) {
+        message.warning(res.message)
+        return
+      }
+      message.success('已归档')
+      loadRecord()
+    },
+  })
+}
+
+function confirmUnarchive() {
+  const current = record.value
+  if (!current?.id) return
+  Modal.confirm({
+    title: '取消归档',
+    content: `确定取消归档「${current.code || ''} ${current.name || ''}」吗？取消后可再次选用。`,
+    okText: '取消归档',
+    cancelText: '取消',
+    onOk() {
+      const res = unarchiveEquipmentSparePart(current.id)
+      if (!res.ok) {
+        message.warning(res.message)
+        return
+      }
+      message.success('已取消归档')
+      loadRecord()
+    },
+  })
+}
+
 function handleEdit() {
   if (!record.value?.id) return
+  if (record.value.archived) {
+    message.warning('已归档的备件不可编辑，请先取消归档')
+    return
+  }
   openCreateTab(router, openTab, {
     path: `/equipment/spare-parts/${record.value.id}/edit`,
     title: `编辑备件 ${record.value.code || record.value.name || ''}`.trim(),
@@ -299,16 +324,30 @@ watch(
 .eq-spare-detail-page {
   margin: -12px;
   padding: 12px;
-  min-height: calc(var(--vh-z, 100vh) - 112px);
+  height: calc(var(--vh-z, 100vh) - 112px);
+  max-height: calc(var(--vh-z, 100vh) - 112px);
+  min-height: 0;
   background: var(--page-bg, #f0f2f5);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   box-sizing: border-box;
+
+  :deep(.ant-spin-nested-loading),
+  :deep(.ant-spin-container) {
+    flex: 1;
+    min-height: 0;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+  }
 }
 
 .detail-sticky-bar {
+  flex-shrink: 0;
   position: sticky;
   top: 0;
   z-index: 30;
-  margin-bottom: 8px;
   background: var(--page-bg, #f0f2f5);
 }
 
@@ -316,13 +355,12 @@ watch(
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  height: 48px;
   min-height: 48px;
-  padding: 8px 16px;
+  padding: 0 16px;
   box-sizing: border-box;
   background: #fff;
-  border-radius: 8px;
-  border-bottom: 1px solid var(--divider, #e5e6eb);
+  border-bottom: 1px solid #f0f0f0;
 }
 
 .header-left {
@@ -344,19 +382,16 @@ watch(
 }
 
 .tab-body {
+  flex: 1;
+  min-height: 0;
+  padding: 8px 12px 16px;
+  overflow: auto;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding-bottom: 8px;
 }
 
 .detail-sub-table {
   margin-top: 12px;
-}
-
-.detail-sticky-bar .detail-tabs-wrap {
-  border: 1px solid #e5e6eb;
-  border-top: none;
-  border-radius: 0 0 8px 8px;
 }
 </style>

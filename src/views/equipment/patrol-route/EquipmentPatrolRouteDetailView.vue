@@ -15,11 +15,7 @@
               </a-tag>
             </div>
             <a-space :size="8">
-              <a-button
-                size="small"
-                :danger="record.enabled"
-                @click="handleToggle"
-              >
+              <a-button size="small" :danger="record.enabled" @click="handleToggle">
                 {{ record.enabled ? '停用' : '启用' }}
               </a-button>
               <a-button type="primary" size="small" @click="handleEdit">编辑</a-button>
@@ -32,20 +28,18 @@
               class="detail-tabs detail-tabs-pill detail-tabs-pill--nav-only"
             >
               <a-tab-pane key="basic" tab="基本信息" />
-              <a-tab-pane key="operationLog" :tab="`操作日志 (${operationLogCount})`" />
+              <a-tab-pane key="logs" :tab="`操作日志 (${operationLogCount})`" />
             </a-tabs>
           </div>
         </div>
 
         <div class="tab-body">
-          <div v-show="activeTab === 'basic'">
-            <EquipmentPatrolRouteDetailPanel :record="record" />
-          </div>
-          <DetailOperationLogTab
-            v-if="activeTab === 'operationLog'"
+          <EquipmentPatrolRouteDetailPanel
+            v-if="activeTab === 'basic'"
             :record="record"
-            doc-label="巡检路线"
+            :show-logs="false"
           />
+          <EquipmentOperationLogCard v-else :record="record" title="操作日志" />
         </div>
       </template>
     </a-spin>
@@ -64,13 +58,10 @@ import { ArrowLeftOutlined } from '@ant-design/icons-vue'
 import { findCreatePageByListPath } from '@/config/createPages'
 import { openCreateTab } from '@/utils/openCreateTab'
 import { useTabs } from '@/composables/useTabs'
-import {
-  getPatrolRouteById,
-  setPatrolRouteEnabled,
-} from '@/store/equipmentStore'
-import DetailOperationLogTab from '@/components/DetailOperationLogTab.vue'
-import { ensureDocumentOperationLogs } from '@/utils/documentOperationLog'
+import { getPatrolRouteById, setPatrolRouteEnabled } from '@/store/equipmentStore'
 import EquipmentPatrolRouteDetailPanel from './components/EquipmentPatrolRouteDetailPanel.vue'
+import EquipmentOperationLogCard from '@/views/equipment/components/EquipmentOperationLogCard.vue'
+import { ensureEquipmentTemplateOperationLogs } from '@/utils/equipmentTemplateOperationLog'
 
 const LIST_PATH = '/equipment/patrol-routes'
 const route = useRoute()
@@ -81,9 +72,7 @@ const createPage = findCreatePageByListPath(LIST_PATH)
 const loading = ref(false)
 const record = ref(null)
 const activeTab = ref('basic')
-const operationLogCount = computed(
-  () => ensureDocumentOperationLogs(record.value, { docLabel: '巡检路线' }).length,
-)
+const operationLogCount = computed(() => ensureEquipmentTemplateOperationLogs(record.value).length)
 
 const pageTitle = computed(() => {
   const code = record.value?.code
@@ -146,16 +135,20 @@ watch(
 .eq-patrol-route-detail-page {
   margin: -12px;
   padding: 12px;
-  min-height: calc(var(--vh-z, 100vh) - 112px);
+  height: calc(var(--vh-z, 100vh) - 112px);
+  max-height: calc(var(--vh-z, 100vh) - 112px);
+  min-height: 0;
   background: var(--page-bg, #f0f2f5);
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   box-sizing: border-box;
 
   :deep(.ant-spin-nested-loading),
   :deep(.ant-spin-container) {
     flex: 1;
     min-height: 0;
+    height: 100%;
     display: flex;
     flex-direction: column;
   }
@@ -166,7 +159,6 @@ watch(
   position: sticky;
   top: 0;
   z-index: 30;
-  margin-bottom: 8px;
   background: var(--page-bg, #f0f2f5);
 }
 
@@ -196,12 +188,9 @@ watch(
 }
 
 .tab-body {
-  padding: 8px 12px 12px;
-}
-
-.detail-sticky-bar .detail-tabs-wrap {
-  border: 1px solid #e5e6eb;
-  border-top: none;
-  border-radius: 0 0 8px 8px;
+  flex: 1;
+  min-height: 0;
+  padding: 8px 12px 16px;
+  overflow: auto;
 }
 </style>

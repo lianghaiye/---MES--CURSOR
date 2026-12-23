@@ -49,7 +49,9 @@
           <PlusOutlined />
           新建保养方案
         </a-button>
-        <a-button size="small" :loading="genLoading" @click="handleGenerate">按方案生成工单</a-button>
+        <a-button size="small" :loading="genLoading" @click="handleGenerate"
+          >按方案生成工单</a-button
+        >
       </a-space>
     </div>
 
@@ -79,7 +81,9 @@
           <template v-else-if="column.key === 'action'">
             <a-space :size="0">
               <a-button type="link" size="small" @click="openEdit(record)">编辑</a-button>
-              <a-button type="link" size="small" danger @click="handleDelete(record)">删除</a-button>
+              <a-button type="link" size="small" danger @click="handleDelete(record)"
+                >删除</a-button
+              >
             </a-space>
           </template>
           <template v-else>
@@ -198,9 +202,7 @@ function handleGenerate() {
   genLoading.value = true
   try {
     const res = generateMaintainOrdersFromPlans()
-    message.success(
-      `已生成 ${res.created || 0} 张保养工单（${res.lineCreated || 0} 台设备）`,
-    )
+    message.success(`已生成 ${res.created || 0} 张保养工单（${res.lineCreated || 0} 台设备）`)
     tick.value += 1
   } finally {
     genLoading.value = false

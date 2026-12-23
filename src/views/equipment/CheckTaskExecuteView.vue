@@ -2,7 +2,12 @@
   <FormCreateShell page-mode :title="pageTitle" @cancel="goBack">
     <template #footer>
       <a-button @click="goBack">取消</a-button>
-      <a-button type="primary" :loading="saving" :disabled="!line || alreadyDone" @click="handleSubmit">
+      <a-button
+        type="primary"
+        :loading="saving"
+        :disabled="!line || alreadyDone"
+        @click="handleSubmit"
+      >
         提交
       </a-button>
     </template>
@@ -75,11 +80,11 @@
                 {{ conclusionText(record) }}
               </a-tag>
             </div>
-            <div class="inspect-field-standard">
-              合格标准：{{ record.standard || '—' }}
-            </div>
+            <div class="inspect-field-standard">合格标准：{{ record.standard || '—' }}</div>
             <div class="result-meta">
-              <span>实测：{{ record.value != null && record.value !== '' ? record.value : '—' }}</span>
+              <span
+                >实测：{{ record.value != null && record.value !== '' ? record.value : '—' }}</span
+              >
               <span>说明：{{ record.note || '—' }}</span>
             </div>
           </div>
@@ -216,14 +221,18 @@
                 合格标准：{{ item.standard || item.standardText || '未设置（仅记录实测值）' }}
               </div>
 
-              <template v-if="judgeMeta(item).mode === 'manual' || judgeMeta(item).mode === 'option'">
+              <template
+                v-if="judgeMeta(item).mode === 'manual' || judgeMeta(item).mode === 'option'"
+              >
                 <div class="field-input-wrap">
                   <a-select
                     v-model:value="results[item.id].optionValue"
                     size="middle"
                     allow-clear
                     :placeholder="`请选择${item.name}`"
-                    :options="judgeMeta(item).options.map((o) => ({ label: o.label, value: o.value }))"
+                    :options="
+                      judgeMeta(item).options.map((o) => ({ label: o.label, value: o.value }))
+                    "
                     style="flex: 1; min-width: 0"
                     @change="() => syncConclusion(item)"
                   />
@@ -257,46 +266,50 @@
           </div>
           <div v-else class="muted">该方案未配置检验项目</div>
 
-        <div class="line-sheet-section line-conclusion-section">
-          <div class="line-conclusion-head">
-            <div class="line-conclusion-left">
-              <div class="line-sheet-title">整单结论</div>
-              <div class="line-conclusion-hint">{{ sheetConclusionHint }}</div>
+          <div class="line-sheet-section line-conclusion-section">
+            <div class="line-conclusion-head">
+              <div class="line-conclusion-left">
+                <div class="line-sheet-title">整单结论</div>
+                <div class="line-conclusion-hint">{{ sheetConclusionHint }}</div>
+              </div>
+              <div class="line-conclusion-right">
+                <div
+                  class="auto-conclusion-box"
+                  :class="{
+                    'is-pass': sheetConclusion.status === 'ok',
+                    'is-fail': sheetConclusion.status === 'abnormal',
+                    'is-watch': sheetConclusion.status === 'watch',
+                    'is-pending': sheetConclusion.status === 'pending',
+                  }"
+                >
+                  <a-tag v-if="sheetConclusion.status === 'ok'" color="success">正常</a-tag>
+                  <a-tag v-else-if="sheetConclusion.status === 'abnormal'" color="error"
+                    >异常</a-tag
+                  >
+                  <a-tag v-else-if="sheetConclusion.status === 'watch'" color="warning"
+                    >待观察</a-tag
+                  >
+                  <a-tag v-else color="default">待判定</a-tag>
+                  <span class="auto-conclusion-text">{{ sheetConclusion.reason }}</span>
+                </div>
+              </div>
             </div>
-            <div class="line-conclusion-right">
-              <div
-                class="auto-conclusion-box"
-                :class="{
-                  'is-pass': sheetConclusion.status === 'ok',
-                  'is-fail': sheetConclusion.status === 'abnormal',
-                  'is-watch': sheetConclusion.status === 'watch',
-                  'is-pending': sheetConclusion.status === 'pending',
-                }"
-              >
-                <a-tag v-if="sheetConclusion.status === 'ok'" color="success">正常</a-tag>
-                <a-tag v-else-if="sheetConclusion.status === 'abnormal'" color="error">异常</a-tag>
-                <a-tag v-else-if="sheetConclusion.status === 'watch'" color="warning">待观察</a-tag>
-                <a-tag v-else color="default">待判定</a-tag>
-                <span class="auto-conclusion-text">{{ sheetConclusion.reason }}</span>
+
+            <div v-if="hasAbnormal" class="abnormal-actions">
+              <div class="abnormal-actions-label">异常处置</div>
+              <a-radio-group v-model:value="disposition" size="small" class="disposition-radios">
+                <a-radio value="repair">生成维修工单</a-radio>
+                <a-radio value="watch">待观察（不转维修）</a-radio>
+              </a-radio-group>
+              <template v-if="disposition === 'repair'">
+                <a-checkbox v-model:checked="affectProduction">影响生产</a-checkbox>
+                <a-checkbox v-model:checked="severeAbnormal">严重异常（设备改「故障」）</a-checkbox>
+              </template>
+              <div class="hint">
+                「生成维修工单」与「待观察」互斥。选待观察：整单按待观察闭环，不转维修、不改设备状态。
               </div>
             </div>
           </div>
-
-          <div v-if="hasAbnormal" class="abnormal-actions">
-            <div class="abnormal-actions-label">异常处置</div>
-            <a-radio-group v-model:value="disposition" size="small" class="disposition-radios">
-              <a-radio value="repair">生成维修工单</a-radio>
-              <a-radio value="watch">待观察（不转维修）</a-radio>
-            </a-radio-group>
-            <template v-if="disposition === 'repair'">
-              <a-checkbox v-model:checked="affectProduction">影响生产</a-checkbox>
-              <a-checkbox v-model:checked="severeAbnormal">严重异常（设备改「故障」）</a-checkbox>
-            </template>
-            <div class="hint">
-              「生成维修工单」与「待观察」互斥。选待观察：整单按待观察闭环，不转维修、不改设备状态。
-            </div>
-          </div>
-        </div>
         </div>
       </div>
     </template>
@@ -378,9 +391,7 @@ const items = computed(() => {
   return resolveStandardItems(fromPlan || { id })
 })
 
-const sheetPassRule = computed(() =>
-  normalizeSheetPassRule(planTemplate.value?.sheetPassRule),
-)
+const sheetPassRule = computed(() => normalizeSheetPassRule(planTemplate.value?.sheetPassRule))
 
 const sheetConclusionHint = computed(() => {
   const rule = sheetPassRule.value
@@ -458,9 +469,7 @@ const sheetConclusion = computed(() => {
       reason: `检查项尚未全部录入完成，结论待自动判定（缺 ${incomplete.length} 项）`,
     }
   }
-  const conclusions = judgeItems.map((it) =>
-    resolveCheckItemConclusion(it, results[it.id] || {}),
-  )
+  const conclusions = judgeItems.map((it) => resolveCheckItemConclusion(it, results[it.id] || {}))
   if (conclusions.some((c) => c === CHECK_ITEM_CONCLUSION.ABNORMAL)) {
     return {
       status: 'abnormal',
@@ -653,11 +662,17 @@ async function handleSubmit() {
     const draft = results[item.id] || {}
     const meta = judgeMeta(item)
     syncConclusion(item)
-    if (meta.mode === 'range' && (draft.value === undefined || draft.value === null || draft.value === '')) {
+    if (
+      meta.mode === 'range' &&
+      (draft.value === undefined || draft.value === null || draft.value === '')
+    ) {
       message.warning(`请填写「${item.name}」实测值`)
       return
     }
-    if ((meta.mode === 'manual' || meta.mode === 'option') && !String(draft.optionValue || '').trim()) {
+    if (
+      (meta.mode === 'manual' || meta.mode === 'option') &&
+      !String(draft.optionValue || '').trim()
+    ) {
       message.warning(`请选择「${item.name}」结论`)
       return
     }

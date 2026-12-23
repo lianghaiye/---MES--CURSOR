@@ -57,38 +57,30 @@
         </a-col>
         <a-col :span="24">
           <div class="fault-box">
-            <div class="fault-title">保养结果</div>
-            <a-radio-group v-model:value="resultMode" size="small" class="result-mode">
-              <a-radio value="ok">保养完成</a-radio>
-              <a-radio value="abnormal">发现异常</a-radio>
+            <div class="result-title">保养结果</div>
+            <a-radio-group v-model:value="foundAbnormal">
+              <a-radio :value="false">保养完成</a-radio>
+              <a-radio :value="true">发现异常</a-radio>
             </a-radio-group>
-            <div v-if="resultMode === 'abnormal'" class="abnormal-box">
+            <template v-if="foundAbnormal">
               <div class="fault-hint">请选择异常处置（可不转维修）</div>
-              <a-radio-group
-                v-model:value="abnormalDisposition"
-                size="small"
-                class="disposition-group"
-              >
-                <a-radio
-                  v-for="opt in MAINTAIN_ABNORMAL_DISPOSITION_OPTIONS"
-                  :key="opt.value"
-                  :value="opt.value"
-                >
-                  {{ opt.label }}
-                </a-radio>
+              <a-radio-group v-model:value="abnormalDisposition">
+                <a-radio value="handled">异常-已现场处理</a-radio>
+                <a-radio value="watch">异常-观察跟进</a-radio>
+                <a-radio value="repair">异常-转维修</a-radio>
               </a-radio-group>
               <a-textarea
                 v-model:value="faultDesc"
                 :rows="2"
                 size="small"
                 :placeholder="
-                  abnormalDisposition === MAINTAIN_ABNORMAL_DISPOSITION.REPAIR
-                    ? '请描述异常现象（转维修必填）'
+                  abnormalDisposition === 'repair'
+                    ? '请描述异常现状（必填）'
                     : '请描述异常现象（选填）'
                 "
                 style="margin-top: 8px; width: 100%"
               />
-            </div>
+            </template>
           </div>
         </a-col>
       </a-row>
@@ -101,11 +93,7 @@ import { reactive, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
 import { getEmployeeGroupById } from '@/store/employeeGroupStore'
 import { executeMaintainOrder } from '@/store/equipmentStore'
-import {
-  MAINTAIN_ABNORMAL_DISPOSITION,
-  MAINTAIN_ABNORMAL_DISPOSITION_OPTIONS,
-  SCHEDULE_ASSIGN_TYPE,
-} from '@/mock/equipmentSeed'
+import { SCHEDULE_ASSIGN_TYPE, MAINTAIN_SHEET_CONCLUSION } from '@/mock/equipmentSeed'
 import WorkOrderOwnerSelect from '@/views/production/components/WorkOrderOwnerSelect.vue'
 
 const props = defineProps({
@@ -117,8 +105,8 @@ const emit = defineEmits(['update:open', 'saved'])
 const saving = ref(false)
 const executor = ref([])
 const remark = ref('')
-const resultMode = ref('ok')
-const abnormalDisposition = ref(MAINTAIN_ABNORMAL_DISPOSITION.HANDLED)
+const foundAbnormal = ref(false)
+const abnormalDisposition = ref('handled')
 const faultDesc = ref('')
 const items = ref([])
 const doneMap = reactive({})
@@ -150,8 +138,8 @@ watch(
     if (!open || !props.order) return
     executor.value = defaultExecutors(props.order)
     remark.value = props.order.remark || ''
-    resultMode.value = 'ok'
-    abnormalDisposition.value = MAINTAIN_ABNORMAL_DISPOSITION.HANDLED
+    foundAbnormal.value = false
+    abnormalDisposition.value = 'handled'
     faultDesc.value = ''
     items.value = (props.order.items || []).map((it) => ({ ...it }))
     Object.keys(doneMap).forEach((k) => delete doneMap[k])
@@ -167,17 +155,18 @@ async function handleSubmit() {
     message.warning('请选择执行人')
     return
   }
-  const hasAbnormal = resultMode.value === 'abnormal'
-  if (hasAbnormal && !abnormalDisposition.value) {
-    message.warning('请选择异常处置方式')
-    return
-  }
+  const sheetConclusion = !foundAbnormal.value
+    ? MAINTAIN_SHEET_CONCLUSION.DONE
+    : abnormalDisposition.value === 'watch'
+      ? MAINTAIN_SHEET_CONCLUSION.WATCH
+      : abnormalDisposition.value === 'repair'
+        ? MAINTAIN_SHEET_CONCLUSION.REPAIR
+        : MAINTAIN_SHEET_CONCLUSION.HANDLED
   if (
-    hasAbnormal &&
-    abnormalDisposition.value === MAINTAIN_ABNORMAL_DISPOSITION.REPAIR &&
+    sheetConclusion === MAINTAIN_SHEET_CONCLUSION.REPAIR &&
     !String(faultDesc.value || '').trim()
   ) {
-    message.warning('转维修时请填写异常描述')
+    message.warning('异常-转维修时请填写异常现状')
     return
   }
   saving.value = true
@@ -186,9 +175,8 @@ async function handleSubmit() {
       executor: names.join('、'),
       remark: remark.value,
       doneMap: { ...doneMap },
-      hasAbnormal,
-      abnormalDisposition: hasAbnormal ? abnormalDisposition.value : '',
-      faultDesc: faultDesc.value,
+      sheetConclusion,
+      faultDesc: foundAbnormal.value ? faultDesc.value : '',
     })
     if (!res.ok) {
       message.warning(res.message)
@@ -217,6 +205,7 @@ async function handleSubmit() {
   margin-bottom: 8px;
   font-size: 14px;
   font-weight: 600;
+  color: #1f2329;
 }
 .info-label {
   color: #4e5969;
@@ -226,37 +215,31 @@ async function handleSubmit() {
 }
 .items-title {
   margin-bottom: 8px;
-  font-size: 13px;
-  font-weight: 600;
-}
-.item-row {
-  margin-bottom: 6px;
-}
-.fault-box {
-  width: 100%;
-  padding: 10px 12px;
-  background: #fafafa;
-  border: 1px dashed #e5e6eb;
-  border-radius: 8px;
-}
-.fault-title {
-  margin-bottom: 8px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   color: #1f2329;
 }
-.result-mode,
-.disposition-group {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
+.item-row {
+  margin-bottom: 8px;
 }
-.abnormal-box {
-  margin-top: 10px;
+.fault-box {
+  margin-top: 4px;
+  padding: 12px;
+  background: #fff;
+  border: 1px solid #e5e6eb;
+  border-radius: 8px;
+}
+.result-title {
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.fault-box :deep(.ant-radio-wrapper) {
+  margin-inline-end: 16px;
 }
 .fault-hint {
-  margin-bottom: 8px;
+  margin-top: 4px;
   font-size: 12px;
-  color: #86909c;
+  color: #8c8c8c;
 }
 </style>

@@ -29,7 +29,10 @@ function equipmentText(row) {
 
 function relatedOrderText(row) {
   if (Array.isArray(row.relatedOrders) && row.relatedOrders.length) {
-    return row.relatedOrders.map((o) => o.label || o.orderNo).filter(Boolean).join('；')
+    return row.relatedOrders
+      .map((o) => o.label || o.orderNo)
+      .filter(Boolean)
+      .join('；')
   }
   const parts = []
   if (row.repairOrderNo) parts.push(`维修 ${row.repairOrderNo}`)

@@ -29,6 +29,18 @@
   margin-bottom: 0;
 }
 
+.list-status-tabs {
+  margin-bottom: 0;
+  background: var(--card-bg, #fff);
+  border: 1px solid var(--divider, #e5e6eb);
+  border-radius: 8px;
+  padding: 0 12px;
+
+  :deep(.ant-tabs-nav) {
+    margin: 0;
+  }
+}
+
 .table-pagination {
   margin-top: 12px;
   display: flex;
@@ -40,13 +52,14 @@
     margin-bottom: 0;
   }
 
-  /* 右对齐 label，冒号贴近控件（勿左对齐，否则短字段名会空出大间隔） */
+  /* 右对齐 label，冒号贴近控件；四字标签用 80px，避免溢出盖住相邻控件 */
   :deep(.ant-form-item-label) {
-    flex: 0 0 64px !important;
-    width: 64px !important;
+    flex: 0 0 80px !important;
+    width: 80px !important;
     max-width: 80px !important;
     text-align: right !important;
     padding-inline-end: 0 !important;
+    overflow: hidden;
 
     > label {
       justify-content: flex-end !important;
@@ -54,6 +67,9 @@
       line-height: 32px;
       font-size: var(--fs-body, 12px);
       color: var(--text-2, #4e5969);
+      width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
 
       &::after {
         margin-inline: 2px 4px !important;

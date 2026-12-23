@@ -260,9 +260,7 @@ export function createEquipmentMetricField(partial = {}) {
     maintainType: String(partial.maintainType || '').trim(),
     hours: partial.hours != null && partial.hours !== '' ? Number(partial.hours) : null,
     /** 备件 id 多选；spare 为名称快照（兼容旧文本） */
-    sparePartIds: Array.isArray(partial.sparePartIds)
-      ? partial.sparePartIds.filter(Boolean)
-      : [],
+    sparePartIds: Array.isArray(partial.sparePartIds) ? partial.sparePartIds.filter(Boolean) : [],
     spare: String(partial.spare || '').trim(),
     required: Boolean(partial.required),
     allowDecimal: Boolean(partial.allowDecimal),
@@ -420,7 +418,8 @@ export function filterEquipmentMetricFields(list = [], filters = {}) {
     if (filters.name && !(row.name || '').includes(String(filters.name).trim())) return false
     if (filters.keyword) {
       const kw = String(filters.keyword).trim().toLowerCase()
-      const hay = `${row.code || ''} ${row.name || ''} ${row.part || ''} ${row.method || ''}`.toLowerCase()
+      const hay =
+        `${row.code || ''} ${row.name || ''} ${row.part || ''} ${row.method || ''}`.toLowerCase()
       if (!hay.includes(kw)) return false
     }
     return true
@@ -462,8 +461,7 @@ export function libraryFieldToEquipmentPlanItem(lib = {}) {
     libraryFieldId: lib.id || '',
     // 保养指标快照：与指标库表单字段对齐
     maintainType: isMaintain ? String(lib.maintainType || '').trim() : '',
-    hours:
-      isMaintain && lib.hours != null && lib.hours !== '' ? Number(lib.hours) : null,
+    hours: isMaintain && lib.hours != null && lib.hours !== '' ? Number(lib.hours) : null,
     sparePartIds: isMaintain
       ? Array.isArray(lib.sparePartIds)
         ? lib.sparePartIds.filter(Boolean)

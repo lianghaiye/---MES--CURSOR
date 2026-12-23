@@ -15,6 +15,9 @@
       layout="horizontal"
       :label-col="{ flex: '0 0 96px' }"
     >
+      <a-form-item label="任务单号" name="orderNo">
+        <a-input v-model:value="form.orderNo" allow-clear placeholder="空则自动生成" />
+      </a-form-item>
       <a-form-item label="设备" name="deviceId">
         <a-select
           v-model:value="form.deviceId"
@@ -53,7 +56,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import dayjs from 'dayjs'
 import { message } from 'ant-design-vue'
-import { MAINTAIN_TYPE_OPTIONS } from '@/mock/equipmentSeed'
+import { EQUIPMENT_STATUS, MAINTAIN_TYPE_OPTIONS } from '@/mock/equipmentSeed'
 import { addMaintainOrder, equipmentState } from '@/store/equipmentStore'
 
 const props = defineProps({ open: { type: Boolean, default: false } })
@@ -62,6 +65,7 @@ const emit = defineEmits(['update:open', 'saved'])
 const formRef = ref(null)
 const saving = ref(false)
 const form = reactive({
+  orderNo: '',
   deviceId: undefined,
   maintainType: '日常保养',
   planDate: dayjs().format('YYYY-MM-DD'),
@@ -75,16 +79,19 @@ const rules = {
 }
 
 const deviceOpts = computed(() =>
-  equipmentState.devices.map((d) => ({
-    label: `${d.code} ${d.name}`,
-    value: d.id,
-  })),
+  equipmentState.devices
+    .filter((d) => !d.archived && d.status !== EQUIPMENT_STATUS.SCRAPPED)
+    .map((d) => ({
+      label: `${d.code} ${d.name}`,
+      value: d.id,
+    })),
 )
 
 watch(
   () => props.open,
   (open) => {
     if (!open) return
+    form.orderNo = ''
     form.deviceId = undefined
     form.maintainType = '日常保养'
     form.planDate = dayjs().format('YYYY-MM-DD')

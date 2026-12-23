@@ -63,6 +63,7 @@
           </template>
         </template>
       </a-table>
+      <EquipmentOperationLogCard :record="order" />
     </template>
   </a-drawer>
 </template>
@@ -77,8 +78,10 @@ import {
   MAINTAIN_ORDER_STATUS,
   SCHEDULE_ASSIGN_TYPE,
   displayEquipmentOrderStatus,
+  displayMaintainLineStatus,
 } from '@/mock/equipmentSeed'
 import { getMaintainOrderById } from '@/store/equipmentStore'
+import EquipmentOperationLogCard from './EquipmentOperationLogCard.vue'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -133,11 +136,7 @@ function displayOrderStatus(status) {
 }
 
 function displayLineStatus(status) {
-  if (!status || status === MAINTAIN_ORDER_STATUS.PENDING) return '待执行'
-  if (status === MAINTAIN_ORDER_STATUS.DONE || status === MAINTAIN_ORDER_STATUS.ABNORMAL) {
-    return '已完成'
-  }
-  return status
+  return displayMaintainLineStatus(status)
 }
 
 function statusColor(status) {
@@ -148,16 +147,15 @@ function statusColor(status) {
 }
 
 function lineStatusColor(status) {
-  if (status === MAINTAIN_ORDER_STATUS.DONE) return 'success'
-  if (status === MAINTAIN_ORDER_STATUS.ABNORMAL) return 'error'
+  const shown = displayMaintainLineStatus(status)
+  if (shown === MAINTAIN_ORDER_STATUS.DONE) return 'success'
   if (status === MAINTAIN_ORDER_STATUS.OVERDUE) return 'warning'
   return 'processing'
 }
 
 function openExecute(line) {
   const path = `/equipment/maintain-orders/execute/${line.id}`
-  const title =
-    line.status === MAINTAIN_ORDER_STATUS.PENDING ? '执行保养' : '查看保养'
+  const title = line.status === MAINTAIN_ORDER_STATUS.PENDING ? '执行保养' : '查看保养'
   emit('update:open', false)
   openTab(path, title)
   router.push(path)

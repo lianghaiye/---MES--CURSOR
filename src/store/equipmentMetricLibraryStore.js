@@ -102,8 +102,7 @@ export function isEquipmentMetricFieldReferenced(id) {
 
 export function addEquipmentMetricField(payload = {}, operator = 'admin1') {
   const code =
-    String(payload.code || '').trim() ||
-    nextEquipmentMetricCode(equipmentMetricLibraryState.fields)
+    String(payload.code || '').trim() || nextEquipmentMetricCode(equipmentMetricLibraryState.fields)
   if (getEquipmentMetricFieldByCode(code)) {
     return { ok: false, message: `指标编码「${code}」已存在` }
   }

@@ -65,6 +65,44 @@ export const SCHEDULE_CALENDAR_POLICY_OPTIONS = [
   { label: '顺延至下一生产日', value: SCHEDULE_CALENDAR_POLICY.POSTPONE },
 ]
 
+/** 定时任务生成规则：勾选的日类型当天不生成；未勾选则不跳过 */
+export const SCHEDULE_GENERATE_RULE = {
+  SKIP_REST: 'skipRest',
+  SKIP_STOP: 'skipStop',
+}
+
+export const SCHEDULE_GENERATE_RULE_OPTIONS = [
+  { label: '跳过休息日', value: SCHEDULE_GENERATE_RULE.SKIP_REST },
+  { label: '跳过停线日', value: SCHEDULE_GENERATE_RULE.SKIP_STOP },
+]
+
+export function normalizeScheduleGenerateRules(row = {}) {
+  const allowed = new Set(Object.values(SCHEDULE_GENERATE_RULE))
+  if (Array.isArray(row.generateRules)) {
+    return [...new Set(row.generateRules.filter((value) => allowed.has(value)))]
+  }
+  if (row.calendarPolicy === SCHEDULE_CALENDAR_POLICY.SKIP) {
+    return [SCHEDULE_GENERATE_RULE.SKIP_REST, SCHEDULE_GENERATE_RULE.SKIP_STOP]
+  }
+  return []
+}
+
+/** 仅在勾选跳过停线日时生效：停线日任务顺延到下一工作日 */
+export function normalizeSchedulePostponeStop(row = {}) {
+  const rules = normalizeScheduleGenerateRules(row)
+  if (!rules.includes(SCHEDULE_GENERATE_RULE.SKIP_STOP)) return false
+  return row.postponeStop === true
+}
+
+export function formatScheduleGenerateRules(row = {}) {
+  const selected = new Set(normalizeScheduleGenerateRules(row))
+  const labels = SCHEDULE_GENERATE_RULE_OPTIONS.filter((item) => selected.has(item.value)).map(
+    (item) => item.label,
+  )
+  if (normalizeSchedulePostponeStop(row)) labels.push('停线日任务顺延')
+  return labels.length ? labels.join('、') : '—'
+}
+
 /** 调度派工对象 */
 export const SCHEDULE_ASSIGN_TYPE = {
   PERSON: 'person',
@@ -130,10 +168,9 @@ const WEEKDAY_SHORT = { 1: '一', 2: '二', 3: '三', 4: '四', 5: '五', 6: '�
 /** 归一化每月日号多选；兼容旧单值 monthDay */
 export function normalizeScheduleMonthDays(row = {}) {
   const fromArr = Array.isArray(row.monthDays) ? row.monthDays : null
-  const raw = fromArr != null ? fromArr : row.monthDay != null && row.monthDay !== '' ? [row.monthDay] : []
-  const days = raw
-    .map((d) => Number(d))
-    .filter((d) => d >= 1 && d <= 28)
+  const raw =
+    fromArr != null ? fromArr : row.monthDay != null && row.monthDay !== '' ? [row.monthDay] : []
+  const days = raw.map((d) => Number(d)).filter((d) => d >= 1 && d <= 28)
   return [...new Set(days)].sort((a, b) => a - b)
 }
 
@@ -146,9 +183,7 @@ export function formatScheduleFreq(row = {}) {
       .map((d) => Number(d))
       .filter((d) => d >= 1 && d <= 7)
       .sort((a, b) => a - b)
-    const label = days.length
-      ? days.map((d) => WEEKDAY_SHORT[d] || d).join('、')
-      : '一'
+    const label = days.length ? days.map((d) => WEEKDAY_SHORT[d] || d).join('、') : '一'
     return `每周${label} ${time}`
   }
   if (freq === SCHEDULE_FREQ.MONTHLY) {
@@ -291,6 +326,22 @@ export function resolveCalendarDayTypeByPolicy(dateStr, policy = {}) {
   return CALENDAR_DAY_TYPE.WORK
 }
 
+/** 该定时任务是否跳过这一类日历日 */
+export function scheduleSkipsDayType(schedule = {}, dayType = '') {
+  const rules = normalizeScheduleGenerateRules(schedule)
+  if (dayType === CALENDAR_DAY_TYPE.REST) return rules.includes(SCHEDULE_GENERATE_RULE.SKIP_REST)
+  if (dayType === CALENDAR_DAY_TYPE.STOP) return rules.includes(SCHEDULE_GENERATE_RULE.SKIP_STOP)
+  return false
+}
+
+/** 跳过停线日且勾选顺延时，停线日任务改到下一工作日生成 */
+export function schedulePostponesStopDay(schedule = {}) {
+  return (
+    scheduleSkipsDayType(schedule, CALENDAR_DAY_TYPE.STOP) &&
+    normalizeSchedulePostponeStop(schedule)
+  )
+}
+
 export const INSPECTION_CYCLE_OPTIONS = [
   { label: '每班', value: '每班' },
   { label: '每日', value: '每日' },
@@ -379,15 +430,22 @@ export const EQUIPMENT_ORDER_STATUS_FILTER_OPTIONS = [
   { label: EQUIPMENT_ORDER_STATUS.VOIDED, value: EQUIPMENT_ORDER_STATUS.VOIDED },
 ]
 
-/** 保养结论（列表/筛选文案） */
-export const MAINTAIN_CONCLUSION = {
+/** 保养结论。执行状态不再使用「异常」，异常写在结论上。 */
+export const MAINTAIN_SHEET_CONCLUSION = {
   DONE: '保养完成',
-  ABNORMAL_HANDLED: '异常-已现场处理',
-  ABNORMAL_WATCH: '异常-观察跟进',
-  ABNORMAL_REPAIR: '异常-转维修',
+  HANDLED: '异常-已现场处理',
+  WATCH: '异常-观察跟进',
+  REPAIR: '异常-转维修',
 }
 
-/** 保养异常处置（落库 disposition；与结论对应） */
+/** 离散台账详情仍按旧常量名读取保养结论 */
+export const MAINTAIN_CONCLUSION = {
+  DONE: MAINTAIN_SHEET_CONCLUSION.DONE,
+  ABNORMAL_HANDLED: MAINTAIN_SHEET_CONCLUSION.HANDLED,
+  ABNORMAL_WATCH: MAINTAIN_SHEET_CONCLUSION.WATCH,
+  ABNORMAL_REPAIR: MAINTAIN_SHEET_CONCLUSION.REPAIR,
+}
+
 export const MAINTAIN_ABNORMAL_DISPOSITION = {
   HANDLED: 'handled',
   WATCH: 'watch',
@@ -402,11 +460,30 @@ export const MAINTAIN_ABNORMAL_DISPOSITION_OPTIONS = [
 
 /** 保养结论筛选项 */
 export const MAINTAIN_CONCLUSION_FILTER_OPTIONS = [
-  { label: MAINTAIN_CONCLUSION.DONE, value: MAINTAIN_CONCLUSION.DONE },
-  { label: MAINTAIN_CONCLUSION.ABNORMAL_HANDLED, value: MAINTAIN_CONCLUSION.ABNORMAL_HANDLED },
-  { label: MAINTAIN_CONCLUSION.ABNORMAL_WATCH, value: MAINTAIN_CONCLUSION.ABNORMAL_WATCH },
-  { label: MAINTAIN_CONCLUSION.ABNORMAL_REPAIR, value: MAINTAIN_CONCLUSION.ABNORMAL_REPAIR },
+  { label: MAINTAIN_SHEET_CONCLUSION.DONE, value: MAINTAIN_SHEET_CONCLUSION.DONE },
+  { label: MAINTAIN_SHEET_CONCLUSION.HANDLED, value: MAINTAIN_SHEET_CONCLUSION.HANDLED },
+  { label: MAINTAIN_SHEET_CONCLUSION.WATCH, value: MAINTAIN_SHEET_CONCLUSION.WATCH },
+  { label: MAINTAIN_SHEET_CONCLUSION.REPAIR, value: MAINTAIN_SHEET_CONCLUSION.REPAIR },
 ]
+
+/** 列表执行状态：历史「异常」并入已完成，异常见保养结论 */
+export function displayMaintainLineStatus(status) {
+  if (!status || status === MAINTAIN_ORDER_STATUS.PENDING) return MAINTAIN_ORDER_STATUS.PENDING
+  if (status === MAINTAIN_ORDER_STATUS.DONE || status === MAINTAIN_ORDER_STATUS.ABNORMAL) {
+    return MAINTAIN_ORDER_STATUS.DONE
+  }
+  return status
+}
+
+/** 离散台账详情仍用旧函数名展示保养执行状态 */
+export function displayMaintainLineExecStatus(status) {
+  if (!status || status === MAINTAIN_ORDER_STATUS.PENDING) return CHECK_LINE_EXEC_STATUS.PENDING
+  if (status === MAINTAIN_ORDER_STATUS.VOIDED || status === '作废') {
+    return CHECK_LINE_EXEC_STATUS.VOIDED
+  }
+  if (status === MAINTAIN_ORDER_STATUS.OVERDUE) return MAINTAIN_ORDER_STATUS.OVERDUE
+  return CHECK_LINE_EXEC_STATUS.DONE
+}
 
 /** 列表用：明细执行状态 */
 export const CHECK_LINE_EXEC_STATUS = {
@@ -485,20 +562,6 @@ export function displayCheckLineExecStatus(status) {
   return CHECK_LINE_EXEC_STATUS.DONE
 }
 
-/**
- * 保养明细「执行状态」展示：异常归结论，执行态仅待执行/已完成/作废/已逾期
- * （底层仍可存 ABNORMAL，供结论与转报修判断）
- */
-export function displayMaintainLineExecStatus(status) {
-  if (!status || status === MAINTAIN_ORDER_STATUS.PENDING) return CHECK_LINE_EXEC_STATUS.PENDING
-  if (status === MAINTAIN_ORDER_STATUS.VOIDED || status === '作废') {
-    return CHECK_LINE_EXEC_STATUS.VOIDED
-  }
-  if (status === MAINTAIN_ORDER_STATUS.OVERDUE) return MAINTAIN_ORDER_STATUS.OVERDUE
-  // 已完成 / 异常 → 执行态均为已完成
-  return CHECK_LINE_EXEC_STATUS.DONE
-}
-
 /** 点检/巡检行是否已执行完成（含异常、待观察、作废） */
 export function isCheckLineExecuted(status) {
   return (
@@ -521,6 +584,57 @@ export const REPAIR_STATUS = {
 export function normalizeRepairStatus(status) {
   if (status === '已关闭') return REPAIR_STATUS.CLOSED
   return status || REPAIR_STATUS.PENDING
+}
+
+function normalizeRepairLine(line = {}, orderId = '', index = 0) {
+  return {
+    id: line.id || `${orderId || 'ro'}-line-${index + 1}`,
+    deviceId: String(line.deviceId || '').trim(),
+    deviceCode: String(line.deviceCode || '').trim(),
+    deviceName: String(line.deviceName || '').trim(),
+    parentDeviceId: String(line.parentDeviceId || '').trim(),
+    parentDeviceCode: String(line.parentDeviceCode || '').trim(),
+    parentDeviceName: String(line.parentDeviceName || '').trim(),
+  }
+}
+
+/** 维修单：旧数据只有一台设备，归一成明细行；表头保留首台设备，并汇总全部设备编码和名称 */
+export function normalizeRepairOrder(row = {}) {
+  const rawLines = Array.isArray(row.lines) ? row.lines : []
+  let lines = rawLines
+    .map((line, index) => normalizeRepairLine(line, row.id, index))
+    .filter((line) => line.deviceId)
+  if (!lines.length && row.deviceId) {
+    lines = [
+      normalizeRepairLine(
+        {
+          deviceId: row.deviceId,
+          deviceCode: row.deviceCode,
+          deviceName: row.deviceName,
+          parentDeviceId: row.parentDeviceId,
+          parentDeviceCode: row.parentDeviceCode,
+          parentDeviceName: row.parentDeviceName,
+        },
+        row.id,
+        0,
+      ),
+    ]
+  }
+  const first = lines[0] || {}
+  const codes = lines.map((line) => line.deviceCode).filter(Boolean)
+  const names = lines.map((line) => line.deviceName).filter(Boolean)
+  return {
+    ...row,
+    lines,
+    deviceId: first.deviceId || String(row.deviceId || '').trim(),
+    deviceCode: codes.join('、') || String(row.deviceCode || '').trim(),
+    deviceName: names.join('、') || String(row.deviceName || '').trim(),
+    parentDeviceId: first.parentDeviceId || String(row.parentDeviceId || '').trim(),
+    parentDeviceCode: first.parentDeviceCode || String(row.parentDeviceCode || '').trim(),
+    parentDeviceName: first.parentDeviceName || String(row.parentDeviceName || '').trim(),
+    planDate: String(row.planDate || row.reportedAt || '').slice(0, 10),
+    status: normalizeRepairStatus(row.status),
+  }
 }
 
 /**
@@ -563,6 +677,28 @@ export const REPAIR_SOURCE_OPTIONS = [
 
 function nowText() {
   return dayjs().format('YYYY-MM-DD HH:mm:ss')
+}
+
+/** 系统内置设备分类：与离散台账分类种子对齐 */
+export const SYSTEM_EQUIPMENT_CATEGORY_IDS = [
+  'eq-cat-root',
+  'eq-cat-cnc',
+  'eq-cat-weld',
+  'eq-cat-crane',
+  'eq-cat-pump',
+  'eq-cat-util',
+]
+
+export const SYSTEM_EQUIPMENT_CATEGORY_NAMES = [
+  '生产设备',
+  ...EQUIPMENT_CATEGORY_OPTIONS.map((opt) => opt.value),
+]
+
+export function isSystemEquipmentCategory(row) {
+  if (!row) return false
+  if (row.isSystem) return true
+  if (SYSTEM_EQUIPMENT_CATEGORY_IDS.includes(row.id)) return true
+  return SYSTEM_EQUIPMENT_CATEGORY_NAMES.includes(String(row.name || '').trim())
 }
 
 /** 设备分类种子：一级 + 叶子（叶子名称与历史台账 category 对齐） */
@@ -1030,7 +1166,53 @@ export function createEquipmentDeviceSeed() {
       updater: '系统管理员',
       updatedAt: t,
     },
-  ]
+    {
+      id: 'eq-d-5',
+      code: 'EQ-AUX-005',
+      name: '冷却泵 #1',
+      category: '公用设备',
+      model: 'ISG50-160',
+      workshop: '机加车间',
+      location: 'A区-01旁',
+      status: EQUIPMENT_STATUS.IN_USE,
+      responsible: '张工',
+      manufacturer: '南方泵业',
+      installDate: '2023-03-15',
+      serialNo: 'SN-AUX-COOL-001',
+      inspPlanId: '',
+      mainPlanId: '',
+      remark: '数控车床冷却循环',
+      creator: '系统管理员',
+      createdAt: t,
+      updater: '系统管理员',
+      updatedAt: t,
+    },
+    {
+      id: 'eq-d-6',
+      code: 'EQ-AUX-006',
+      name: '液压站',
+      category: '公用设备',
+      model: 'YZ-40',
+      workshop: '装配车间',
+      location: '公用区',
+      status: EQUIPMENT_STATUS.IN_USE,
+      responsible: '王班长',
+      manufacturer: '自制',
+      installDate: '2022-08-01',
+      serialNo: 'SN-AUX-HYD-006',
+      inspPlanId: '',
+      mainPlanId: '',
+      remark: '可同时服务多台主设备',
+      creator: '系统管理员',
+      createdAt: t,
+      updater: '系统管理员',
+      updatedAt: t,
+    },
+  ].map((d) => {
+    if (d.id === 'eq-d-1') return { ...d, auxDeviceIds: ['eq-d-5', 'eq-d-6'] }
+    if (d.id === 'eq-d-3') return { ...d, auxDeviceIds: ['eq-d-6'] }
+    return { ...d, auxDeviceIds: [] }
+  })
 }
 
 export function createInspectionStandardSeed() {
@@ -1061,7 +1243,13 @@ export function createInspectionStandardSeed() {
           required: true,
         },
         { id: 'eq-ii-3', name: '主轴温升', checkType: '数值', standard: '≤60', required: true },
-        { id: 'eq-ii-4', name: '防护罩完好', checkType: '勾选', standard: '无松动破损', required: true },
+        {
+          id: 'eq-ii-4',
+          name: '防护罩完好',
+          checkType: '勾选',
+          standard: '无松动破损',
+          required: true,
+        },
       ],
       remark: '',
       creator: '系统管理员',
@@ -1085,8 +1273,20 @@ export function createInspectionStandardSeed() {
           standard: '空载试吊正常',
           required: true,
         },
-        { id: 'eq-ii-6', name: '钢丝绳无断丝', checkType: '勾选', standard: '目视合格', required: true },
-        { id: 'eq-ii-7', name: '限位开关', checkType: '勾选', standard: '上下限位有效', required: true },
+        {
+          id: 'eq-ii-6',
+          name: '钢丝绳无断丝',
+          checkType: '勾选',
+          standard: '目视合格',
+          required: true,
+        },
+        {
+          id: 'eq-ii-7',
+          name: '限位开关',
+          checkType: '勾选',
+          standard: '上下限位有效',
+          required: true,
+        },
       ],
       remark: '',
       creator: '系统管理员',
@@ -1127,8 +1327,20 @@ function demoCheckPlanItems(standard) {
     }))
   }
   return [
-    { id: 'eq-ii-1', name: '急停按钮有效', checkType: '人工判定', standard: '按下立即停机', required: true },
-    { id: 'eq-ii-2', name: '润滑油位', checkType: '人工判定', standard: '介于上下限', required: true },
+    {
+      id: 'eq-ii-1',
+      name: '急停按钮有效',
+      checkType: '人工判定',
+      standard: '按下立即停机',
+      required: true,
+    },
+    {
+      id: 'eq-ii-2',
+      name: '润滑油位',
+      checkType: '人工判定',
+      standard: '介于上下限',
+      required: true,
+    },
     { id: 'eq-ii-3', name: '主轴温升', checkType: '数值', standard: '≤ 60℃', required: true },
   ]
 }
@@ -1186,10 +1398,6 @@ function buildCheckOrder({
 }) {
   if (!device) return null
   const lineId = `${id}-line-1`
-  const doneish =
-    lineStatus === INSPECTION_TASK_STATUS.DONE ||
-    lineStatus === INSPECTION_TASK_STATUS.ABNORMAL ||
-    lineStatus === INSPECTION_TASK_STATUS.WATCH
   // 任务头状态统一：待执行 / 部分完成 / 已完成（异常明细视作已完成）
   const headerStatus =
     lineStatus === INSPECTION_TASK_STATUS.ABNORMAL ||
@@ -1353,11 +1561,6 @@ function buildMaintainOrder({ id, planDate, device, lineStatus, executor = '李�
         status === MAINTAIN_ORDER_STATUS.DONE || status === MAINTAIN_ORDER_STATUS.ABNORMAL
           ? `${planDate} 11:00:00`
           : '',
-      disposition: status === MAINTAIN_ORDER_STATUS.ABNORMAL ? 'handled' : '',
-      abnormalDesc:
-        status === MAINTAIN_ORDER_STATUS.ABNORMAL
-          ? '导轨轻微异响，已现场紧固并清洁；切削液略浑浊已更换'
-          : '',
       remark: '',
     },
   ]
@@ -1395,8 +1598,7 @@ function buildMaintainOrder({ id, planDate, device, lineStatus, executor = '李�
     status: headerStatus,
     lineCount: lines.length,
     doneCount: lines.filter(
-      (l) =>
-        l.status === MAINTAIN_ORDER_STATUS.DONE || l.status === MAINTAIN_ORDER_STATUS.ABNORMAL,
+      (l) => l.status === MAINTAIN_ORDER_STATUS.DONE || l.status === MAINTAIN_ORDER_STATUS.ABNORMAL,
     ).length,
     scheduleId: '',
     lines,
@@ -1590,10 +1792,7 @@ function buildPatrolRouteOrder({ id, planDate, standard, executor = '王五', ro
           optionValue: conclusion,
           ok: conclusion === CHECK_ITEM_CONCLUSION.OK,
           value: '',
-          note:
-            conclusion === CHECK_ITEM_CONCLUSION.OK
-              ? ''
-              : '演示：打卡站异常说明',
+          note: conclusion === CHECK_ITEM_CONCLUSION.OK ? '' : '演示：打卡站异常说明',
         },
       ]
     } else if (executed) {
@@ -1726,12 +1925,7 @@ export function createRepairOrderSeed(devices = []) {
       status,
       reporter: '系统管理员',
       handler: status === REPAIR_STATUS.PENDING ? '' : '维修班',
-      result:
-        status === REPAIR_STATUS.CLOSED || status === REPAIR_STATUS.ACCEPT ? '复位后试机正常' : '',
-      resultPresets:
-        status === REPAIR_STATUS.CLOSED || status === REPAIR_STATUS.ACCEPT
-          ? ['更换易损件/备件', '紧固松动部位']
-          : [],
+      result: status === REPAIR_STATUS.CLOSED || status === REPAIR_STATUS.ACCEPT ? '已修复' : '',
       spareParts: '',
       spareUsages: [],
       reportedAt: `${planDate} 12:00:00`,
@@ -1779,8 +1973,9 @@ export function createRepairOrderSeed(devices = []) {
 }
 
 export function normalizeDevice(row = {}) {
+  const id = row.id || `eq-d-${Date.now()}`
   return {
-    id: row.id || `eq-d-${Date.now()}`,
+    id,
     code: String(row.code || '').trim(),
     name: String(row.name || '').trim(),
     category: row.category || '公用设备',
@@ -1803,7 +1998,22 @@ export function normalizeDevice(row = {}) {
     createdAt: row.createdAt || nowText(),
     updater: row.updater || row.creator || 'admin1',
     updatedAt: row.updatedAt || row.createdAt || nowText(),
+    /** 本设备挂接的辅助设备 id；一台辅助设备可出现在多台主设备上 */
+    auxDeviceIds: normalizeAuxDeviceIds(row.auxDeviceIds || row.auxiliaryDeviceIds, id),
   }
+}
+
+function normalizeAuxDeviceIds(ids, selfId) {
+  const self = String(selfId || '')
+  const seen = new Set()
+  const out = []
+  ;(Array.isArray(ids) ? ids : []).forEach((id) => {
+    const key = String(id || '').trim()
+    if (!key || key === self || seen.has(key)) return
+    seen.add(key)
+    out.push(key)
+  })
+  return out
 }
 
 export function normalizeCategory(row = {}) {
@@ -1890,7 +2100,10 @@ export function normalizeCheckOrder(row = {}) {
         deviceName: row.deviceName,
         standardId: row.standardId,
         standardName: row.standardName,
-        status: row.status === EQUIPMENT_ORDER_STATUS.PARTIAL ? INSPECTION_TASK_STATUS.PENDING : row.status,
+        status:
+          row.status === EQUIPMENT_ORDER_STATUS.PARTIAL
+            ? INSPECTION_TASK_STATUS.PENDING
+            : row.status,
         executor: row.executor || '',
         executedAt: row.executedAt || '',
         results: Array.isArray(row.results) ? row.results : [],
@@ -1961,6 +2174,7 @@ export function normalizeCheckOrder(row = {}) {
     remark: row.remark || '',
     createdAt: row.createdAt || nowText(),
     creator: row.creator || 'admin1',
+    operationLogs: Array.isArray(row.operationLogs) ? row.operationLogs : [],
   }
 }
 
@@ -1979,7 +2193,10 @@ export function normalizeMaintainOrder(row = {}) {
         planId: row.planId || '',
         planName: row.planName || '',
         maintainType: row.maintainType || '日常保养',
-        status: row.status === EQUIPMENT_ORDER_STATUS.PARTIAL ? MAINTAIN_ORDER_STATUS.PENDING : row.status,
+        status:
+          row.status === EQUIPMENT_ORDER_STATUS.PARTIAL
+            ? MAINTAIN_ORDER_STATUS.PENDING
+            : row.status,
         items: Array.isArray(row.items) ? row.items.map((it) => ({ ...it })) : [],
         executor: row.executor || '',
         executedAt: row.executedAt || '',
@@ -2006,8 +2223,7 @@ export function normalizeMaintainOrder(row = {}) {
     repairOrderNo: l.repairOrderNo || '',
   }))
   const doneCount = lines.filter(
-    (l) =>
-      l.status === MAINTAIN_ORDER_STATUS.DONE || l.status === MAINTAIN_ORDER_STATUS.ABNORMAL,
+    (l) => l.status === MAINTAIN_ORDER_STATUS.DONE || l.status === MAINTAIN_ORDER_STATUS.ABNORMAL,
   ).length
   return {
     id,
@@ -2031,6 +2247,7 @@ export function normalizeMaintainOrder(row = {}) {
     remark: row.remark || '',
     createdAt: row.createdAt || nowText(),
     creator: row.creator || 'admin1',
+    operationLogs: Array.isArray(row.operationLogs) ? row.operationLogs : [],
   }
 }
 
@@ -2064,8 +2281,12 @@ export function normalizeSchedule(row = {}) {
     intervalDays: Math.max(1, Number(row.intervalDays) || 1),
     startDate: row.startDate || '',
     endDate: row.endDate || '',
+    generateRules: normalizeScheduleGenerateRules(row),
+    postponeStop: normalizeSchedulePostponeStop(row),
     calendarPolicy:
-      row.calendarPolicy === SCHEDULE_CALENDAR_POLICY.SKIP
+      normalizeScheduleGenerateRules(row).includes(SCHEDULE_GENERATE_RULE.SKIP_REST) &&
+      normalizeScheduleGenerateRules(row).includes(SCHEDULE_GENERATE_RULE.SKIP_STOP) &&
+      !normalizeSchedulePostponeStop(row)
         ? SCHEDULE_CALENDAR_POLICY.SKIP
         : SCHEDULE_CALENDAR_POLICY.POSTPONE,
     assignType:
@@ -2078,9 +2299,23 @@ export function normalizeSchedule(row = {}) {
     groupId: String(row.groupId || '').trim(),
     groupName: String(row.groupName || '').trim(),
     deviceIds,
+    includeAuxiliaryDeviceIds: Array.isArray(row.includeAuxiliaryDeviceIds)
+      ? row.includeAuxiliaryDeviceIds.map((id) => String(id || '').trim()).filter(Boolean)
+      : [],
+    excludedAuxiliaries: (Array.isArray(row.excludedAuxiliaries) ? row.excludedAuxiliaries : [])
+      .map((item) => ({
+        parentId: String(item?.parentId || '').trim(),
+        auxId: String(item?.auxId || '').trim(),
+      }))
+      .filter((item) => item.parentId && item.auxId),
     /** 巡检专用：绑定路线后按站点顺序生成明细 */
     routeId: String(row.routeId || '').trim(),
     routeName: String(row.routeName || '').trim(),
+    /** 本条定时任务自己的站点；空则生成时回落路线本身的站点 */
+    stops: (Array.isArray(row.stops) ? row.stops : [])
+      .map((stop, index) => normalizePatrolRouteStop(stop, index))
+      .filter((stop) => stop.deviceId)
+      .map((stop, index) => ({ ...stop, seq: index + 1 })),
     enabled: row.enabled !== false,
     remark: row.remark || '',
     lastRunAt: row.lastRunAt || '',
@@ -2089,6 +2324,7 @@ export function normalizeSchedule(row = {}) {
     createdAt: row.createdAt || nowText(),
     updater: row.updater || row.creator || 'admin1',
     updatedAt: row.updatedAt || row.createdAt || nowText(),
+    operationLogs: Array.isArray(row.operationLogs) ? row.operationLogs : [],
   }
 }
 
@@ -2109,6 +2345,15 @@ export function normalizePatrolRouteStop(row = {}, index = 0) {
      * 未传时默认 false（轻量到站），显式 true 才强制填表
      */
     requireCheckItems: row.requireCheckItems === true || row.requireCheckItems === 'true',
+    /** 勾选后，该站设备的辅助设备按顺序纳入本路线 */
+    includeAuxiliaries: row.includeAuxiliaries === true || row.includeAuxiliaries === 'true',
+    excludedAuxiliaryIds: [
+      ...new Set(
+        (Array.isArray(row.excludedAuxiliaryIds) ? row.excludedAuxiliaryIds : [])
+          .map((id) => String(id || '').trim())
+          .filter(Boolean),
+      ),
+    ],
     remark: String(row.remark || '').trim(),
   }
 }

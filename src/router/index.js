@@ -1730,7 +1730,7 @@ const routes = [
         path: 'equipment/spare-consumption',
         name: 'equipment-spare-consumption',
         component: () =>
-          import('@/views/equipment/spare-parts/EquipmentSpareConsumptionView.vue'),
+          import('@/views/equipment/spare-consumption/EquipmentSpareConsumptionView.vue'),
         meta: { title: '备件消耗情况' },
       },
       {
@@ -1759,6 +1759,12 @@ const routes = [
         name: 'equipment-schedules',
         component: () => import('@/views/equipment/EquipmentScheduleView.vue'),
         meta: { title: '定时任务' },
+      },
+      {
+        path: 'equipment/schedules/:id/edit',
+        name: 'equipment-schedule-edit',
+        component: () => import('@/views/equipment/ScheduleFormView.vue'),
+        meta: { title: '编辑定时任务', listPath: '/equipment/schedules' },
       },
       {
         path: 'equipment/miniapp',

@@ -16,7 +16,11 @@
             <span class="info-value">
               <a-tag
                 :color="
-                  record.bizScope === '保养' ? 'purple' : record.bizScope === '巡检' ? 'cyan' : 'blue'
+                  record.bizScope === '保养'
+                    ? 'purple'
+                    : record.bizScope === '巡检'
+                      ? 'cyan'
+                      : 'blue'
                 "
               >
                 {{ record.bizScope || '—' }}
@@ -207,7 +211,11 @@ const fieldList = computed(() =>
     const { children, ...rest } = f || {}
     let row = {
       ...rest,
-      childFields: Array.isArray(children) ? children : Array.isArray(f?.childFields) ? f.childFields : [],
+      childFields: Array.isArray(children)
+        ? children
+        : Array.isArray(f?.childFields)
+          ? f.childFields
+          : [],
     }
     // 旧快照缺保养字段时，按指标库回填展示
     if (props.record?.bizScope === EQUIPMENT_PLAN_BIZ_SCOPE.MAINTAIN && row.libraryFieldId) {
@@ -230,9 +238,7 @@ const fieldList = computed(() =>
   }),
 )
 
-const showSheetPass = computed(
-  () => props.record?.bizScope !== EQUIPMENT_PLAN_BIZ_SCOPE.MAINTAIN,
-)
+const showSheetPass = computed(() => props.record?.bizScope !== EQUIPMENT_PLAN_BIZ_SCOPE.MAINTAIN)
 
 const fieldsTitle = computed(() =>
   props.record?.bizScope === EQUIPMENT_PLAN_BIZ_SCOPE.MAINTAIN ? '保养项目' : '方案项目',
@@ -261,9 +267,7 @@ const conclusionText = computed(() => {
   return items.map((it) => `${it.label || it.value || '—'}→${it.result || '—'}`).join('；')
 })
 
-const isMaintainPlan = computed(
-  () => props.record?.bizScope === EQUIPMENT_PLAN_BIZ_SCOPE.MAINTAIN,
-)
+const isMaintainPlan = computed(() => props.record?.bizScope === EQUIPMENT_PLAN_BIZ_SCOPE.MAINTAIN)
 
 const fieldColumns = computed(() => {
   // 保养方案：列与指标库「保养指标」表单对齐

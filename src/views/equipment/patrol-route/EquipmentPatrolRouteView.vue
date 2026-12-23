@@ -127,11 +127,7 @@ import { useTableColumnSettings } from '@/composables/useTableColumnSettings'
 import { useTabs } from '@/composables/useTabs'
 import { findCreatePageByListPath } from '@/config/createPages'
 import { openCreateTab } from '@/utils/openCreateTab'
-import {
-  equipmentState,
-  listPatrolRoutes,
-  setPatrolRouteEnabled,
-} from '@/store/equipmentStore'
+import { equipmentState, listPatrolRoutes, setPatrolRouteEnabled } from '@/store/equipmentStore'
 
 const router = useRouter()
 const { openTab } = useTabs()
@@ -189,9 +185,7 @@ const list = computed(() => {
 function stopsPreview(record) {
   const stops = record.stops || []
   if (!stops.length) return '—'
-  return stops
-    .map((s) => `${s.seq}.${s.deviceCode || s.deviceName || '—'}`)
-    .join(' → ')
+  return stops.map((s) => `${s.seq}.${s.deviceCode || s.deviceName || '—'}`).join(' → ')
 }
 
 function cell(record, column) {

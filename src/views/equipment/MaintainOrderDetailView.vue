@@ -7,157 +7,126 @@
         </template>
       </a-result>
       <template v-else-if="order">
-        <div class="detail-sticky-bar">
-          <div class="page-header">
-            <div class="header-left">
-              <a-button type="text" size="small" class="back-btn" @click="handleBack">
-                <ArrowLeftOutlined />
-              </a-button>
-              <span class="page-title">{{ order.orderNo || '—' }}</span>
-              <a-tag :color="orderStatusColor(order.status)">
-                {{ displayEquipmentOrderStatus(order.status) }}
-              </a-tag>
-              <a-tag color="purple">保养</a-tag>
-            </div>
-            <a-space :size="8">
-              <a-button
-                v-if="canEditHeader"
-                type="primary"
-                size="small"
-                @click="editOpen = true"
-              >
-                编辑
-              </a-button>
-              <a-button
-                v-if="canVoidOrder"
-                danger
-                size="small"
-                @click="handleVoidOrder"
-              >
-                整单作废
-              </a-button>
-              <a-button size="small" @click="handleBack">返回列表</a-button>
-            </a-space>
+        <div class="page-header">
+          <div class="header-left">
+            <a-button type="text" size="small" class="back-btn" @click="handleBack">
+              <ArrowLeftOutlined />
+            </a-button>
+            <span class="page-title">{{ order.orderNo || '—' }}</span>
+            <a-tag :color="orderStatusColor(order.status)">
+              {{ displayEquipmentOrderStatus(order.status) }}
+            </a-tag>
+            <a-tag color="purple">保养</a-tag>
           </div>
-          <div class="detail-tabs-wrap">
-            <a-tabs
-              v-model:active-key="activeTab"
-              class="detail-tabs detail-tabs-pill detail-tabs-pill--nav-only"
-            >
-              <a-tab-pane key="basic" tab="基本信息" />
-              <a-tab-pane key="operationLog" :tab="`操作日志 (${operationLogCount})`" />
-            </a-tabs>
-          </div>
+          <a-space :size="8">
+            <a-button v-if="canEditHeader" type="primary" size="small" @click="editOpen = true">
+              编辑
+            </a-button>
+            <a-button v-if="canVoidOrder" danger size="small" @click="handleVoidOrder">
+              整单作废
+            </a-button>
+            <a-button size="small" @click="handleBack">返回列表</a-button>
+          </a-space>
+        </div>
+        <div class="detail-tabs-wrap">
+          <a-tabs
+            v-model:active-key="activeTab"
+            class="detail-tabs detail-tabs-pill detail-tabs-pill--nav-only"
+          >
+            <a-tab-pane key="overview" tab="概览" />
+            <a-tab-pane key="logs" :tab="`操作日志 (${operationLogCount})`" />
+          </a-tabs>
         </div>
 
-        <div class="tab-body">
-          <template v-if="activeTab === 'basic'">
-            <DetailSectionCard title="基本信息">
-              <div class="basic-section">
-                <div class="meta-bar">
-                  <div v-for="item in metaItems" :key="item.key" class="meta-item">
-                    <span class="field-label">{{ item.label }}</span>
-                    <span class="field-value" :title="item.value">
-                      <a-tag
-                        v-if="item.key === 'status'"
-                        :color="orderStatusColor(order.status)"
-                      >
-                        {{ item.value }}
-                      </a-tag>
-                      <template v-else>{{ item.value }}</template>
-                    </span>
-                  </div>
-                </div>
-                <div class="info-grid">
-                  <div
-                    v-for="field in basicFields"
-                    :key="field.key"
-                    class="info-item"
-                    :class="{ 'info-item-full': field.fullRow }"
-                  >
-                    <span class="field-label">{{ field.label }}</span>
-                    <span class="field-value" :title="field.value">{{ field.value }}</span>
-                  </div>
-                </div>
-              </div>
-            </DetailSectionCard>
-
-            <DetailSectionCard
-              v-for="(line, idx) in lines"
-              :key="line.id"
-              :title="`设备明细 · ${line.deviceCode || ''} ${line.deviceName || ''}`.trim()"
-            >
-              <div class="line-summary">
-                <a-space :size="8" wrap>
-                  <a-tag :color="lineStatusColor(line.status)">
-                    {{ displayMaintainLineExecStatus(line.status) }}
-                  </a-tag>
-                  <a-tag
-                    v-if="maintainConclusionOf(line) && maintainConclusionOf(line) !== '—'"
-                    :color="maintainConclusionTagColor(line)"
-                  >
-                    结论：{{ maintainConclusionOf(line) }}
-                  </a-tag>
-                  <span class="muted">方案：{{ display(line.planName) }}</span>
-                  <span class="muted">保养类型：{{ display(line.maintainType) }}</span>
-                  <span class="muted">执行人：{{ display(line.executor) }}</span>
-                  <span class="muted">执行时间：{{ display(line.executedAt) }}</span>
-                  <span v-if="line.repairOrderNo" class="muted">
-                    维修单：{{ line.repairOrderNo }}
-                  </span>
-                </a-space>
-                <div
-                  v-if="isAbnormalConclusion(line)"
-                  class="abnormal-desc-row"
-                >
-                  <span class="field-label">异常描述</span>
-                  <span class="field-value result-text">{{ display(line.abnormalDesc) }}</span>
-                </div>
-              </div>
-
-              <div v-if="lineItems(line).length" class="inspect-fields-grid">
-                <div
-                  v-for="item in lineItems(line)"
-                  :key="item.id || item.name"
-                  class="inspect-field-card"
-                  :class="{
-                    'is-pass': item.done === true,
-                    'is-pending': item.done !== true && line.status === MAINTAIN_ORDER_STATUS.PENDING,
-                  }"
-                >
-                  <div class="inspect-field-head">
-                    <div class="inspect-field-title">{{ item.name || '保养项' }}</div>
-                    <a-tag :color="item.done ? 'success' : 'default'">
-                      {{
-                        line.status === MAINTAIN_ORDER_STATUS.PENDING
-                          ? item.done
-                            ? '已完成'
-                            : '待执行'
-                          : item.done
-                            ? '已完成'
-                            : '未完成'
-                      }}
+        <template v-if="activeTab === 'overview'">
+          <DetailSectionCard title="基本信息">
+            <div class="basic-section">
+              <div class="meta-bar">
+                <div v-for="item in metaItems" :key="item.key" class="meta-item">
+                  <span class="field-label">{{ item.label }}</span>
+                  <span class="field-value" :title="item.value">
+                    <a-tag v-if="item.key === 'status'" :color="orderStatusColor(order.status)">
+                      {{ item.value }}
                     </a-tag>
-                  </div>
-                  <div class="inspect-field-standard">
-                    内容：{{ display(item.content || item.standard) }}
-                  </div>
-                  <div v-if="item.hours != null || item.spare" class="result-meta">
-                    <span v-if="item.hours != null">工时：{{ item.hours }}</span>
-                    <span v-if="item.spare">备件：{{ item.spare }}</span>
-                  </div>
+                    <template v-else>{{ item.value }}</template>
+                  </span>
                 </div>
               </div>
-              <a-empty v-else description="暂无保养项目" :image="Empty.PRESENTED_IMAGE_SIMPLE" />
-              <div v-if="idx >= 0 && line.remark" class="line-remark">备注：{{ line.remark }}</div>
-            </DetailSectionCard>
-          </template>
-          <DetailOperationLogTab
-            v-else-if="activeTab === 'operationLog'"
-            :record="order"
-            doc-label="保养工单"
-          />
-        </div>
+              <div class="info-grid">
+                <div
+                  v-for="field in basicFields"
+                  :key="field.key"
+                  class="info-item"
+                  :class="{ 'info-item-full': field.fullRow }"
+                >
+                  <span class="field-label">{{ field.label }}</span>
+                  <span class="field-value" :title="field.value">{{ field.value }}</span>
+                </div>
+              </div>
+            </div>
+          </DetailSectionCard>
+
+          <DetailSectionCard
+            v-for="(line, idx) in lines"
+            :key="line.id"
+            :title="`设备明细 · ${line.deviceCode || ''} ${line.deviceName || ''}`.trim()"
+          >
+            <div class="line-summary">
+              <a-space :size="8" wrap>
+                <a-tag :color="lineStatusColor(line.status)">{{
+                  displayLineStatus(line.status)
+                }}</a-tag>
+                <span class="muted">方案：{{ display(line.planName) }}</span>
+                <span class="muted">保养类型：{{ display(line.maintainType) }}</span>
+                <span class="muted">结论：{{ maintainConclusion(line) || '—' }}</span>
+                <span class="muted">执行人：{{ display(line.executor) }}</span>
+                <span class="muted">执行时间：{{ display(line.executedAt) }}</span>
+              </a-space>
+            </div>
+
+            <div v-if="showAbnormalInfo(line)" class="abnormal-box">
+              <span class="abnormal-label">异常描述</span>
+              <span class="abnormal-value">{{ display(line.abnormalDesc) }}</span>
+            </div>
+
+            <div v-if="lineItems(line).length" class="inspect-fields-grid">
+              <div
+                v-for="item in lineItems(line)"
+                :key="item.id || item.name"
+                class="inspect-field-card"
+                :class="{
+                  'is-pass': item.done === true,
+                  'is-pending': item.done !== true && line.status === MAINTAIN_ORDER_STATUS.PENDING,
+                }"
+              >
+                <div class="inspect-field-head">
+                  <div class="inspect-field-title">{{ item.name || '保养项' }}</div>
+                  <a-tag :color="item.done ? 'success' : 'default'">
+                    {{
+                      line.status === MAINTAIN_ORDER_STATUS.PENDING
+                        ? item.done
+                          ? '已完成'
+                          : '待执行'
+                        : item.done
+                          ? '已完成'
+                          : '未完成'
+                    }}
+                  </a-tag>
+                </div>
+                <div class="inspect-field-standard">
+                  内容：{{ display(item.content || item.standard) }}
+                </div>
+                <div v-if="item.hours != null || item.spare" class="result-meta">
+                  <span v-if="item.hours != null">工时：{{ item.hours }}</span>
+                  <span v-if="item.spare">备件：{{ item.spare }}</span>
+                </div>
+              </div>
+            </div>
+            <a-empty v-else description="暂无保养项目" :image="Empty.PRESENTED_IMAGE_SIMPLE" />
+            <div v-if="idx >= 0 && line.remark" class="line-remark">备注：{{ line.remark }}</div>
+          </DetailSectionCard>
+        </template>
+        <EquipmentOperationLogCard v-else :record="order" title="操作日志" />
       </template>
     </a-spin>
 
@@ -180,17 +149,14 @@ import { useRoute, useRouter } from 'vue-router'
 import { Empty, Modal, message } from 'ant-design-vue'
 import { ArrowLeftOutlined } from '@ant-design/icons-vue'
 import DetailSectionCard from '@/components/DetailSectionCard.vue'
-import DetailOperationLogTab from '@/components/DetailOperationLogTab.vue'
-import { ensureDocumentOperationLogs } from '@/utils/documentOperationLog'
+import EquipmentOperationLogCard from './components/EquipmentOperationLogCard.vue'
 import { useTabs } from '@/composables/useTabs'
 import {
-  CHECK_LINE_EXEC_STATUS,
   EQUIPMENT_ORDER_STATUS,
-  MAINTAIN_CONCLUSION,
   MAINTAIN_ORDER_STATUS,
   SCHEDULE_ASSIGN_TYPE,
   displayEquipmentOrderStatus,
-  displayMaintainLineExecStatus,
+  displayMaintainLineStatus,
 } from '@/mock/equipmentSeed'
 import {
   equipmentState,
@@ -199,6 +165,7 @@ import {
   voidMaintainOrder,
 } from '@/store/equipmentStore'
 import EquipmentOrderHeaderEditModal from './components/EquipmentOrderHeaderEditModal.vue'
+import { ensureEquipmentTemplateOperationLogs } from '@/utils/equipmentTemplateOperationLog'
 
 const LIST_PATH = '/equipment/maintain-orders'
 const route = useRoute()
@@ -208,13 +175,11 @@ const { closeTab } = useTabs()
 const loading = ref(true)
 const order = ref(null)
 const editOpen = ref(false)
+const activeTab = ref('overview')
+const operationLogCount = computed(() => ensureEquipmentTemplateOperationLogs(order.value).length)
 
-const canEditHeader = computed(
-  () => order.value?.status === EQUIPMENT_ORDER_STATUS.PENDING,
-)
-const canVoidOrder = computed(
-  () => order.value?.status === EQUIPMENT_ORDER_STATUS.PENDING,
-)
+const canEditHeader = computed(() => order.value?.status === EQUIPMENT_ORDER_STATUS.PENDING)
+const canVoidOrder = computed(() => order.value?.status === EQUIPMENT_ORDER_STATUS.PENDING)
 
 const lines = computed(() => order.value?.lines || [])
 
@@ -264,27 +229,17 @@ function lineItems(line) {
   return Array.isArray(line.items) ? line.items : []
 }
 
-function maintainConclusionOf(line) {
-  const c = resolveMaintainLineConclusion(line)
-  return c || '—'
+function displayLineStatus(status) {
+  return displayMaintainLineStatus(status)
 }
 
-function isAbnormalConclusion(line) {
-  const c = maintainConclusionOf(line)
-  return (
-    c === MAINTAIN_CONCLUSION.ABNORMAL_HANDLED ||
-    c === MAINTAIN_CONCLUSION.ABNORMAL_WATCH ||
-    c === MAINTAIN_CONCLUSION.ABNORMAL_REPAIR
-  )
+function maintainConclusion(line) {
+  return resolveMaintainLineConclusion(line)
 }
 
-function maintainConclusionTagColor(line) {
-  const c = maintainConclusionOf(line)
-  if (c === MAINTAIN_CONCLUSION.ABNORMAL_REPAIR) return 'error'
-  if (c === MAINTAIN_CONCLUSION.ABNORMAL_HANDLED) return 'orange'
-  if (c === MAINTAIN_CONCLUSION.ABNORMAL_WATCH) return 'gold'
-  if (c === MAINTAIN_CONCLUSION.DONE) return 'success'
-  return 'default'
+function showAbnormalInfo(line) {
+  const text = maintainConclusion(line)
+  return Boolean(String(line?.abnormalDesc || '').trim()) || (text && text !== '保养完成')
 }
 
 function orderStatusColor(status) {
@@ -296,10 +251,9 @@ function orderStatusColor(status) {
 }
 
 function lineStatusColor(status) {
-  const exec = displayMaintainLineExecStatus(status)
-  if (exec === CHECK_LINE_EXEC_STATUS.VOIDED) return 'default'
-  if (exec === CHECK_LINE_EXEC_STATUS.DONE) return 'success'
-  if (exec === MAINTAIN_ORDER_STATUS.OVERDUE) return 'warning'
+  const shown = displayMaintainLineStatus(status)
+  if (shown === MAINTAIN_ORDER_STATUS.DONE) return 'success'
+  if (status === MAINTAIN_ORDER_STATUS.OVERDUE) return 'warning'
   return 'processing'
 }
 
@@ -350,11 +304,6 @@ watch(
   () => [route.params.id, equipmentState.maintainOrders?.length],
   () => loadOrder(),
   { immediate: true },
-)
-
-const activeTab = ref('basic')
-const operationLogCount = computed(
-  () => ensureDocumentOperationLogs(order.value, { docLabel: '保养工单' }).length,
 )
 </script>
 
@@ -473,30 +422,6 @@ const operationLogCount = computed(
   margin-bottom: 12px;
 }
 
-.abnormal-desc-row {
-  display: flex;
-  align-items: flex-start;
-  margin-top: 10px;
-  padding: 10px 12px;
-  background: #fffbe6;
-  border: 1px solid #ffe58f;
-  border-radius: 8px;
-
-  .field-label {
-    flex: 0 0 72px;
-    width: 72px;
-    text-align: left;
-    padding-right: 8px;
-  }
-
-  .field-value.result-text {
-    overflow: visible;
-    text-overflow: unset;
-    white-space: pre-wrap;
-    word-break: break-word;
-  }
-}
-
 .muted {
   font-size: 13px;
   color: rgba(0, 0, 0, 0.45);
@@ -506,6 +431,32 @@ const operationLogCount = computed(
   margin-top: 12px;
   font-size: 13px;
   color: rgba(0, 0, 0, 0.65);
+}
+
+.abnormal-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  margin: 12px 0;
+  padding: 10px 16px;
+  background: #fffbe6;
+  border: 1px solid #ffe58f;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 22px;
+}
+
+.abnormal-label {
+  flex: 0 0 auto;
+  color: rgba(0, 0, 0, 0.45);
+}
+
+.abnormal-value {
+  flex: 1;
+  min-width: 0;
+  color: rgba(0, 0, 0, 0.88);
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 .inspect-fields-grid {
@@ -563,28 +514,5 @@ const operationLogCount = computed(
   .inspect-fields-grid {
     grid-template-columns: 1fr;
   }
-}
-
-/* 操作日志 Tab：sticky 页头 + 胶囊 Tab */
-.detail-sticky-bar {
-  flex-shrink: 0;
-  position: sticky;
-  top: 0;
-  z-index: 30;
-  margin-bottom: 8px;
-  background: var(--page-bg, #f0f2f5);
-}
-
-.detail-sticky-bar .page-header {
-  margin-bottom: 0;
-  border-bottom: 1px solid #f0f0f0;
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 0;
-}
-
-.detail-sticky-bar .detail-tabs-wrap {
-  border: 1px solid #e5e6eb;
-  border-top: none;
-  border-radius: 0 0 8px 8px;
 }
 </style>

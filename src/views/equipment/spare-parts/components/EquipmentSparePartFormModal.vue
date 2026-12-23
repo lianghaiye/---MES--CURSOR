@@ -163,6 +163,12 @@ function loadPage() {
     goBack()
     return
   }
+  if (row.archived) {
+    message.warning('已归档的备件不可编辑，请先取消归档')
+    loading.value = false
+    goBack()
+    return
+  }
   fillForm(row)
   loading.value = false
 }
@@ -211,9 +217,7 @@ async function handleSave() {
       safeQty: form.stockAlertEnabled ? form.minStockQty : null,
     }
     const id = recordId.value || props.record?.id
-    const res = id
-      ? updateEquipmentSparePart(id, payload)
-      : addEquipmentSparePart(payload)
+    const res = id ? updateEquipmentSparePart(id, payload) : addEquipmentSparePart(payload)
     if (!res.ok) {
       message.warning(res.message)
       return

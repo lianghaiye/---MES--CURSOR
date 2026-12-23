@@ -19,11 +19,15 @@
     <!-- KPI 四卡 -->
     <a-row :gutter="[12, 8]">
       <a-col :xs="12" :sm="12" :md="6">
-        <div class="kpi-card" role="button" tabindex="0" @click="goDevices()" @keydown.enter="goDevices()">
+        <div
+          class="kpi-card"
+          role="button"
+          tabindex="0"
+          @click="goDevices()"
+          @keydown.enter="goDevices()"
+        >
           <div class="kpi-label">设备总数</div>
-          <div class="kpi-num">
-            {{ o.deviceTotal }}<small>台</small>
-          </div>
+          <div class="kpi-num">{{ o.deviceTotal }}<small>台</small></div>
           <div class="kpi-ft">
             已贴码 <b>{{ o.qrCovered }}</b> 台 · 覆盖率
             {{ o.deviceTotal ? Math.round((o.qrCovered / o.deviceTotal) * 100) : 0 }}%
@@ -39,12 +43,10 @@
           @keydown.enter="goDevices(EQUIPMENT_STATUS.IN_USE)"
         >
           <div class="kpi-label">设备完好率</div>
-          <div class="kpi-num">
-            {{ o.intactRate }}<small>%</small>
-          </div>
+          <div class="kpi-num">{{ o.intactRate }}<small>%</small></div>
           <div class="kpi-ft">
-            在用 <b>{{ o.inUse }}</b> · 闲置 <b>{{ o.idle }}</b> · 故障
-            <b>{{ o.fault || 0 }}</b> · 维修 <b>{{ o.repairing }}</b>
+            在用 <b>{{ o.inUse }}</b> · 闲置 <b>{{ o.idle }}</b> · 故障 <b>{{ o.fault || 0 }}</b> ·
+            维修 <b>{{ o.repairing }}</b>
           </div>
         </div>
       </a-col>
@@ -57,12 +59,9 @@
           @keydown.enter="goTodayTasks"
         >
           <div class="kpi-label">今日任务</div>
-          <div class="kpi-num">
-            {{ o.todayTaskTotal }}<small>项</small>
-          </div>
+          <div class="kpi-num">{{ o.todayTaskTotal }}<small>项</small></div>
           <div class="kpi-ft">
-            已完成 <b>{{ o.todayTaskDone }}</b> 项 · 待执行
-            <b>{{ o.todayTaskPending }}</b> 项
+            已完成 <b>{{ o.todayTaskDone }}</b> 项 · 待执行 <b>{{ o.todayTaskPending }}</b> 项
           </div>
         </div>
       </a-col>
@@ -75,9 +74,7 @@
           @keydown.enter="goOpenRepairs"
         >
           <div class="kpi-label">待处理报修</div>
-          <div class="kpi-num">
-            {{ o.openRepairCount }}<small>单</small>
-          </div>
+          <div class="kpi-num">{{ o.openRepairCount }}<small>单</small></div>
           <div class="kpi-ft">
             待派工 <b>{{ o.pendingRepair }}</b> 单 · 未关闭合计
             <b>{{ o.openRepairCount }}</b>
@@ -94,7 +91,13 @@
             <span class="sub">计划日 {{ todayText }}</span>
           </div>
           <div class="panel-body">
-            <div class="progress-row" role="button" tabindex="0" @click="goInspToday" @keydown.enter="goInspToday">
+            <div
+              class="progress-row"
+              role="button"
+              tabindex="0"
+              @click="goInspToday"
+              @keydown.enter="goInspToday"
+            >
               <div class="nm">点检任务</div>
               <template v-if="o.inspTotal">
                 <a-progress
@@ -270,7 +273,9 @@
             <a-button type="link" size="small" @click="goTodayTasks">点检任务 ›</a-button>
           </div>
           <div class="panel-body list-body">
-            <div v-if="!(o.impactProductionAlerts || []).length" class="empty">暂无影响生产的异常</div>
+            <div v-if="!(o.impactProductionAlerts || []).length" class="empty">
+              暂无影响生产的异常
+            </div>
             <div
               v-for="row in o.impactProductionAlerts || []"
               :key="row.id"
@@ -296,7 +301,9 @@
             <span class="sub">小程序 / 执行回写</span>
           </div>
           <div class="panel-body list-body">
-            <div v-if="!o.recentActivities.length" class="empty">暂无动态，执行点检/保养后会出现</div>
+            <div v-if="!o.recentActivities.length" class="empty">
+              暂无动态，执行点检/保养后会出现
+            </div>
             <div
               v-for="(a, i) in o.recentActivities"
               :key="i"
@@ -317,8 +324,6 @@
         </div>
       </a-col>
     </a-row>
-
-    <RepairFormModal v-model:open="repairOpen" @saved="onRepairSaved" />
   </div>
 </template>
 
@@ -326,23 +331,15 @@
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import dayjs from 'dayjs'
-import {
-  ExclamationOutlined,
-  FlagOutlined,
-  ReloadOutlined,
-} from '@ant-design/icons-vue'
-import {
-  EQUIPMENT_STATUS,
-  REPAIR_STATUS,
-} from '@/mock/equipmentSeed'
+import { ExclamationOutlined, FlagOutlined, ReloadOutlined } from '@ant-design/icons-vue'
+import { EQUIPMENT_STATUS, REPAIR_STATUS } from '@/mock/equipmentSeed'
 import { EQUIPMENT_PLAN_BIZ_SCOPE } from '@/mock/equipmentPlanTemplate'
 import { equipmentState, getEquipmentOverview } from '@/store/equipmentStore'
 import { useTabs } from '@/composables/useTabs'
-import RepairFormModal from './components/RepairFormModal.vue'
+import { openCreateTab } from '@/utils/openCreateTab'
 
 const router = useRouter()
 const { openTab } = useTabs()
-const repairOpen = ref(false)
 const refreshTick = ref(0)
 const refreshing = ref(false)
 const refreshedAt = ref(dayjs())
@@ -482,13 +479,11 @@ function goActivity(a) {
 }
 
 function openRepair() {
-  repairOpen.value = true
-}
-
-function onRepairSaved() {
-  repairOpen.value = false
-  refreshOverview()
-  router.push('/equipment/repair-orders')
+  openCreateTab(router, openTab, {
+    path: '/equipment/repair-orders/new',
+    title: '新增报修单',
+    query: { returnTo: '/equipment/repair-orders', returnTitle: '维修工单' },
+  })
 }
 </script>
 
@@ -525,7 +520,9 @@ function onRepairSaved() {
   border-radius: 8px;
   padding: 16px 20px;
   cursor: pointer;
-  transition: box-shadow 0.15s, transform 0.15s;
+  transition:
+    box-shadow 0.15s,
+    transform 0.15s;
   height: 100%;
   &:hover {
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);

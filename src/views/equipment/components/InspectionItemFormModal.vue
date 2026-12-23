@@ -59,12 +59,22 @@
           </a-col>
           <a-col :span="8">
             <a-form-item label="下限" name="min">
-              <a-input v-model:value="form.min" size="small" allow-clear :disabled="form.checkType !== '数值'" />
+              <a-input
+                v-model:value="form.min"
+                size="small"
+                allow-clear
+                :disabled="form.checkType !== '数值'"
+              />
             </a-form-item>
           </a-col>
           <a-col :span="8">
             <a-form-item label="上限" name="max">
-              <a-input v-model:value="form.max" size="small" allow-clear :disabled="form.checkType !== '数值'" />
+              <a-input
+                v-model:value="form.max"
+                size="small"
+                allow-clear
+                :disabled="form.checkType !== '数值'"
+              />
             </a-form-item>
           </a-col>
           <a-col :span="24">

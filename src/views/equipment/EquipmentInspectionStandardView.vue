@@ -117,7 +117,9 @@ const {
   visibleFilterCount,
   applyFilterSettings,
   openFilterSetting,
-} = useListFilterSettings('equipment-inspection-standard-list-filter-v1', filterFieldDefs, { filters })
+} = useListFilterSettings('equipment-inspection-standard-list-filter-v1', filterFieldDefs, {
+  filters,
+})
 
 const applied = ref({ ...filters })
 const tick = ref(0)

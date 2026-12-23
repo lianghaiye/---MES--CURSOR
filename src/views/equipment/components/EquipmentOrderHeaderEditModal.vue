@@ -97,10 +97,7 @@ export default { name: 'EquipmentOrderHeaderEditModal' }
  */
 import { computed, reactive, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
-import {
-  SCHEDULE_ASSIGN_TYPE,
-  SCHEDULE_ASSIGN_TYPE_OPTIONS,
-} from '@/mock/equipmentSeed'
+import { SCHEDULE_ASSIGN_TYPE, SCHEDULE_ASSIGN_TYPE_OPTIONS } from '@/mock/equipmentSeed'
 import { getEnabledEmployeeGroups } from '@/store/employeeGroupStore'
 import {
   getCheckOrderById,
@@ -144,7 +141,12 @@ const rules = {
     {
       validator: async (_r, v) => {
         if (form.assignType !== SCHEDULE_ASSIGN_TYPE.PERSON) return
-        const list = Array.isArray(v) ? v.filter(Boolean) : []
+        const list = Array.isArray(v)
+          ? v.filter(Boolean)
+          : String(v || '')
+              .split(/[,，、;；]+/)
+              .map((item) => item.trim())
+              .filter(Boolean)
         if (!list.length) throw new Error('请选择执行人')
       },
       trigger: 'change',

@@ -10,7 +10,7 @@ export const EQUIPMENT_SPARE_PART_SEED = [
     code: 'BJ001',
     name: '切削液',
     spec: '水溶性',
-    material: '合成液',
+    material: '水基',
     unit: 'L',
     categoryId: 'eq-spc-seal',
     category: '密封润滑',
@@ -140,6 +140,19 @@ export function createEquipmentSparePartSeed() {
   }))
 }
 
+/** 消耗行展示：名称×数量单位（规格型号 …，材质 …） */
+export function formatSpareUsageLine(usage = {}) {
+  const name = String(usage.name || '').trim() || '备件'
+  const unit = String(usage.unit || '').trim()
+  const head = usage.qty != null && usage.qty !== '' ? `${name}×${usage.qty}${unit}` : name
+  const extra = []
+  const spec = String(usage.spec || '').trim()
+  const material = String(usage.material || '').trim()
+  if (spec) extra.push(`规格型号 ${spec}`)
+  if (material) extra.push(`材质 ${material}`)
+  return extra.length ? `${head}（${extra.join('，')}）` : head
+}
+
 /** 展示标签：名称（规格） */
 export function formatSparePartLabel(part) {
   if (!part) return ''
@@ -153,9 +166,7 @@ export function formatSparePartLabel(part) {
 export function matchSparePartIdByName(list = [], nameText = '') {
   const n = String(nameText || '').trim()
   if (!n || n === '无') return ''
-  const hit = (list || []).find(
-    (p) => p.status !== '停用' && String(p.name || '').trim() === n,
-  )
+  const hit = (list || []).find((p) => p.status !== '停用' && String(p.name || '').trim() === n)
   return hit?.id || ''
 }
 

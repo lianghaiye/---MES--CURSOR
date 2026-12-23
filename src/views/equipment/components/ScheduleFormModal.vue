@@ -213,6 +213,7 @@
         </a-row>
       </a-form>
     </div>
+    <EquipmentOperationLogCard v-if="record?.id" :record="record" />
   </a-modal>
 </template>
 
@@ -226,6 +227,7 @@ export default { name: 'ScheduleFormModal' }
  * 不做自动到点执行，配置供展示与后续对接
  */
 import { computed, reactive, ref, watch } from 'vue'
+import EquipmentOperationLogCard from './EquipmentOperationLogCard.vue'
 import { message } from 'ant-design-vue'
 import {
   SCHEDULE_ASSIGN_TYPE,
@@ -385,12 +387,13 @@ const deviceOwnerText = computed(() => {
 })
 
 /** 留空时按类型-频率-派工方式自动生成 */
-const namePlaceholder = computed(() =>
-  `留空则自动：${buildDefaultScheduleName({
-    kind: form.kind,
-    freq: form.freq,
-    assignType: form.assignType,
-  })}`,
+const namePlaceholder = computed(
+  () =>
+    `留空则自动：${buildDefaultScheduleName({
+      kind: form.kind,
+      freq: form.freq,
+      assignType: form.assignType,
+    })}`,
 )
 
 function resolveDefaultKind() {
@@ -467,9 +470,10 @@ watch(
         kind: props.record.kind || SCHEDULE_KIND.INSPECTION,
         freq: props.record.freq || SCHEDULE_FREQ.DAILY,
         time: props.record.time || '07:30',
-        weekdays: Array.isArray(props.record.weekdays) && props.record.weekdays.length
-          ? [...props.record.weekdays]
-          : [1],
+        weekdays:
+          Array.isArray(props.record.weekdays) && props.record.weekdays.length
+            ? [...props.record.weekdays]
+            : [1],
         monthDays: (() => {
           const days = normalizeScheduleMonthDays(props.record)
           return days.length ? days : [1]
@@ -478,7 +482,10 @@ watch(
         longTerm: !props.record.startDate && !props.record.endDate,
         dateRange:
           props.record.startDate || props.record.endDate
-            ? [props.record.startDate || props.record.endDate, props.record.endDate || props.record.startDate]
+            ? [
+                props.record.startDate || props.record.endDate,
+                props.record.endDate || props.record.startDate,
+              ]
             : [],
         calendarPolicy:
           props.record.calendarPolicy === SCHEDULE_CALENDAR_POLICY.SKIP
@@ -539,9 +546,7 @@ async function handleSave() {
       calendarPolicy: form.calendarPolicy,
       assignType: form.assignType,
       assigneeName:
-        form.assignType === SCHEDULE_ASSIGN_TYPE.PERSON
-          ? joinAssigneeNames(form.assigneeName)
-          : '',
+        form.assignType === SCHEDULE_ASSIGN_TYPE.PERSON ? joinAssigneeNames(form.assigneeName) : '',
       groupId: form.assignType === SCHEDULE_ASSIGN_TYPE.GROUP ? form.groupId || '' : '',
       groupName:
         form.assignType === SCHEDULE_ASSIGN_TYPE.GROUP
@@ -558,9 +563,7 @@ async function handleSave() {
       enabled: form.enabled,
       remark: form.remark,
     }
-    const res = props.record?.id
-      ? updateSchedule(props.record.id, payload)
-      : addSchedule(payload)
+    const res = props.record?.id ? updateSchedule(props.record.id, payload) : addSchedule(payload)
     if (!res.ok) {
       message.warning(res.message || '保存失败')
       return

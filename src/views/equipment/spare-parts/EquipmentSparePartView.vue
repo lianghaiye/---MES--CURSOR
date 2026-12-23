@@ -24,22 +24,12 @@
             </template>
             <template #code>
               <a-form-item label="备件编码">
-                <a-input
-                  v-model:value="filters.code"
-                  allow-clear
-                  size="small"
-                  placeholder="模糊"
-                />
+                <a-input v-model:value="filters.code" allow-clear size="small" placeholder="模糊" />
               </a-form-item>
             </template>
             <template #name>
               <a-form-item label="备件名称">
-                <a-input
-                  v-model:value="filters.name"
-                  allow-clear
-                  size="small"
-                  placeholder="模糊"
-                />
+                <a-input v-model:value="filters.name" allow-clear size="small" placeholder="模糊" />
               </a-form-item>
             </template>
             <template #category>
@@ -54,8 +44,13 @@
             </template>
             <template #spec>
               <a-form-item label="规格型号">
+                <a-input v-model:value="filters.spec" allow-clear size="small" placeholder="模糊" />
+              </a-form-item>
+            </template>
+            <template #material>
+              <a-form-item label="材质">
                 <a-input
-                  v-model:value="filters.spec"
+                  v-model:value="filters.material"
                   allow-clear
                   size="small"
                   placeholder="模糊"
@@ -83,11 +78,11 @@
       <TableColumnSettingButton @click="columnDrawerOpen = true" />
     </div>
 
-    <div class="list-table-stack">
     <a-tabs v-model:active-key="listTab" size="small" class="list-status-tabs">
-      <a-tab-pane key="all" tab="全部" />
+      <a-tab-pane key="active" tab="全部" />
       <a-tab-pane key="archived" tab="已归档" />
     </a-tabs>
+
     <div class="table-card">
       <a-table
         :columns="displayColumns"
@@ -108,9 +103,6 @@
           <template v-else-if="column.key === 'code'">
             <a class="link-code" @click.prevent="openDetail(record)">{{ record.code || '—' }}</a>
           </template>
-          <template v-else-if="column.key === 'warehouseStockQty'">
-            {{ displayQty(stockQtyOf(record)) }}
-          </template>
           <template v-else-if="column.key === 'stockAlert'">
             <template v-if="record.stockAlertEnabled">
               {{ displayQty(record.minStockQty != null ? record.minStockQty : record.safeQty) }}
@@ -121,9 +113,11 @@
           </template>
           <template v-else-if="column.key === 'action'">
             <a-space :size="0">
-              <a-button type="link" size="small" @click="openEdit(record)">编辑</a-button>
+              <a-button v-if="!record.archived" type="link" size="small" @click="openEdit(record)">
+                编辑
+              </a-button>
               <a-button
-                v-if="listTab !== 'archived'"
+                v-if="!record.archived"
                 type="link"
                 size="small"
                 @click="handleToggle(record)"
@@ -131,14 +125,14 @@
                 {{ record.status === '启用' ? '停用' : '启用' }}
               </a-button>
               <a-button
-                v-if="listTab !== 'archived'"
+                v-if="!record.archived"
                 type="link"
                 size="small"
-                @click="handleArchive(record)"
+                @click="confirmArchive(record)"
               >
                 归档
               </a-button>
-              <a-button v-else type="link" size="small" @click="handleUnarchive(record)">
+              <a-button v-else type="link" size="small" @click="confirmUnarchive(record)">
                 取消归档
               </a-button>
             </a-space>
@@ -148,7 +142,6 @@
           </template>
         </template>
       </a-table>
-    </div>
     </div>
 
     <TableColumnSettingDrawer
@@ -182,14 +175,12 @@ import { findCreatePageByListPath } from '@/config/createPages'
 import { openCreateTab } from '@/utils/openCreateTab'
 import { useTabs } from '@/composables/useTabs'
 import {
+  archiveEquipmentSparePart,
   equipmentSparePartState,
   listEquipmentSpareParts,
-  setEquipmentSparePartArchived,
   setEquipmentSparePartStatus,
+  unarchiveEquipmentSparePart,
 } from '@/store/equipmentSparePartStore'
-import { getWarehouseStockQty } from '@/store/equipmentSpareConsumption'
-import { stockState } from '@/store/stockStore'
-import { SPARE_DEFAULT_WAREHOUSE } from '@/mock/spareRequisitionSeed'
 
 const LIST_PATH = '/equipment/spare-parts'
 const router = useRouter()
@@ -202,6 +193,7 @@ const filters = reactive({
   name: '',
   category: '',
   spec: '',
+  material: '',
 })
 const statusOpts = [
   { label: '启用', value: '启用' },
@@ -214,6 +206,7 @@ const filterFieldDefs = [
   { key: 'name', label: '备件名称', defaultVisible: true, clearTo: '' },
   { key: 'category', label: '备件类型', defaultVisible: true, clearTo: '' },
   { key: 'spec', label: '规格型号', defaultVisible: true, clearTo: '' },
+  { key: 'material', label: '材质', defaultVisible: true, clearTo: '' },
 ]
 
 const {
@@ -224,10 +217,9 @@ const {
   visibleFilterCount,
   applyFilterSettings,
   openFilterSetting,
-} = useListFilterSettings('equipment-spare-part-list-filter-v3', filterFieldDefs, { filters })
+} = useListFilterSettings('equipment-spare-part-list-filter-v4', filterFieldDefs, { filters })
 
 const applied = ref({ ...filters })
-const listTab = ref('all')
 const tick = ref(0)
 
 const baseColumns = [
@@ -240,35 +232,28 @@ const baseColumns = [
   { title: '材质', dataIndex: 'material', width: 100, ellipsis: true },
   { title: '单位', dataIndex: 'unit', width: 72 },
   { title: '默认仓库', dataIndex: 'defaultWarehouseName', width: 120, ellipsis: true },
-  { title: '仓库现存量', key: 'warehouseStockQty', width: 110, align: 'right' },
   { title: '库存预警', key: 'stockAlert', width: 120, align: 'right' },
   { title: '备注', dataIndex: 'remark', ellipsis: true },
   { title: '创建人', dataIndex: 'creator', width: 90 },
   { title: '创建时间', dataIndex: 'createdAt', width: 160 },
   { title: '更新人', dataIndex: 'updater', width: 90 },
   { title: '更新时间', dataIndex: 'updatedAt', width: 160 },
-  { title: '操作', key: 'action', width: 200, fixed: 'right' },
+  { title: '操作', key: 'action', width: 220, fixed: 'right' },
 ]
 
 const { columnSettings, columnDrawerOpen, displayColumns, tableScrollX, defaultColumnSettings } =
-  useTableColumnSettings('equipment-spare-part-cols-v5', baseColumns, { minScrollX: 1700 })
+  useTableColumnSettings('equipment-spare-part-cols-v4', baseColumns, { minScrollX: 1600 })
+
+const listTab = ref('active')
 
 const list = computed(() => {
   void tick.value
   void equipmentSparePartState.parts.length
-  void stockState.records.length
   return listEquipmentSpareParts({
     ...applied.value,
-    archived: listTab.value === 'archived' ? 'only' : undefined,
+    archiveScope: listTab.value === 'archived' ? 'archived' : 'active',
   })
 })
-
-function stockQtyOf(record) {
-  return getWarehouseStockQty(
-    record.code,
-    record.defaultWarehouseName || SPARE_DEFAULT_WAREHOUSE,
-  )
-}
 
 function cell(record, column) {
   const v = record[column.dataIndex]
@@ -290,11 +275,15 @@ function handleReset() {
   filters.name = ''
   filters.category = ''
   filters.spec = ''
+  filters.material = ''
   handleSearch()
 }
 
 function openCreate() {
-  if (!createPage) return
+  if (!createPage) {
+    message.warning('未配置新增备件页面')
+    return
+  }
   openCreateTab(router, openTab, {
     path: createPage.newPath,
     title: createPage.title,
@@ -316,14 +305,14 @@ function openDetail(record) {
   router.push({ name: 'equipment-spare-parts-detail', params: { id: record.id } })
 }
 
-function handleArchive(record) {
+function confirmArchive(record) {
   Modal.confirm({
-    title: '确认归档该备件？',
-    content: `${record.code} ${record.name}。归档后从「全部」移出，选择器不再列出。`,
+    title: '归档',
+    content: `确定归档「${record.code || ''} ${record.name || ''}」吗？归档后不能再被申领或选用。已有申领和出库记录仍保留。`,
     okText: '归档',
-    okType: 'danger',
+    cancelText: '取消',
     onOk() {
-      const res = setEquipmentSparePartArchived(record.id, true)
+      const res = archiveEquipmentSparePart(record.id)
       if (!res.ok) {
         message.warning(res.message)
         return
@@ -334,14 +323,22 @@ function handleArchive(record) {
   })
 }
 
-function handleUnarchive(record) {
-  const res = setEquipmentSparePartArchived(record.id, false)
-  if (!res.ok) {
-    message.warning(res.message)
-    return
-  }
-  message.success('已取消归档')
-  tick.value += 1
+function confirmUnarchive(record) {
+  Modal.confirm({
+    title: '取消归档',
+    content: `确定取消归档「${record.code || ''} ${record.name || ''}」吗？取消后可再次选用。`,
+    okText: '取消归档',
+    cancelText: '取消',
+    onOk() {
+      const res = unarchiveEquipmentSparePart(record.id)
+      if (!res.ok) {
+        message.warning(res.message)
+        return
+      }
+      message.success('已取消归档')
+      tick.value += 1
+    },
+  })
 }
 
 function handleToggle(record) {
@@ -371,28 +368,5 @@ function handleToggle(record) {
 .link-code {
   color: #1677ff;
   cursor: pointer;
-}
-
-.list-table-stack {
-  display: flex;
-  flex-direction: column;
-}
-
-.list-status-tabs {
-  margin-bottom: 0;
-  background: #fff;
-  border: 1px solid var(--divider, #e5e6eb);
-  border-bottom: none;
-  border-radius: 8px 8px 0 0;
-  padding: 0 12px;
-
-  :deep(.ant-tabs-nav) {
-    margin: 0;
-  }
-}
-
-.list-table-stack .table-card {
-  border-radius: 0 0 8px 8px;
-  border-top: none;
 }
 </style>
