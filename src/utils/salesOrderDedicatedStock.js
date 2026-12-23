@@ -174,15 +174,15 @@ function sortBatchesFifo(batches) {
   })
 }
 
-/** 从候选批次按 FIFO 凑数量 */
-export function allocateFromBatches(batches, demandQty) {
+/** 从候选批次按 FIFO 凑数量。allowShort 时库存不足仍返回已能扣到的批次。 */
+export function allocateFromBatches(batches, demandQty, { allowShort = false } = {}) {
   const need = roundQty(demandQty)
   if (!(need > 0)) return { ok: false, message: '数量须大于 0', allocations: [], available: 0 }
   const list = sortBatchesFifo(batches).filter(
     (b) => b.status === BATCH_STATUS.IN_STOCK && Number(b.currentLength) > 0,
   )
   const available = roundQty(list.reduce((s, b) => s + (Number(b.currentLength) || 0), 0))
-  if (available < need) {
+  if (available < need && !allowShort) {
     return {
       ok: false,
       message: `可用库存不足（需 ${need}，可用 ${available}）`,
@@ -190,7 +190,7 @@ export function allocateFromBatches(batches, demandQty) {
       available,
     }
   }
-  let left = need
+  let left = allowShort ? Math.min(need, available) : need
   const allocations = []
   for (const b of list) {
     if (!(left > 0)) break
@@ -208,7 +208,13 @@ export function allocateFromBatches(batches, demandQty) {
     })
     left = roundQty(left - take)
   }
-  return { ok: true, allocations, available }
+  const allocated = roundQty(allocations.reduce((s, a) => s + (Number(a.qty) || 0), 0))
+  return {
+    ok: true,
+    allocations,
+    available,
+    shortQty: roundQty(Math.max(0, need - allocated)),
+  }
 }
 
 /**
@@ -226,6 +232,7 @@ export function preallocateDeliveryBatches({
   warehouse,
   shipQty,
   stockFulfillmentMode,
+  allowShort = false,
 } = {}) {
   const need = roundQty(shipQty)
   if (!(need > 0)) return { ok: false, message: '发货数量须大于 0', allocations: [] }
@@ -246,7 +253,7 @@ export function preallocateDeliveryBatches({
   })
 
   if (mode === STOCK_FULFILLMENT_MODE.STOCK_ONLY) {
-    const res = allocateFromBatches(free, need)
+    const res = allocateFromBatches(free, need, { allowShort })
     if (!res.ok) {
       return {
         ok: false,
@@ -269,7 +276,7 @@ export function preallocateDeliveryBatches({
   }
   const remain = roundQty(need - takeDed)
   if (remain > 0) {
-    const r2 = allocateFromBatches(free, remain)
+    const r2 = allocateFromBatches(free, remain, { allowShort })
     if (!r2.ok) {
       const modeLabel = mode === STOCK_FULFILLMENT_MODE.FORCE_MTO ? '强制按单生产/采购' : '优先现货'
       return {
@@ -281,10 +288,13 @@ export function preallocateDeliveryBatches({
     }
     allocations.push(...r2.allocations)
   }
+  const available = roundQty(dedQty + free.reduce((s, b) => s + (Number(b.currentLength) || 0), 0))
+  const allocated = roundQty(allocations.reduce((s, a) => s + (Number(a.qty) || 0), 0))
   return {
     ok: true,
     allocations,
-    available: roundQty(dedQty + free.reduce((s, b) => s + (Number(b.currentLength) || 0), 0)),
+    available,
+    shortQty: roundQty(Math.max(0, need - allocated)),
     mode,
   }
 }

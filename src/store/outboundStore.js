@@ -18,13 +18,14 @@ import {
   QC_RESULT_PASS,
 } from '@/store/factoryQcStore'
 import { evaluateOutboundQcGate } from '@/utils/qcGateEnforceService'
-import { applyOutboundToStock } from '@/store/stockStore'
+import { adjustStockQty, applyOutboundToStock } from '@/store/stockStore'
 import { releaseAllocationOnShip } from '@/store/salesStockAllocationStore'
 import { salesOrderState } from '@/store/salesOrderStore'
 import { issueBatchQty, getBatchById } from '@/store/stockBatchStore'
 import {
   getOutboundIssueRule,
   isSalesOutboundByOrder,
+  isShipQtyExceedStockAllowed,
   OUTBOUND_ISSUE_RULES,
 } from '@/store/functionParamStore'
 import {
@@ -36,6 +37,8 @@ import {
   validateManualBatchAllocations,
 } from '@/utils/outboundBatchAllocate'
 import { formatBatchAttrsText } from '@/utils/outboundLineColumns'
+import { getWarehouseStockQty } from '@/utils/outboundLineHelpers'
+import { isWarehouseNegativeInventoryAllowed } from '@/store/warehouseStore'
 import { transferOutboundToReceiveWarehouse } from '@/utils/outboundReceiveTransfer'
 import { preallocateDeliveryBatches } from '@/utils/salesOrderDedicatedStock'
 import { persistJson, safeSetItem } from '@/utils/safeStorage'
@@ -629,6 +632,87 @@ function writeIssuedBatchFields(line, issuedAllocations, { rule, demandQty }) {
   line.batchAttrsText = texts.join(' | ')
 }
 
+/** 功能参数允许超发，且本行仓库允许负库存时，出库确认才记负库存 */
+function salesOutboundMayPostNegative(order, warehouse) {
+  return (
+    order?.outboundType === '销售出库' &&
+    isShipQtyExceedStockAllowed() &&
+    isWarehouseNegativeInventoryAllowed(warehouse)
+  )
+}
+
+/** 销售出库库存不足必须拦截：功能参数不允许超发，或仓库不允许负库存 */
+function salesOutboundMustBlockOverStock(order, warehouse) {
+  if (order?.outboundType !== '销售出库') return false
+  if (!isShipQtyExceedStockAllowed()) return true
+  return !isWarehouseNegativeInventoryAllowed(warehouse)
+}
+
+function roundMoveQty(val) {
+  return Math.round((Number(val) || 0) * 10000) / 10000
+}
+
+function issueAllocatedBatches(allocations, meta) {
+  const issuedAllocations = []
+  for (const a of allocations || []) {
+    const res = issueBatchQty(a.batchId, a.qty, {
+      ...meta,
+      pieceIds: a.pieceIds,
+      pieceSplit: a.pieceSplit,
+    })
+    if (!res.ok) return { ok: false, message: res.message }
+    issuedAllocations.push({
+      batchId: a.batchId,
+      batchNo: res.batch?.batchNo || a.batchNo,
+      qty: res.issuedLength,
+      unit: a.unit || '',
+      pieceIds: a.pieceIds,
+      pieceSerialNos: res.issuedSerialNos || a.pieceSerialNos,
+      pieceSplit: Boolean(res.pieceSplit || a.pieceSplit),
+      remnantSerialNos: res.remnantSerialNos || [],
+    })
+  }
+  return { ok: true, issuedAllocations }
+}
+
+/** 允许超库存时：先扣现有批次，差额从汇总库存扣成负数 */
+function issueSalesOutboundAllowShort(order, line, warehouse, allocations, demandQty, meta, rule) {
+  const issued = issueAllocatedBatches(allocations, meta)
+  if (!issued.ok) return issued
+  const issuedTotal = roundMoveQty(
+    issued.issuedAllocations.reduce((s, a) => s + (Number(a.qty) || 0), 0),
+  )
+  if (issued.issuedAllocations.length) {
+    line.manualBatchPick = true
+    writeIssuedBatchFields(line, issued.issuedAllocations, { rule, demandQty })
+  } else {
+    line.batchAllocations = []
+    line.manualBatchPick = false
+    line.pickedBatchId = null
+    line.barcodeBatchNo = ''
+  }
+  const shortQty = roundMoveQty(Math.max(0, (Number(demandQty) || 0) - issuedTotal))
+  // 已扣批次的行不会再走汇总扣减，差额在这里记负库存；未扣到批次时留给 applyOutboundToStock 整行扣减
+  if (shortQty > 0 && issued.issuedAllocations.length) {
+    adjustStockQty({
+      warehouse,
+      itemCode: line.itemCode,
+      itemName: line.itemName || '',
+      unit: line.unit || '件',
+      delta: -shortQty,
+    })
+  }
+  return { ok: true }
+}
+
+function salesOutboundStockShortMessage(line, shipQty, available, warehouse) {
+  const base = `「${line.itemName || line.itemCode}」发货数量不能大于库存数量（发货 ${shipQty}，库存 ${available}）`
+  if (isShipQtyExceedStockAllowed() && warehouse && !isWarehouseNegativeInventoryAllowed(warehouse)) {
+    return `「${line.itemName || line.itemCode}」仓库「${warehouse}」不允许负库存，出库数量不能大于库存数量（发货 ${shipQty}，库存 ${available}）`
+  }
+  return base
+}
+
 function applyOutboundStockMovements(order, { lineIds } = {}) {
   const lines = (order.lineItems || []).filter((line) => {
     if ((line.lineStatus || '待出库') === '已出库') return false
@@ -654,6 +738,34 @@ function applyOutboundStockMovements(order, { lineIds } = {}) {
       const demandQty = Number(line.demandMeters ?? line.shipQty) || 0
       const check = validateManualBatchAllocations(line)
       if (!check.ok) {
+        if (salesOutboundMayPostNegative(order, warehouse) && demandQty > 0) {
+          const partial = allocateOutboundBatches({
+            warehouse,
+            itemCode: line.itemCode,
+            demandQty,
+            rule,
+            line,
+            allowShort: true,
+          })
+          const shortRes = issueSalesOutboundAllowShort(
+            order,
+            line,
+            warehouse,
+            partial.allocations || [],
+            demandQty,
+            meta,
+            rule,
+          )
+          if (!shortRes.ok) return shortRes
+          continue
+        }
+        if (salesOutboundMustBlockOverStock(order, warehouse)) {
+          const available = check.available != null ? check.available : batchAvail
+          return {
+            ok: false,
+            message: salesOutboundStockShortMessage(line, demandQty, available, warehouse),
+          }
+        }
         return {
           ok: false,
           message: `「${line.itemName || line.itemCode}」${check.message}`,
@@ -705,6 +817,7 @@ function applyOutboundStockMovements(order, { lineIds } = {}) {
       const salesLine =
         (so?.lineItems || []).find((l) => l.id === line.salesLineId) ||
         (so?.lineItems || []).find((l) => l.productCode === line.itemCode)
+      const allowShort = salesOutboundMayPostNegative(order, warehouse)
       const dedicated = preallocateDeliveryBatches({
         salesOrder: so,
         salesLine,
@@ -712,14 +825,55 @@ function applyOutboundStockMovements(order, { lineIds } = {}) {
         warehouse,
         shipQty: line.shipQty,
         stockFulfillmentMode: salesLine?.stockFulfillmentMode,
+        allowShort,
       })
+      const demandQty = Number(line.demandMeters ?? line.shipQty) || 0
       if (!dedicated.ok) {
+        if (allowShort) {
+          const partial = preallocateDeliveryBatches({
+            salesOrder: so,
+            salesLine,
+            itemCode: line.itemCode,
+            warehouse,
+            shipQty: line.shipQty,
+            stockFulfillmentMode: salesLine?.stockFulfillmentMode,
+            allowShort: true,
+          })
+          const shortRes = issueSalesOutboundAllowShort(
+            order,
+            line,
+            warehouse,
+            partial.allocations || [],
+            demandQty,
+            meta,
+            OUTBOUND_ISSUE_RULES.MANUAL,
+          )
+          if (!shortRes.ok) return shortRes
+          continue
+        }
         return {
           ok: false,
-          message: `「${line.itemName || line.itemCode}」${dedicated.message}`,
+          message: salesOutboundStockShortMessage(
+            line,
+            demandQty,
+            dedicated.available != null ? dedicated.available : batchAvail,
+            warehouse,
+          ),
         }
       }
-      const demandQty = Number(line.demandMeters ?? line.shipQty) || 0
+      if (allowShort && Number(dedicated.shortQty) > 0) {
+        const shortRes = issueSalesOutboundAllowShort(
+          order,
+          line,
+          warehouse,
+          dedicated.allocations || [],
+          demandQty,
+          meta,
+          OUTBOUND_ISSUE_RULES.MANUAL,
+        )
+        if (!shortRes.ok) return shortRes
+        continue
+      }
       const issuedAllocations = []
       for (const a of dedicated.allocations) {
         const res = issueBatchQty(a.batchId, a.qty, meta)
@@ -742,6 +896,18 @@ function applyOutboundStockMovements(order, { lineIds } = {}) {
       continue
     }
 
+    // 销售出库库存不足且不能记负库存：无批次时也按仓库库存拦截
+    if (salesOutboundMustBlockOverStock(order, warehouse) && !(batchAvail > 0)) {
+      const shipQty = Number(line.shipQty) || 0
+      const warehouseQty = getWarehouseStockQty(warehouse, line.itemCode)
+      if (shipQty > warehouseQty + 1e-9) {
+        return {
+          ok: false,
+          message: salesOutboundStockShortMessage(line, shipQty, warehouseQty, warehouse),
+        }
+      }
+    }
+
     // 自动 FIFO：有批次库存则走批次（单/双单位均可）；无批次则留给汇总库存扣减
     if (batchAvail > 0) {
       if (!(Number(line.shipQty) > 0)) {
@@ -751,18 +917,44 @@ function applyOutboundStockMovements(order, { lineIds } = {}) {
         }
       }
       const demandQty = Number(line.demandMeters ?? line.shipQty) || 0
+      const allowShort = salesOutboundMayPostNegative(order, warehouse)
       const alloc = allocateOutboundBatches({
         warehouse,
         itemCode: line.itemCode,
         demandQty: line.shipQty,
         rule,
         line,
+        allowShort,
       })
       if (!alloc.ok) {
+        if (salesOutboundMustBlockOverStock(order, warehouse)) {
+          return {
+            ok: false,
+            message: salesOutboundStockShortMessage(
+              line,
+              demandQty,
+              alloc.available != null ? alloc.available : batchAvail,
+              warehouse,
+            ),
+          }
+        }
         return {
           ok: false,
           message: `「${line.itemName || line.itemCode}」${alloc.message}`,
         }
+      }
+      if (allowShort && Number(alloc.shortQty) > 0) {
+        const shortRes = issueSalesOutboundAllowShort(
+          order,
+          line,
+          warehouse,
+          alloc.allocations || [],
+          demandQty,
+          meta,
+          rule,
+        )
+        if (!shortRes.ok) return shortRes
+        continue
       }
       const issuedAllocations = []
       for (const a of alloc.allocations) {

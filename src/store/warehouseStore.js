@@ -131,6 +131,23 @@ export function getWarehouseByCode(code) {
   return warehouseState.warehouses.find((w) => w.code === code) || null
 }
 
+export function getWarehouseByName(name) {
+  const key = String(name || '').trim()
+  if (!key) return null
+  const exact = warehouseState.warehouses.find(
+    (w) => w.name === key || w.code === key || w.id === key,
+  )
+  if (exact) return exact
+  // 销售出库常写分类名「成品仓」，主数据仓库名是「成品主仓」
+  const byCategory = warehouseState.warehouses.filter((w) => w.categoryName === key)
+  return byCategory.length === 1 ? byCategory[0] : null
+}
+
+/** 未配置或找不到仓库时视为不允许负库存 */
+export function isWarehouseNegativeInventoryAllowed(name) {
+  return getWarehouseByName(name)?.allowNegativeInventory === true
+}
+
 export function getEnabledWarehouseNames() {
   return warehouseState.warehouses.filter((w) => w.enabled).map((w) => w.name)
 }

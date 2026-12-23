@@ -75,6 +75,16 @@
     </a-radio-group>
 
     <a-radio-group
+      v-else-if="record.key === 'shipQtyOverStock'"
+      :value="shipQtyOverStock"
+      @change="(e) => onShipQtyOverStockChange(e.target.value)"
+    >
+      <a-radio v-for="option in SHIP_QTY_OVER_STOCK_OPTIONS" :key="option.value" :value="option.value">
+        {{ option.label }}
+      </a-radio>
+    </a-radio-group>
+
+    <a-radio-group
       v-else-if="record.key === 'shipAttachmentDecideStage'"
       :value="shipAttachmentDecideStage"
       @change="(e) => onShipAttachmentDecideStageChange(e.target.value)"
@@ -291,6 +301,7 @@ import {
   INVENTORY_DEDUCT_OPTIONS,
   OUTBOUND_ISSUE_RULE_OPTIONS,
   SALES_OUTBOUND_ISSUE_RULE_OPTIONS,
+  SHIP_QTY_OVER_STOCK_OPTIONS,
   SHIP_ATTACHMENT_DECIDE_STAGE_OPTIONS,
   DUAL_UNIT_ISSUE_STRATEGY_OPTIONS,
   BLANK_SIZE_ASSIST_OPTIONS,
@@ -306,6 +317,8 @@ import {
   getOutboundIssueRule,
   setSalesOutboundIssueRule,
   getSalesOutboundIssueRule,
+  setShipQtyOverStock,
+  getShipQtyOverStock,
   setShipAttachmentDecideStage,
   getShipAttachmentDecideStage,
   setDualUnitIssueStrategy,
@@ -347,6 +360,7 @@ const salaryPushMode = computed(() => functionParamState.params.salaryPushMode)
 const inventoryDeductMode = computed(() => getInventoryDeductMode())
 const outboundIssueRule = computed(() => getOutboundIssueRule())
 const salesOutboundIssueRule = computed(() => getSalesOutboundIssueRule())
+const shipQtyOverStock = computed(() => getShipQtyOverStock())
 const shipAttachmentDecideStage = computed(() => getShipAttachmentDecideStage())
 const dualUnitIssueStrategy = computed(() => getDualUnitIssueStrategy())
 const enableBomLevelMts = computed(() => isBomLevelMtsEnabled())
@@ -415,6 +429,9 @@ function onOutboundIssueRuleChange(mode) {
 }
 function onSalesOutboundIssueRuleChange(mode) {
   toastSave(setSalesOutboundIssueRule(mode))
+}
+function onShipQtyOverStockChange(mode) {
+  toastSave(setShipQtyOverStock(mode))
 }
 function onShipAttachmentDecideStageChange(mode) {
   toastSave(setShipAttachmentDecideStage(mode))

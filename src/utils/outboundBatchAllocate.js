@@ -282,6 +282,7 @@ export function allocateOutboundBatches({
   freeOnly = false,
   excludeOtherDedicated = false,
   line,
+  allowShort = false,
 } = {}) {
   const need = roundQty(demandQty)
   if (!(need > 0)) {
@@ -308,13 +309,16 @@ export function allocateOutboundBatches({
     rawBatches = rawBatches.filter((b) => !(b.salesOrderId || b.salesOrderNo))
   }
   const available = roundQty(rawBatches.reduce((s, b) => s + (Number(b.currentLength) || 0), 0))
-  if (available < need) {
+  if (available < need && !allowShort) {
     return {
       ok: false,
       message: `可用库存不足（需 ${need}，可用 ${available}）`,
       allocations: [],
       available,
     }
+  }
+  if (allowShort && !(available > 0)) {
+    return { ok: true, allocations: [], available: 0, shortQty: need }
   }
 
   // 需下料结算能力物料：优先单批够用 + 余料优先；分配量仍 = 出库数量
@@ -366,6 +370,18 @@ export function allocateOutboundBatches({
   }
 
   if (!(left <= 0) || !allocations.length) {
+    if (allowShort && allocations.length) {
+      const allocated = roundQty(allocations.reduce((s, a) => s + (Number(a.qty) || 0), 0))
+      return {
+        ok: true,
+        allocations,
+        available,
+        shortQty: roundQty(Math.max(0, need - allocated)),
+      }
+    }
+    if (allowShort) {
+      return { ok: true, allocations: [], available, shortQty: need }
+    }
     const pieceHint =
       left > 0 ? `；剩余 ${left} 无法从在库件码分配（无足够整件可凑齐，也无单件 ≥ 需求可拆）` : ''
     return {
@@ -376,7 +392,8 @@ export function allocateOutboundBatches({
     }
   }
 
-  return { ok: true, allocations, available }
+  const allocated = roundQty(allocations.reduce((s, a) => s + (Number(a.qty) || 0), 0))
+  return { ok: true, allocations, available, shortQty: roundQty(Math.max(0, need - allocated)) }
 }
 
 /** 预览文案：将扣哪些批次（有批次快照订货尺寸时只读带出；不回溯入库/采购，避免拉起 store 循环依赖） */

@@ -725,6 +725,7 @@ import { formatOutboundBatchPickLabel } from '@/utils/inboundOrderSize'
 import {
   getOutboundIssueRule,
   isSalesOutboundByOrder,
+  isShipQtyExceedStockAllowed,
   OUTBOUND_ISSUE_RULE_OPTIONS,
   functionParamState,
 } from '@/store/functionParamStore'
@@ -900,6 +901,7 @@ function isRecordManualPick(line) {
 
 function shipQtyMaxFor(line) {
   if (isRecordManualPick(line)) return undefined
+  if (isSalesOutbound.value && isShipQtyExceedStockAllowed()) return undefined
   const wh = line.shipWarehouse || form.warehouse
   if (!line.itemCode || !wh) return undefined
   void stockBatchState.batches
@@ -1781,8 +1783,12 @@ function validateOutboundForm() {
     }
     const wh = line.shipWarehouse || form.warehouse
     if (!wh) return true
+    if (isSalesOutbound.value && isShipQtyExceedStockAllowed()) return false
     const available = getOutboundAvailableBatchQty(wh, line.itemCode)
     if (isOutboundDualUnitLine(line) || available > 0) {
+      return qty > available
+    }
+    if (isSalesOutbound.value && !isShipQtyExceedStockAllowed()) {
       return qty > available
     }
     return false

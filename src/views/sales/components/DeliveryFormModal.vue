@@ -677,6 +677,7 @@ import { productHasShipBom, enrichShipAttachmentsWithShipStatus } from '@/utils/
 import { calcSalesLineAvailableQty } from '@/utils/salesLineShipped'
 import {
   isSalesOutboundByOrder,
+  isShipQtyExceedStockAllowed,
   isShipAttachmentDecidedAtApply,
   isShipAttachmentDecidedAtOrder,
   isShipAttachmentFeatureEnabled,
@@ -687,6 +688,7 @@ import {
   formatAllocationsBarcode,
   preallocateDeliveryBatches,
 } from '@/utils/salesOrderDedicatedStock'
+import { getOutboundAvailableBatchQty } from '@/utils/outboundBatchAllocate'
 import {
   DELIVERY_KIND,
   DELIVERY_TYPE,
@@ -1399,6 +1401,33 @@ function onLineCalc(record) {
   refreshLineBatchPreview(record)
 }
 
+function shipQtyOverStockMessage(name, shipQty, stockQty) {
+  return `「${name}」发货数量不能大于库存数量（发货 ${formatDeliveryQty(shipQty)}，库存 ${formatDeliveryQty(stockQty)}）`
+}
+
+function resolveWholeLineAvailableStock(line, so) {
+  const warehouse = line.shipWarehouse || form.outboundWarehouse || ''
+  const itemCode = line.productCode || line.itemCode || ''
+  if (isSalesOutboundByOrder() && so) {
+    const salesLine = (so.lineItems || []).find((l) => l.id === line.salesLineId || l.id === line.id)
+    const res = preallocateDeliveryBatches({
+      salesOrder: so,
+      salesLine,
+      itemCode,
+      warehouse: warehouse || undefined,
+      shipQty: Number(line.shipQty) || 0,
+      stockFulfillmentMode: salesLine?.stockFulfillmentMode,
+      allowShort: true,
+    })
+    if (res.available != null) return Number(res.available) || 0
+  }
+  const batchQty = getOutboundAvailableBatchQty(warehouse, itemCode)
+  if (batchQty > 0) return batchQty
+  const warehouseQty = Number(line.warehouseStockQty)
+  if (Number.isFinite(warehouseQty)) return Math.max(0, warehouseQty)
+  return Math.max(0, Number(line.stockQty) || 0)
+}
+
 function refreshLineBatchPreview(line) {
   if (isDeliveryLineShipLocked(line)) return { ok: true }
   const so = currentSalesOrder()
@@ -1409,10 +1438,19 @@ function refreshLineBatchPreview(line) {
     line.manualBatchPick = false
     return { ok: true }
   }
+  const allowExceed = isShipQtyExceedStockAllowed()
   if (!isSalesOutboundByOrder()) {
     line.batchAllocations = []
     line.barcodeBatchNo = ''
     line.manualBatchPick = false
+    if (allowExceed) return { ok: true }
+    const available = resolveWholeLineAvailableStock(line, so)
+    if (shipQty > available + 1e-9) {
+      return {
+        ok: false,
+        message: shipQtyOverStockMessage(line.productName, shipQty, available),
+      }
+    }
     return { ok: true }
   }
   const salesLine = (so.lineItems || []).find((l) => l.id === line.salesLineId || l.id === line.id)
@@ -1427,7 +1465,13 @@ function refreshLineBatchPreview(line) {
   if (!res.ok) {
     line.batchAllocations = []
     line.barcodeBatchNo = ''
-    return res
+    line.manualBatchPick = false
+    if (allowExceed) return { ok: true }
+    const available = res.available != null ? res.available : resolveWholeLineAvailableStock(line, so)
+    return {
+      ok: false,
+      message: shipQtyOverStockMessage(line.productName, shipQty, available),
+    }
   }
   line.batchAllocations = res.allocations
   line.barcodeBatchNo = formatAllocationsBarcode(res.allocations)
@@ -1482,7 +1526,7 @@ function validateWholeMachineLines() {
     }
     const pre = refreshLineBatchPreview(line)
     if (!pre.ok) {
-      message.error(`「${line.productName}」${pre.message}`)
+      message.error(pre.message)
       return false
     }
   }
@@ -1507,13 +1551,38 @@ function validateScatterShipments() {
       message.warning(`散件「${ship.productName}」发货套数不能大于可发套数 ${maxSets}`)
       return false
     }
+    if (!isShipQtyExceedStockAllowed()) {
+      for (const pick of getSelectedMaterialPicks(ship)) {
+        const pickQty = Number(pick.shipQty) || 0
+        const stockQty = Number(pick.availableStock) || 0
+        if (pickQty > stockQty + 1e-9) {
+          message.warning(shipQtyOverStockMessage(pick.name || pick.code, pickQty, stockQty))
+          return false
+        }
+      }
+    }
   }
   return true
 }
 
 function validateShipAttachments() {
   if (!showShipAttachmentUi.value) return true
-  return attachmentSectionRef.value?.validate() !== false
+  if (attachmentSectionRef.value?.validate() === false) return false
+  if (isShipQtyExceedStockAllowed()) return true
+  const selected = (form.shipAttachments || []).filter(
+    (a) => a.selected !== false && (Number(a.shipQty) || 0) > 0,
+  )
+  for (const att of selected) {
+    const shipQty = Number(att.shipQty) || 0
+    const stockQty = Number(att.availableStock ?? att.warehouseStockQty) || 0
+    if (shipQty > stockQty + 1e-9) {
+      message.warning(
+        shipQtyOverStockMessage(att.materialName || att.materialCode, shipQty, stockQty),
+      )
+      return false
+    }
+  }
+  return true
 }
 
 function handleOk() {

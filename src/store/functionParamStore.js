@@ -128,6 +128,25 @@ export const SALES_OUTBOUND_ISSUE_RULE_DESCRIPTION =
   '先进先出（FIFO）：发货时不管批次是不是本单生产的，按仓库里批次先后扣减，适合不需要按订单锁货的场景。'
 
 /**
+ * 销售发货数量是否允许大于可用库存
+ * - deny：发货数量大于库存时拦截（默认，保持现有按单发货校验）
+ * - allow：不因库存不足拦截发货数量
+ */
+export const SHIP_QTY_OVER_STOCK_MODES = {
+  DENY: 'deny',
+  ALLOW: 'allow',
+}
+
+export const SHIP_QTY_OVER_STOCK_OPTIONS = [
+  { value: SHIP_QTY_OVER_STOCK_MODES.DENY, label: '不可以大于库存数量' },
+  { value: SHIP_QTY_OVER_STOCK_MODES.ALLOW, label: '可以大于库存数量' },
+]
+
+export const SHIP_QTY_OVER_STOCK_DESCRIPTION =
+  '只作用于销售发货。不可以大于库存数量：保存发货单、确认销售出库时，本次发货数量大于可用库存则拦截。' +
+  '可以大于库存数量：保存发货单不因库存不足拦截。出库确认看发货仓库：仓库允许负库存时，先扣已有库存，差额记为负库存；仓库不允许负库存时，出库确认拦截。'
+
+/**
  * 随货配件在哪一环节确定纳入清单
  * - order：销售订单时确定清单与采购；发货继承，本票仅勾选发哪些/改数量，不可新增配件
  * - apply：申请发货时确定，发货单可添加配件（能力对齐销售订单随货配件）
@@ -650,6 +669,12 @@ export const FUNCTION_PARAM_ROWS = [
     description: SALES_OUTBOUND_ISSUE_RULE_DESCRIPTION,
   },
   {
+    key: 'shipQtyOverStock',
+    category: 'inventory',
+    scenario: '发货数量与库存',
+    description: SHIP_QTY_OVER_STOCK_DESCRIPTION,
+  },
+  {
     key: 'shipAttachmentDecideStage',
     category: 'inventory',
     scenario: '随货配件确定环节',
@@ -802,6 +827,11 @@ function normalizeSalesOutboundIssueRule(mode) {
   return SALES_OUTBOUND_ISSUE_RULES.BY_ORDER
 }
 
+function normalizeShipQtyOverStock(mode) {
+  if (SHIP_QTY_OVER_STOCK_OPTIONS.some((item) => item.value === mode)) return mode
+  return SHIP_QTY_OVER_STOCK_MODES.DENY
+}
+
 function normalizeShipAttachmentDecideStage(mode) {
   // 仓管环节暂隐藏：历史配置自动回落到「申请发货时确定」
   if (mode === SHIP_ATTACHMENT_DECIDE_STAGES.WAREHOUSE) {
@@ -885,6 +915,7 @@ function loadFromStorage() {
           inventoryDeductMode: normalizeInventoryDeductMode(parsed.inventoryDeductMode),
           outboundIssueRule: normalizeOutboundIssueRule(parsed.outboundIssueRule),
           salesOutboundIssueRule: normalizeSalesOutboundIssueRule(parsed.salesOutboundIssueRule),
+          shipQtyOverStock: normalizeShipQtyOverStock(parsed.shipQtyOverStock),
           shipAttachmentDecideStage: normalizeShipAttachmentDecideStage(
             parsed.shipAttachmentDecideStage,
           ),
@@ -939,6 +970,7 @@ export const functionParamState = reactive({
     inventoryDeductMode: INVENTORY_DEDUCT_MODES.NO_ISSUE,
     outboundIssueRule: OUTBOUND_ISSUE_RULES.FIFO,
     salesOutboundIssueRule: SALES_OUTBOUND_ISSUE_RULES.BY_ORDER,
+    shipQtyOverStock: SHIP_QTY_OVER_STOCK_MODES.DENY,
     shipAttachmentDecideStage: SHIP_ATTACHMENT_DECIDE_STAGES.APPLY,
     transferRequireInboundConfirm: normalizeTransferRequireInboundConfirm(
       undefined,
@@ -1096,6 +1128,24 @@ export function setSalesOutboundIssueRule(mode) {
 /** 销售发货是否按单扣批（禁止全仓 FIFO 抢他单按单库存） */
 export function isSalesOutboundByOrder() {
   return getSalesOutboundIssueRule() === SALES_OUTBOUND_ISSUE_RULES.BY_ORDER
+}
+
+export function getShipQtyOverStock() {
+  return normalizeShipQtyOverStock(functionParamState.params.shipQtyOverStock)
+}
+
+export function setShipQtyOverStock(mode) {
+  const normalized = normalizeShipQtyOverStock(mode)
+  if (!SHIP_QTY_OVER_STOCK_OPTIONS.some((item) => item.value === normalized)) {
+    return { ok: false, message: '无效的发货数量与库存配置' }
+  }
+  functionParamState.params.shipQtyOverStock = normalized
+  return { ok: true }
+}
+
+/** 销售发货数量是否允许大于可用库存（允许则不因库存不足拦截） */
+export function isShipQtyExceedStockAllowed() {
+  return getShipQtyOverStock() === SHIP_QTY_OVER_STOCK_MODES.ALLOW
 }
 
 export function getShipAttachmentDecideStage() {
