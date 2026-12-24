@@ -162,6 +162,8 @@
                     :value="record.productCode || record.inventoryCode"
                     :fallback-name="lineProductName(record)"
                     placeholder="搜索名称"
+                    enable-catalog-source-filter
+                    :catalog-source="pickerCatalogSource"
                     @select-many="(items) => onLineItemSelectMany(record, items)"
                     @clear="onLineItemClear(record)"
                   />
@@ -175,6 +177,8 @@
                     :value="record.productCode || record.inventoryCode"
                     :fallback-name="lineProductName(record)"
                     placeholder="搜索编码"
+                    enable-catalog-source-filter
+                    :catalog-source="pickerCatalogSource"
                     @select-many="(items) => onLineItemSelectMany(record, items)"
                     @clear="onLineItemClear(record)"
                   />
@@ -356,7 +360,9 @@
     v-if="isActive"
     v-model:open="productPickerOpen"
     title="添加产品/物料"
-    :include-spu-templates="true"
+    :include-spu-templates="!isSparePicker"
+    enable-catalog-source-filter
+    :default-catalog-source="pickerCatalogSource"
     @selected="onSalesProductsSelected"
   />
 
@@ -420,6 +426,11 @@ import {
 import SalesOrderSearchSelect from './SalesOrderSearchSelect.vue'
 import SalesOrderInfoBox from './SalesOrderInfoBox.vue'
 import { materialInfoState } from '@/store/materialInfoStore'
+import {
+  isSparePickerSource,
+  resolveDefaultPickerSource,
+  resolveSparePickerMaster,
+} from '@/utils/purchasePickerSource'
 import { getPurchaseUnitOptions, unitState } from '@/store/unitStore'
 import {
   convertStockDemandToPurchase,
@@ -495,6 +506,8 @@ const {
 
 const urgencyOpts = getUrgencyOptions()
 const requestTypeOpts = requestTypeOptions.map((v) => ({ label: v, value: v }))
+const pickerCatalogSource = computed(() => resolveDefaultPickerSource(form.requestType))
+const isSparePicker = computed(() => isSparePickerSource(pickerCatalogSource.value))
 const salespersonOpts = salespersonOptions.map((v) => ({ label: v, value: v }))
 const CURRENT_USER = 'admin1'
 
@@ -769,7 +782,10 @@ function openProductPicker() {
 function mapPickerToLineItem(payload) {
   const code = payload.code || ''
   const name = payload.name || ''
-  const master = materialInfoState.materials.find((m) => m.code === code) || payload
+  const master =
+    payload.itemType === '备件'
+      ? resolveSparePickerMaster(payload)
+      : materialInfoState.materials.find((m) => m.code === code) || payload
   const converted = convertStockDemandToPurchase(1, master)
   const line = createLineItem({
     productId: payload.itemId || payload.id || '',
@@ -780,8 +796,10 @@ function mapPickerToLineItem(payload) {
     specModel: payload.specModel || '',
     material: payload.material || '',
     drawingNo: payload.drawingNo || '',
+    itemType: payload.itemType || '',
     materialType: payload.materialType || '零部件',
     supplyType: payload.supplyForm || '',
+    taxRate: Number(master?.inputTaxRate ?? payload.inputTaxRate ?? 13),
     unit: converted.purchaseUnit,
     inventoryUnit: converted.inventoryUnit,
     purchaseUnit: converted.purchaseUnit,
@@ -953,6 +971,14 @@ function formatConvertHint(record = {}) {
 function resolveLineMaster(record) {
   const code = record?.productCode || record?.inventoryCode || record?.itemCode || ''
   if (!code) return null
+  if (record?.itemType === '备件') {
+    return resolveSparePickerMaster({
+      id: record.productId,
+      itemId: record.productId,
+      code,
+      itemType: '备件',
+    })
+  }
   return materialInfoState.materials.find((m) => m.code === code) || null
 }
 

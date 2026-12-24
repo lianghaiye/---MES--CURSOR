@@ -40,8 +40,10 @@
     title="选择产品"
     :multiple="true"
     hide-add-material
-    :include-spu-templates="true"
+    :include-spu-templates="!isSpareSource"
     :spu-can-sell-only="false"
+    :enable-catalog-source-filter="enableCatalogSourceFilter"
+    :default-catalog-source="catalogSource"
     @selected="onPicked"
   />
 </template>
@@ -54,11 +56,20 @@
 import { computed, ref } from 'vue'
 import { buildBomSubItemPickerRows, filterBomSubItemPickerRows } from '@/utils/bomSubItemPicker'
 import SelectBomMaterialModal from '@/views/product-process/components/SelectBomMaterialModal.vue'
+import {
+  PICKER_SOURCE_PRODUCT,
+  buildSparePartPickerRows,
+  isSparePickerSource,
+} from '@/utils/purchasePickerSource'
+import { equipmentSparePartState } from '@/store/equipmentSparePartStore'
 
 const props = defineProps({
   value: { type: String, default: '' },
   fallbackName: { type: String, default: '' },
   placeholder: { type: String, default: '搜索编码/名称' },
+  /** 采购选品默认来源 */
+  catalogSource: { type: String, default: PICKER_SOURCE_PRODUCT },
+  enableCatalogSourceFilter: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['select', 'select-many', 'clear'])
@@ -70,13 +81,21 @@ const dropdownOpen = ref(false)
 const draftKeys = ref([])
 const DROPDOWN_LIMIT = 8
 
-const allRows = computed(() =>
-  buildBomSubItemPickerRows({
+const isSpareSource = computed(
+  () => props.enableCatalogSourceFilter && isSparePickerSource(props.catalogSource),
+)
+
+const allRows = computed(() => {
+  if (isSpareSource.value) {
+    void equipmentSparePartState.parts
+    return buildSparePartPickerRows()
+  }
+  return buildBomSubItemPickerRows({
     skipSubItemCount: true,
     includeSpuTemplates: true,
     spuCanSellOnly: false,
-  }),
-)
+  })
+})
 
 const selectValue = computed(() => {
   if (dropdownOpen.value) return draftKeys.value

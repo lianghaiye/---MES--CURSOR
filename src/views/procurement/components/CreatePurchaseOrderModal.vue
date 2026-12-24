@@ -646,7 +646,9 @@
     v-model:open="productPickerOpen"
     title="添加产品/物料"
     picker-default-item-type="产品"
-    :include-spu-templates="true"
+    :include-spu-templates="!isSparePicker"
+    enable-catalog-source-filter
+    :default-catalog-source="pickerCatalogSource"
     @selected="onSalesProductsSelected"
   />
 
@@ -839,6 +841,11 @@ import { mockInventory } from '@/mock/inventory'
 import { createPoLineItem } from '@/mock/purchaseOrders'
 import { productInfoState } from '@/store/productInfoStore'
 import { materialInfoState } from '@/store/materialInfoStore'
+import {
+  isSparePickerSource,
+  resolveDefaultPickerSource,
+  resolveSparePickerMaster,
+} from '@/utils/purchasePickerSource'
 import { getPurchaseUnitOptions, unitState } from '@/store/unitStore'
 import {
   resolvePurchaseUnit,
@@ -910,6 +917,8 @@ const props = defineProps({
 const emit = defineEmits(['update:open', 'saved'])
 
 const isEdit = computed(() => Boolean(props.editRecord?.id))
+const pickerCatalogSource = computed(() => resolveDefaultPickerSource(form.applyType))
+const isSparePicker = computed(() => isSparePickerSource(pickerCatalogSource.value))
 const route = useRoute()
 const { isActive, shellTitle, handleCancel, closeAfterSave } = useFormCreateModal(props, emit, {
   listPath: '/procurement/purchase-orders',
@@ -1491,6 +1500,9 @@ function resolveStockQty(code) {
 }
 
 function resolveMasterRecord(payload) {
+  if (payload.itemType === '备件') {
+    return resolveSparePickerMaster(payload)
+  }
   if (payload.itemType === '产品') {
     return productInfoState.products.find((p) => p.id === payload.id) || null
   }
