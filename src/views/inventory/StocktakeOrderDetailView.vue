@@ -60,10 +60,6 @@
               class="detail-tabs detail-tabs-pill detail-tabs-pill--nav-only"
             >
               <a-tab-pane key="basic" tab="基本信息" />
-              <a-tab-pane
-                key="gainLoss"
-                :tab="`盘盈盘亏 (${gainLines.length + lossLines.length})`"
-              />
               <a-tab-pane key="related" :tab="`关联单据 (${relatedDocs.length})`" />
               <a-tab-pane key="logs" :tab="`操作日志 (${operationLogs.length})`" />
             </a-tabs>
@@ -120,62 +116,6 @@
                   </template>
                 </template>
               </a-table>
-            </DetailSectionCard>
-          </template>
-
-          <template v-else-if="infoTab === 'gainLoss'">
-            <DetailSectionCard :title="`盘盈明细（${gainLines.length}）`">
-              <a-table
-                v-if="gainLines.length"
-                :columns="gainLossColumns"
-                :data-source="gainLines"
-                row-key="key"
-                size="small"
-                bordered
-                :pagination="false"
-                :scroll="{ x: 1280 }"
-              >
-                <template #bodyCell="{ column, record: row, index }">
-                  <template v-if="column.key === 'index'">{{ index + 1 }}</template>
-                  <template v-else-if="column.key === 'docNo'">
-                    <a class="link-code" @click="goRelated(row)">{{ row.docNo }}</a>
-                  </template>
-                  <template v-else-if="column.key === 'qty'">
-                    <span class="pos">{{ formatLineQty(row) }}</span>
-                  </template>
-                  <template v-else>
-                    {{ displayCell(row[column.dataIndex]) }}
-                  </template>
-                </template>
-              </a-table>
-              <a-empty v-else description="暂无盘盈明细" />
-            </DetailSectionCard>
-
-            <DetailSectionCard :title="`盘亏明细（${lossLines.length}）`">
-              <a-table
-                v-if="lossLines.length"
-                :columns="gainLossColumns"
-                :data-source="lossLines"
-                row-key="key"
-                size="small"
-                bordered
-                :pagination="false"
-                :scroll="{ x: 1280 }"
-              >
-                <template #bodyCell="{ column, record: row, index }">
-                  <template v-if="column.key === 'index'">{{ index + 1 }}</template>
-                  <template v-else-if="column.key === 'docNo'">
-                    <a class="link-code" @click="goRelated(row)">{{ row.docNo }}</a>
-                  </template>
-                  <template v-else-if="column.key === 'qty'">
-                    <span class="neg">{{ formatLineQty(row) }}</span>
-                  </template>
-                  <template v-else>
-                    {{ displayCell(row[column.dataIndex]) }}
-                  </template>
-                </template>
-              </a-table>
-              <a-empty v-else description="暂无盘亏明细" />
             </DetailSectionCard>
           </template>
 
@@ -353,18 +293,6 @@ const relatedColumns = [
   { title: '创建时间', dataIndex: 'createdAt', width: 170 },
 ]
 
-const gainLossColumns = [
-  { title: '序号', key: 'index', width: 56, align: 'center' },
-  { title: '单据编号', key: 'docNo', width: 180 },
-  { title: '产品名称', key: 'itemName', dataIndex: 'itemName', width: 140, ellipsis: true },
-  { title: '编码', key: 'itemCode', dataIndex: 'itemCode', width: 130, ellipsis: true },
-  { title: '规格型号', key: 'specModel', dataIndex: 'specModel', width: 110, ellipsis: true },
-  { title: '材质', key: 'material', dataIndex: 'material', width: 80, ellipsis: true },
-  { title: '数量', key: 'qty', width: 110, align: 'right' },
-  { title: '仓库', key: 'warehouse', dataIndex: 'warehouse', width: 120, ellipsis: true },
-  { title: '批次号', key: 'batchNo', dataIndex: 'batchNo', width: 140, ellipsis: true },
-]
-
 const logColumns = [
   { title: '操作时间', dataIndex: 'operatedAt', width: 180 },
   { title: '操作人', dataIndex: 'operator', width: 120 },
@@ -431,121 +359,6 @@ const relatedDocs = computed(() => {
   return rows
 })
 
-function resolveLineBatchNo(line = {}) {
-  if (line.batchNo) return String(line.batchNo).trim()
-  if (Array.isArray(line.batchNos) && line.batchNos.length) {
-    return line.batchNos.filter(Boolean).join('、')
-  }
-  return ''
-}
-
-function flattenLinkedOrderLines({
-  ids = [],
-  docNos = [],
-  getOrder,
-  qtyFields = ['qty'],
-  pathPrefix,
-  keyPrefix,
-  fallbackWarehouse = '',
-}) {
-  const rows = []
-  ids.forEach((id, i) => {
-    const order = getOrder(id)
-    const docNo = order?.docNo || docNos[i] || id
-    const lines = order?.lineItems || []
-    lines.forEach((line, idx) => {
-      const qty = qtyFields.map((f) => line[f]).find((v) => v != null && v !== '')
-      rows.push({
-        key: `${keyPrefix}-${id}-${line.id || idx}`,
-        docId: id,
-        docNo,
-        path: `${pathPrefix}/${id}`,
-        itemName: line.itemName,
-        itemCode: line.itemCode,
-        specModel: line.specModel,
-        material: line.material,
-        qty,
-        unit: line.unit || line.stockUnit || '',
-        warehouse: line.warehouse || line.shipWarehouse || order?.warehouse || fallbackWarehouse,
-        batchNo: resolveLineBatchNo(line),
-      })
-    })
-  })
-  return rows
-}
-
-function fallbackStocktakePostedLines(record, side) {
-  const isGain = side === 'gain'
-  return (record?.lineItems || [])
-    .filter((line) =>
-      isGain
-        ? line.linkedInboundId || line.linkedInboundDocNo
-        : line.linkedOutboundId || line.linkedOutboundDocNo,
-    )
-    .map((line, idx) => {
-      const docId = isGain ? line.linkedInboundId : line.linkedOutboundId
-      const docNo = isGain ? line.linkedInboundDocNo : line.linkedOutboundDocNo
-      const qty = Math.abs(Number(line.diffQty) || 0)
-      return {
-        key: `${side}-st-${line.id || idx}`,
-        docId,
-        docNo: docNo || '—',
-        path: docId
-          ? isGain
-            ? `/inventory/inbound/${docId}`
-            : `/inventory/outbound/${docId}`
-          : '',
-        itemName: line.itemName,
-        itemCode: line.itemCode,
-        specModel: line.specModel,
-        material: line.material,
-        qty,
-        unit: line.unit || '',
-        warehouse: record.warehouse || '',
-        batchNo: line.batchNo || '',
-      }
-    })
-}
-
-const gainLines = computed(() => {
-  void inboundOrderState.orders
-  const r = record.value
-  if (!r) return []
-  const fromOrders = flattenLinkedOrderLines({
-    ids: r.linkedInboundIds || [],
-    docNos: r.linkedInboundDocNos || [],
-    getOrder: getInboundOrderById,
-    qtyFields: ['qty', 'stockQty'],
-    pathPrefix: '/inventory/inbound',
-    keyPrefix: 'gain',
-    fallbackWarehouse: r.warehouse,
-  })
-  return fromOrders.length ? fromOrders : fallbackStocktakePostedLines(r, 'gain')
-})
-
-const lossLines = computed(() => {
-  void outboundState.orders
-  const r = record.value
-  if (!r) return []
-  const fromOrders = flattenLinkedOrderLines({
-    ids: r.linkedOutboundIds || [],
-    docNos: r.linkedOutboundDocNos || [],
-    getOrder: getOutboundOrderById,
-    qtyFields: ['shipQty', 'qty'],
-    pathPrefix: '/inventory/outbound',
-    keyPrefix: 'loss',
-    fallbackWarehouse: r.warehouse,
-  })
-  return fromOrders.length ? fromOrders : fallbackStocktakePostedLines(r, 'loss')
-})
-
-function formatLineQty(row) {
-  if (row?.qty == null || row.qty === '') return '—'
-  const q = formatQty(row.qty)
-  const unit = String(row.unit || '').trim()
-  return unit ? `${q} ${unit}` : q
-}
-
 function isDedicated(line) {
   return isDedicatedInventoryLine(line)
 }
@@ -576,7 +389,6 @@ function openEdit() {
 }
 
 function goRelated(row) {
-  if (!row?.path) return
   openTab(row.path, row.docNo || '关联单据')
   router.push(row.path)
 }
