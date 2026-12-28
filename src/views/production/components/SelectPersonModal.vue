@@ -2,7 +2,7 @@
   <a-modal
     :open="open"
     title="请选择人员"
-    width="900px"
+    width="1080px"
     :mask-closable="false"
     destroy-on-close
     class="select-person-modal"
@@ -12,6 +12,7 @@
       <a-form-item label="姓名">
         <a-input
           v-model:value="search.name"
+          size="small"
           allow-clear
           placeholder="请输入 姓名"
           @press-enter="handleSearch"
@@ -20,13 +21,38 @@
       <a-form-item label="员工编号">
         <a-input
           v-model:value="search.employeeNo"
+          size="small"
           allow-clear
           placeholder="请输入 员工编号"
           @press-enter="handleSearch"
         />
       </a-form-item>
-      <a-form-item>
-        <a-button type="primary" @click="handleSearch">
+      <a-form-item label="工作中心">
+        <a-select
+          v-model:value="search.workCenter"
+          size="small"
+          allow-clear
+          show-search
+          option-filter-prop="label"
+          placeholder="请选择 工作中心"
+          :options="workCenterOpts"
+          style="width: 148px"
+        />
+      </a-form-item>
+      <a-form-item label="岗位">
+        <a-select
+          v-model:value="search.position"
+          size="small"
+          allow-clear
+          show-search
+          option-filter-prop="label"
+          placeholder="请选择 岗位"
+          :options="positionOpts"
+          style="width: 148px"
+        />
+      </a-form-item>
+      <a-form-item class="search-actions">
+        <a-button type="primary" size="small" @click="handleSearch">
           <SearchOutlined />
           搜索
         </a-button>
@@ -44,7 +70,7 @@
           size="small"
           bordered
           :pagination="{ pageSize: 8, size: 'small' }"
-          :scroll="{ y: 360 }"
+          :scroll="{ x: 760, y: 360 }"
         />
       </div>
 
@@ -87,6 +113,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { SearchOutlined, CloseOutlined } from '@ant-design/icons-vue'
 import { mockEmployees } from '@/mock/workOrderMaster'
+import { resolveEmployeeProfile } from '@/utils/employeeProfileResolver'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -96,20 +123,70 @@ const props = defineProps({
 
 const emit = defineEmits(['update:open', 'confirm'])
 
-const search = reactive({ name: '', employeeNo: '' })
-const appliedSearch = reactive({ name: '', employeeNo: '' })
+const search = reactive({ name: '', employeeNo: '', workCenter: undefined, position: undefined })
+const appliedSearch = reactive({ name: '', employeeNo: '', workCenter: '', position: '' })
 const selectedRowKeys = ref([])
 const selectedRows = ref([])
 
 const columns = [
-  { title: '姓名', dataIndex: 'name', width: 140 },
-  { title: '员工编号', dataIndex: 'employeeNo', customRender: ({ text }) => text || '-' },
+  { title: '姓名', dataIndex: 'name', width: 120 },
+  {
+    title: '员工编号',
+    dataIndex: 'employeeNo',
+    width: 120,
+    customRender: ({ text }) => text || '—',
+  },
+  { title: '工作中心', dataIndex: 'workCenter', width: 140, ellipsis: true },
+  { title: '岗位', dataIndex: 'position', ellipsis: true },
 ]
 
+const employeeRows = computed(() =>
+  mockEmployees.map((emp) => {
+    const profile = resolveEmployeeProfile(emp.name)
+    return {
+      ...emp,
+      workCenter: profile.workCenter || '—',
+      position: profile.positions || '—',
+    }
+  }),
+)
+
+function splitProfileValues(text) {
+  return String(text || '')
+    .split('、')
+    .map((s) => s.trim())
+    .filter((s) => s && s !== '—')
+}
+
+function uniqueSelectOptions(rows, key) {
+  const values = []
+  rows.forEach((row) => {
+    splitProfileValues(row[key]).forEach((val) => {
+      if (!values.includes(val)) values.push(val)
+    })
+  })
+  return values.map((val) => ({ label: val, value: val }))
+}
+
+const workCenterOpts = computed(() => uniqueSelectOptions(employeeRows.value, 'workCenter'))
+const positionOpts = computed(() => uniqueSelectOptions(employeeRows.value, 'position'))
+
 const filteredList = computed(() =>
-  mockEmployees.filter((emp) => {
+  employeeRows.value.filter((emp) => {
     if (appliedSearch.name && !emp.name.includes(appliedSearch.name)) return false
     if (appliedSearch.employeeNo && !(emp.employeeNo || '').includes(appliedSearch.employeeNo)) {
+      return false
+    }
+    if (
+      appliedSearch.workCenter &&
+      !splitProfileValues(emp.workCenter).includes(appliedSearch.workCenter)
+    ) {
+      return false
+    }
+    if (
+      appliedSearch.position &&
+      !splitProfileValues(emp.position).includes(appliedSearch.position)
+    ) {
       return false
     }
     return true
@@ -133,7 +210,7 @@ const rowSelection = computed(() => ({
   onChange: (keys, rows) => {
     if (!props.multiple) {
       const key = keys[keys.length - 1]
-      const row = rows.find((r) => r.id === key) || mockEmployees.find((r) => r.id === key)
+      const row = rows.find((r) => r.id === key) || employeeRows.value.find((r) => r.id === key)
       applySingle(row)
       return
     }
@@ -141,7 +218,7 @@ const rowSelection = computed(() => ({
     const map = new Map(selectedRows.value.map((r) => [r.id, r]))
     rows.forEach((r) => map.set(r.id, r))
     selectedRows.value = keys
-      .map((key) => map.get(key) || mockEmployees.find((r) => r.id === key))
+      .map((key) => map.get(key) || employeeRows.value.find((r) => r.id === key))
       .filter(Boolean)
   },
 }))
@@ -186,19 +263,25 @@ watch(
   (val) => {
     if (!val) return
     const names = props.selected || []
-    const rows = mockEmployees.filter((e) => names.includes(e.name))
+    const rows = employeeRows.value.filter((e) => names.includes(e.name))
     selectedRowKeys.value = rows.map((r) => r.id)
     selectedRows.value = rows
     search.name = ''
     search.employeeNo = ''
+    search.workCenter = undefined
+    search.position = undefined
     appliedSearch.name = ''
     appliedSearch.employeeNo = ''
+    appliedSearch.workCenter = ''
+    appliedSearch.position = ''
   },
 )
 
 function handleSearch() {
   appliedSearch.name = search.name
   appliedSearch.employeeNo = search.employeeNo
+  appliedSearch.workCenter = search.workCenter || ''
+  appliedSearch.position = search.position || ''
 }
 
 function removeSelected(id) {
@@ -226,7 +309,28 @@ function handleConfirm() {
 
 <style lang="less" scoped>
 .search-form {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px 12px;
   margin-bottom: 12px;
+
+  :deep(.ant-form-item) {
+    margin-inline-end: 0;
+    margin-bottom: 0;
+    flex: 0 0 auto;
+  }
+
+  :deep(.ant-form-item-row) {
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+
+  :deep(.ant-input),
+  :deep(.ant-input-affix-wrapper) {
+    width: 140px;
+  }
+
 }
 
 .picker-body {
