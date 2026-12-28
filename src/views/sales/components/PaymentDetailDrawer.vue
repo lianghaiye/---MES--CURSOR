@@ -98,8 +98,7 @@
           <template v-else-if="column.key === 'actions'">
             <a-space :size="8">
               <a @click="openMaintain(record, 'startDate')">维护起算日</a>
-              <a @click="openMaintain(record, 'register')">登记回款</a>
-              <a @click="openInvoice(record)">登记开票</a>
+              <a @click="openRegister(record)">登记</a>
             </a-space>
           </template>
         </template>
@@ -124,6 +123,9 @@
           <template v-if="column.key === 'amount'"> ¥ {{ formatMoney(record.amount) }} </template>
           <template v-else-if="column.key === 'salesOrderNos'">
             {{ formatSalesOrderNos(record) }}
+          </template>
+          <template v-else-if="column.key === 'deliveryCodes'">
+            {{ formatPaymentDeliveryNos(record) }}
           </template>
           <template v-else-if="column.key === 'receivedAt'">
             {{ record.receivedAt || '—' }}
@@ -170,7 +172,10 @@
             {{ record.nodeName || '—' }}
           </template>
           <template v-else-if="column.key === 'salesOrderNo'">
-            {{ record.salesOrderNo || '—' }}
+            {{ formatInvoiceSalesOrderNos(record) }}
+          </template>
+          <template v-else-if="column.key === 'deliveryCodes'">
+            {{ formatInvoiceDeliveryNos(record) }}
           </template>
           <template v-else-if="column.dataIndex === 'taxRate'">
             {{ record.taxRate != null && record.taxRate !== '' ? `${record.taxRate}%` : '—' }}
@@ -212,10 +217,12 @@
       :mode="maintainMode"
       @saved="onMaintained"
     />
-    <PaymentInvoiceRegisterModal
-      v-model:open="invoiceOpen"
+    <PaymentRegisterModal
+      v-model:open="registerOpen"
       :summary="summary"
-      :node="invoiceNode"
+      :node="registerNode"
+      lock-target
+      :default-both="!isOrderSummary"
       @saved="onMaintained"
     />
   </a-drawer>
@@ -240,7 +247,12 @@ import {
 import { getSalesContractByNo, salesContractState } from '@/store/salesContractStore'
 import { findSalesOrderByOrderNo, salesOrderState } from '@/store/salesOrderStore'
 import PaymentNodeMaintainModal from './PaymentNodeMaintainModal.vue'
-import PaymentInvoiceRegisterModal from './PaymentInvoiceRegisterModal.vue'
+import PaymentRegisterModal from './PaymentRegisterModal.vue'
+import {
+  formatInvoiceDeliveryNos,
+  formatInvoiceSalesOrderNos,
+  formatPaymentDeliveryNos,
+} from '@/utils/paymentRegister'
 
 defineOptions({ name: 'PaymentDetailDrawer' })
 
@@ -264,8 +276,8 @@ const badgeStyle = {
 const maintainOpen = ref(false)
 const maintainNode = ref(null)
 const maintainMode = ref('startDate')
-const invoiceOpen = ref(false)
-const invoiceNode = ref(null)
+const registerOpen = ref(false)
+const registerNode = ref(null)
 const tick = ref(0)
 
 const summary = computed(() => {
@@ -318,34 +330,58 @@ const columns = [
   { title: '回款方式', key: 'paymentMethod', width: 90 },
   { title: '发票号码', key: 'invoiceNo', width: 120, ellipsis: true },
   { title: '开票日期', key: 'invoiceDate', width: 110 },
-  { title: '操作', key: 'actions', width: 240, fixed: 'right' },
+  { title: '操作', key: 'actions', width: 180, fixed: 'right' },
 ]
 
-const ledgerColumns = [
-  { title: '回款单号', dataIndex: 'paymentNo', width: 150 },
-  { title: '回款节点', key: 'nodeName', width: 100 },
-  { title: '销售订单号', key: 'salesOrderNos', width: 160 },
-  { title: '回款金额', key: 'amount', width: 120, align: 'right' },
-  { title: '回款方式', key: 'paymentMethod', width: 100 },
-  { title: '到账日期', key: 'receivedAt', width: 110 },
-  { title: '登记人', key: 'creator', width: 90 },
-  { title: '登记时间', key: 'createdAt', width: 140 },
-  { title: '备注', key: 'remark', ellipsis: true },
-]
+const isOrderSummary = computed(
+  () =>
+    summary.value?.linkType === PAYMENT_LINK_TYPE.SALES_ORDER ||
+    (!summary.value?.contractNo && Boolean(summary.value?.salesOrderNo)),
+)
 
-const invoiceColumns = [
-  { title: '开票单号', dataIndex: 'invoiceRecordNo', width: 150 },
-  { title: '开票节点', key: 'nodeName', width: 100 },
-  { title: '销售订单号', key: 'salesOrderNo', width: 150 },
-  { title: '开票金额', key: 'amount', width: 120, align: 'right' },
-  { title: '税率', dataIndex: 'taxRate', width: 80, align: 'right' },
-  { title: '税额', dataIndex: 'taxAmount', width: 100, align: 'right' },
-  { title: '发票号码', key: 'invoiceNo', width: 140 },
-  { title: '开票日期', key: 'invoiceDate', width: 110 },
-  { title: '登记人', key: 'creator', width: 90 },
-  { title: '登记时间', key: 'createdAt', width: 140 },
-  { title: '备注', key: 'remark', ellipsis: true },
-]
+const ledgerColumns = computed(() => {
+  const cols = [
+    { title: '回款单号', dataIndex: 'paymentNo', width: 150 },
+    { title: '回款节点', key: 'nodeName', width: 100 },
+  ]
+  if (isOrderSummary.value) {
+    cols.push({ title: '发货单号', key: 'deliveryCodes', width: 180 })
+  } else {
+    cols.push({ title: '销售订单号', key: 'salesOrderNos', width: 160 })
+    cols.push({ title: '发货单号', key: 'deliveryCodes', width: 180 })
+  }
+  cols.push(
+    { title: '回款金额', key: 'amount', width: 120, align: 'right' },
+    { title: '回款方式', key: 'paymentMethod', width: 100 },
+    { title: '到账日期', key: 'receivedAt', width: 110 },
+    { title: '登记人', key: 'creator', width: 90 },
+    { title: '登记时间', key: 'createdAt', width: 140 },
+    { title: '备注', key: 'remark', ellipsis: true },
+  )
+  return cols
+})
+
+const invoiceColumns = computed(() => {
+  const cols = [
+    { title: '开票单号', dataIndex: 'invoiceRecordNo', width: 150 },
+    { title: '开票节点', key: 'nodeName', width: 100 },
+  ]
+  if (!isOrderSummary.value) {
+    cols.push({ title: '销售订单号', key: 'salesOrderNo', width: 150 })
+  }
+  cols.push(
+    { title: '发货单号', key: 'deliveryCodes', width: 180 },
+    { title: '开票金额', key: 'amount', width: 120, align: 'right' },
+    { title: '税率', dataIndex: 'taxRate', width: 80, align: 'right' },
+    { title: '税额', dataIndex: 'taxAmount', width: 100, align: 'right' },
+    { title: '发票号码', key: 'invoiceNo', width: 140 },
+    { title: '开票日期', key: 'invoiceDate', width: 110 },
+    { title: '登记人', key: 'creator', width: 90 },
+    { title: '登记时间', key: 'createdAt', width: 140 },
+    { title: '备注', key: 'remark', ellipsis: true },
+  )
+  return cols
+})
 
 const paymentLedger = computed(() => {
   void salesPaymentState.payments
@@ -399,9 +435,9 @@ function openMaintain(node, mode = 'startDate') {
   maintainOpen.value = true
 }
 
-function openInvoice(node) {
-  invoiceNode.value = node
-  invoiceOpen.value = true
+function openRegister(node) {
+  registerNode.value = node
+  registerOpen.value = true
 }
 
 function onMaintained() {

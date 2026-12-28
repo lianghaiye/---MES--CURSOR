@@ -1,15 +1,19 @@
 <template>
   <div class="order-alloc-panel">
-    <div class="order-alloc-toolbar">
+    <div v-if="!hideTitle" class="order-alloc-toolbar">
       <span class="order-alloc-title">关联销售订单</span>
       <a-button size="small" type="link" @click="openAdd">添加销售订单</a-button>
     </div>
 
+    <div v-if="!rows.length" class="order-alloc-empty">
+      暂无关联销售订单，可点击「添加销售订单」
+    </div>
     <a-table
+      v-else
       size="small"
       bordered
       :pagination="false"
-      :columns="columns"
+      :columns="tableColumns"
       :data-source="rows"
       row-key="orderNo"
       :scroll="{ x: 900 }"
@@ -38,14 +42,14 @@
           <a @click="removeRow(record.orderNo)">移除</a>
         </template>
       </template>
-      <template #emptyText>
-        <a-empty :image="false" description="暂无销售订单，可点击「添加销售订单」" />
-      </template>
     </a-table>
 
     <div v-if="rows.length" class="order-alloc-footer">
       <span>已分配：¥ {{ formatMoney(allocatedTotal) }}</span>
-      <span v-if="paymentAmount != null" :class="{ 'is-warn': remainAlloc !== 0 }">
+      <span
+        v-if="showRemainAlloc && paymentAmount != null"
+        :class="{ 'is-warn': remainAlloc !== 0 }"
+      >
         未分配：¥ {{ formatMoney(remainAlloc) }}
       </span>
       <span>订单金额合计：¥ {{ formatMoney(orderAmountTotal) }}</span>
@@ -83,9 +87,15 @@ const props = defineProps({
   /** 本次回款总额，用于计算未分配 */
   paymentAmount: { type: [Number, null], default: null },
   preferredCustomerName: { type: String, default: '' },
+  /** 选中合同后是否自动带出全部关联订单；合登挂销售订单时由用户自行添加 */
+  autoLoadContractOrders: { type: Boolean, default: true },
+  /** 是否按回款总额校验未分配 */
+  showRemainAlloc: { type: Boolean, default: true },
+  showAllocAmount: { type: Boolean, default: true },
+  hideTitle: { type: Boolean, default: false },
 })
 
-const emit = defineEmits(['update:modelValue'])
+const emit = defineEmits(['update:modelValue', 'removed', 'added'])
 
 const pickerOpen = ref(false)
 
@@ -102,6 +112,11 @@ const columns = [
   { title: '本次回款', key: 'allocAmount', width: 140 },
   { title: '操作', key: 'actions', width: 70, fixed: 'right' },
 ]
+
+const tableColumns = computed(() => {
+  if (props.showAllocAmount) return columns
+  return columns.filter((c) => c.key !== 'allocAmount')
+})
 
 const allocatedTotal = computed(() => sumAllocAmounts(rows.value))
 
@@ -141,6 +156,10 @@ watch(
       setRows([])
       return
     }
+    if (!props.autoLoadContractOrders) {
+      setRows([])
+      return
+    }
     setRows(buildAllocRowsForContract(no))
   },
   { immediate: true },
@@ -167,11 +186,14 @@ function onAllocChange(orderNo, value) {
 
 function removeRow(orderNo) {
   setRows(rows.value.filter((r) => r.orderNo !== orderNo))
+  emit('removed', orderNo)
 }
 
 function openAdd() {
   pickerOpen.value = true
 }
+
+defineExpose({ openAdd })
 
 function onPicked(orders) {
   const list = Array.isArray(orders) ? orders : orders ? [orders] : []
@@ -184,6 +206,7 @@ function onPicked(orders) {
     next.push(buildPaymentOrderAllocRow(no, null))
   })
   setRows(next)
+  emit('added', list.map((o) => o?.orderNo).filter(Boolean))
 }
 </script>
 
@@ -202,6 +225,13 @@ function onPicked(orders) {
 .order-alloc-title {
   font-size: 14px;
   color: rgba(0, 0, 0, 0.88);
+}
+
+.order-alloc-empty {
+  padding: 4px 0 8px;
+  font-size: 13px;
+  color: rgba(0, 0, 0, 0.45);
+  line-height: 22px;
 }
 
 .order-alloc-footer {

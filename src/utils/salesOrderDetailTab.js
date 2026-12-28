@@ -11,6 +11,7 @@ export const SALES_ORDER_DETAIL_TABS = [
   'ship-accessories',
   'ebom-info',
   'price-change',
+  'payment',
   'industrial-label',
   'approval',
   'operationLog',
@@ -20,6 +21,7 @@ const LEGACY_TAB_MAP = {
   'bom-version': 'ebom-info',
   delivery: 'shipping',
   outbound: 'shipping',
+  invoice: 'payment',
 }
 
 export function normalizeSalesOrderDetailTab(tab) {
