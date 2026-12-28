@@ -97,10 +97,9 @@
               </a-tab-pane>
               <a-tab-pane key="price-change" :tab="`订单变更 (${priceChangeCount})`" />
               <a-tab-pane key="payment" :tab="`回款信息 (${paymentPlanCount})`" />
-              <a-tab-pane key="invoice" :tab="`开票信息 (${invoiceLedgerCount})`" />
               <a-tab-pane key="industrial-label" :tab="`工业标识 (${industrialLabelSnCount})`" />
               <a-tab-pane key="approval" tab="审批信息" />
-          <a-tab-pane key="operationLog" :tab="`操作日志 (${operationLogCount})`" />
+              <a-tab-pane key="operationLog" :tab="`操作日志 (${operationLogCount})`" />
             </a-tabs>
           </div>
         </div>
@@ -632,7 +631,9 @@
                     </a-tag>
                   </template>
                   <template v-else-if="column.key === 'scheduleQty'">
-                    {{ formatProductionQty(productionPlanScheduleQty(row), productionPlanUnit(row)) }}
+                    {{
+                      formatProductionQty(productionPlanScheduleQty(row), productionPlanUnit(row))
+                    }}
                   </template>
                   <template v-else-if="column.key === 'productQty'">
                     {{ formatProductionQty(row.productQty, productionPlanUnit(row)) }}
@@ -939,7 +940,7 @@
               type="info"
               show-icon
               class="payment-order-alert"
-              :message="`本订单已关联合同 ${linkedContractNo}，回款计划在合同侧维护；下方展示挂到本订单的回款流水。`"
+              :message="`本订单已关联合同 ${linkedContractNo}，回款计划在合同侧维护；下方展示挂到本订单的回款流水和开票信息。`"
             />
             <a-alert
               v-else-if="!canMaintainOrderPayment"
@@ -959,10 +960,11 @@
                 size="small"
                 bordered
                 :pagination="false"
-                :scroll="{ x: 1100 }"
+                :scroll="{ x: 1160 }"
               >
-                <template #bodyCell="{ column, record: row }">
-                  <template v-if="column.key === 'startDate'">
+                <template #bodyCell="{ column, record: row, index }">
+                  <template v-if="column.key === 'index'">{{ index + 1 }}</template>
+                  <template v-else-if="column.key === 'startDate'">
                     <span :class="{ 'muted-empty': !row.startDate }">
                       {{ row.startDate || '待补写' }}
                     </span>
@@ -986,7 +988,7 @@
                   <template v-else-if="column.key === 'actions'">
                     <a-space v-if="canMaintainStandalonePayment" :size="8">
                       <a @click="openOrderMaintainNode(row, 'startDate')">维护起算日</a>
-                      <a @click="openOrderMaintainNode(row, 'register')">登记回款</a>
+                      <a @click="openOrderRegister(row)">登记</a>
                     </a-space>
                     <span v-else class="muted">—</span>
                   </template>
@@ -1005,14 +1007,18 @@
                 size="small"
                 bordered
                 :pagination="false"
-                :scroll="{ x: 1100 }"
+                :scroll="{ x: 1160 }"
               >
-                <template #bodyCell="{ column, record: row }">
-                  <template v-if="column.key === 'amount'">
+                <template #bodyCell="{ column, record: row, index }">
+                  <template v-if="column.key === 'index'">{{ index + 1 }}</template>
+                  <template v-else-if="column.key === 'amount'">
                     ¥ {{ formatMoney(row.amount) }}
                   </template>
                   <template v-else-if="column.key === 'nodeName'">
                     {{ row.nodeName || '—' }}
+                  </template>
+                  <template v-else-if="column.key === 'deliveryCodes'">
+                    {{ formatPaymentDeliveryNos(row) }}
                   </template>
                   <template v-else-if="column.key === 'paymentMethod'">
                     {{ row.paymentMethod || '—' }}
@@ -1035,22 +1041,8 @@
                 </template>
               </a-table>
             </DetailSectionCard>
-          </template>
 
-          <template v-else-if="activeTab === 'invoice'">
-            <a-alert
-              v-if="linkedContractNo"
-              type="info"
-              show-icon
-              class="payment-order-alert"
-              :message="`本订单已关联合同 ${linkedContractNo}，开票也可在合同回款中登记；下方展示挂到本订单的开票流水。`"
-            />
-            <DetailSectionCard title="开票流水">
-              <template v-if="canMaintainStandalonePayment" #extra>
-                <a-button type="primary" size="small" @click="openOrderInvoiceRegister()">
-                  登记开票
-                </a-button>
-              </template>
+            <DetailSectionCard title="开票信息">
               <a-table
                 :columns="orderInvoiceLedgerColumns"
                 :data-source="orderInvoiceLedger"
@@ -1058,14 +1050,18 @@
                 size="small"
                 bordered
                 :pagination="false"
-                :scroll="{ x: 1200 }"
+                :scroll="{ x: 1260 }"
               >
-                <template #bodyCell="{ column, record: row }">
-                  <template v-if="column.key === 'amount'">
+                <template #bodyCell="{ column, record: row, index }">
+                  <template v-if="column.key === 'index'">{{ index + 1 }}</template>
+                  <template v-else-if="column.key === 'amount'">
                     ¥ {{ formatMoney(row.amount) }}
                   </template>
                   <template v-else-if="column.key === 'nodeName'">
                     {{ row.nodeName || '—' }}
+                  </template>
+                  <template v-else-if="column.key === 'deliveryCodes'">
+                    {{ formatInvoiceDeliveryNos(row) }}
                   </template>
                   <template v-else-if="column.key === 'taxRate'">
                     {{ row.taxRate != null && row.taxRate !== '' ? `${row.taxRate}%` : '—' }}
@@ -1094,7 +1090,7 @@
                   </template>
                 </template>
                 <template #emptyText>
-                  <a-empty :image="false" description="暂无开票流水" />
+                  <a-empty :image="false" description="暂无开票信息" />
                 </template>
               </a-table>
             </DetailSectionCard>
@@ -1134,11 +1130,12 @@
       :mode="orderPaymentMaintainMode"
       @saved="onOrderPaymentMaintained"
     />
-    <PaymentInvoiceRegisterModal
-      v-model:open="orderInvoiceOpen"
+    <PaymentRegisterModal
+      v-model:open="orderRegisterOpen"
       :summary="orderPaymentSummary"
-      :node="orderInvoiceNode"
+      :node="orderRegisterNode"
       prefer-order-tab
+      lock-target
       @saved="onOrderPaymentMaintained"
     />
     <SalesOrderPaymentPlanEditModal
@@ -1300,7 +1297,8 @@ import {
   salesPaymentState,
 } from '@/store/salesPaymentStore'
 import PaymentNodeMaintainModal from './components/PaymentNodeMaintainModal.vue'
-import PaymentInvoiceRegisterModal from './components/PaymentInvoiceRegisterModal.vue'
+import PaymentRegisterModal from './components/PaymentRegisterModal.vue'
+import { formatInvoiceDeliveryNos, formatPaymentDeliveryNos } from '@/utils/paymentRegister'
 import SalesOrderPaymentPlanEditModal from './components/SalesOrderPaymentPlanEditModal.vue'
 import { findCreatePageByListPath } from '@/config/createPages'
 import {
@@ -1447,8 +1445,8 @@ const paymentTick = ref(0)
 const orderPaymentMaintainOpen = ref(false)
 const orderPaymentMaintainNode = ref(null)
 const orderPaymentMaintainMode = ref('register')
-const orderInvoiceOpen = ref(false)
-const orderInvoiceNode = ref(null)
+const orderRegisterOpen = ref(false)
+const orderRegisterNode = ref(null)
 const orderPlanEditOpen = ref(false)
 
 const linkedContractNo = computed(() => {
@@ -1511,9 +1509,8 @@ const orderInvoiceLedger = computed(() => {
   return listInvoicesForSummary(orderPaymentSummary.value)
 })
 
-const invoiceLedgerCount = computed(() => orderInvoiceLedger.value.length)
-
 const orderPaymentPlanColumns = [
+  { title: '序号', key: 'index', width: 56, align: 'center' },
   { title: '节点', dataIndex: 'name', width: 90 },
   { title: '计划金额', key: 'planAmount', width: 110, align: 'right' },
   { title: '起算类型', dataIndex: 'termStartType', width: 90 },
@@ -1527,8 +1524,10 @@ const orderPaymentPlanColumns = [
 ]
 
 const orderPaymentLedgerColumns = [
+  { title: '序号', key: 'index', width: 56, align: 'center' },
   { title: '回款单号', dataIndex: 'paymentNo', width: 150 },
   { title: '回款节点', key: 'nodeName', width: 100 },
+  { title: '发货单号', key: 'deliveryCodes', width: 180 },
   { title: '回款金额', key: 'amount', width: 120, align: 'right' },
   { title: '回款方式', key: 'paymentMethod', width: 100 },
   { title: '到账日期', key: 'receivedAt', width: 110 },
@@ -1538,8 +1537,10 @@ const orderPaymentLedgerColumns = [
 ]
 
 const orderInvoiceLedgerColumns = [
+  { title: '序号', key: 'index', width: 56, align: 'center' },
   { title: '开票单号', dataIndex: 'invoiceRecordNo', width: 150 },
   { title: '开票节点', key: 'nodeName', width: 100 },
+  { title: '发货单号', key: 'deliveryCodes', width: 180 },
   { title: '开票金额', key: 'amount', width: 120, align: 'right' },
   { title: '税率', key: 'taxRate', width: 80, align: 'right' },
   { title: '税额', key: 'taxAmount', width: 100, align: 'right' },
@@ -1556,16 +1557,17 @@ function openOrderMaintainNode(row, mode = 'register') {
   orderPaymentMaintainOpen.value = true
 }
 
-function openOrderInvoiceRegister(row) {
-  orderInvoiceNode.value =
+function openOrderRegister(row) {
+  orderRegisterNode.value =
     row ||
+    orderPaymentPlan.value.find((n) => (Number(n.unpaid) || 0) > 0) ||
     orderPaymentPlan.value.find((n) => {
       const remain = Math.max(0, (Number(n.planAmount) || 0) - (Number(n.invoiceAmount) || 0))
       return remain > 0
     }) ||
     orderPaymentPlan.value[0] ||
     null
-  orderInvoiceOpen.value = true
+  orderRegisterOpen.value = true
 }
 
 function onOrderPaymentMaintained() {
@@ -2109,7 +2111,10 @@ function docQtyUnit(row) {
 }
 
 function deliveryQtyUnit(row) {
-  return soleUnit([...(row?.lineItems || []), ...(row?.scatterShipments || [])], (line) => line.unit)
+  return soleUnit(
+    [...(row?.lineItems || []), ...(row?.scatterShipments || [])],
+    (line) => line.unit,
+  )
 }
 
 function formatDeliveryQtyCell(val, row) {

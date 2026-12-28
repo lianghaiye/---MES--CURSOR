@@ -53,6 +53,7 @@
       :data-source="filteredList"
       :pagination="{ pageSize: 8, size: 'small', showTotal: (t) => `共 ${t} 条` }"
       :row-selection="rowSelection"
+      :custom-row="customRow"
       :scroll="{ x: 800, y: 360 }"
     >
       <template #bodyCell="{ column, record }">
@@ -96,6 +97,7 @@ defineOptions({ name: 'DeliveryOrderSelectModal' })
 const props = defineProps({
   open: { type: Boolean, default: false },
   preferredSalesOrderNo: { type: String, default: '' },
+  preferredSalesOrderNos: { type: Array, default: () => [] },
   preferredCustomerName: { type: String, default: '' },
   excludeIds: { type: Array, default: () => [] },
 })
@@ -176,6 +178,11 @@ const allOptions = computed(() => {
 const filteredList = computed(() => {
   const exclude = new Set((props.excludeIds || []).map(String))
   const preferredNo = String(props.preferredSalesOrderNo || '').trim()
+  const preferredNos = new Set(
+    [preferredNo, ...(props.preferredSalesOrderNos || [])]
+      .map((n) => String(n || '').trim())
+      .filter(Boolean),
+  )
   const preferredCustomer = String(props.preferredCustomerName || '').trim()
   let list = allOptions.value.filter((r) => !exclude.has(String(r.id)))
   const code = String(applied.deliveryCode || '')
@@ -206,8 +213,8 @@ const filteredList = computed(() => {
         .includes(cust),
     )
   return list.slice().sort((a, b) => {
-    const aPref = preferredNo && a.salesOrderNo === preferredNo ? 0 : 1
-    const bPref = preferredNo && b.salesOrderNo === preferredNo ? 0 : 1
+    const aPref = preferredNos.size && preferredNos.has(a.salesOrderNo) ? 0 : 1
+    const bPref = preferredNos.size && preferredNos.has(b.salesOrderNo) ? 0 : 1
     if (aPref !== bPref) return aPref - bPref
     if (preferredCustomer) {
       const aHit = String(a.customerName || '').includes(preferredCustomer) ? 0 : 1
@@ -226,6 +233,28 @@ const rowSelection = computed(() => ({
     selectedRows.value = rows || []
   },
 }))
+
+function isSelectionControlClick(event) {
+  const el = event?.target
+  return Boolean(el?.closest?.('.ant-checkbox-wrapper, .ant-checkbox, input'))
+}
+
+function customRow(record) {
+  return {
+    onClick: (event) => {
+      if (isSelectionControlClick(event)) return
+      const key = record.id
+      const exists = selectedRowKeys.value.map(String).includes(String(key))
+      if (exists) {
+        selectedRowKeys.value = selectedRowKeys.value.filter((k) => String(k) !== String(key))
+        selectedRows.value = selectedRows.value.filter((r) => String(r.id) !== String(key))
+      } else {
+        selectedRowKeys.value = [...selectedRowKeys.value, key]
+        selectedRows.value = [...selectedRows.value, record]
+      }
+    },
+  }
+}
 
 watch(
   () => props.open,

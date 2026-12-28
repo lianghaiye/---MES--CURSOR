@@ -1,16 +1,20 @@
 <template>
   <div class="order-delivery-panel">
-    <div class="order-delivery-head">
+    <div v-if="!hideTitle" class="order-delivery-head">
       <div class="order-delivery-title">关联发货申请</div>
-      <a-button size="small" type="link" :disabled="!salesOrderNo" @click="pickerOpen = true">
+      <a-button size="small" type="link" :disabled="pickerDisabled" @click="openPicker">
         添加发货单
       </a-button>
     </div>
+    <div v-if="!rows.length" class="order-delivery-empty">
+      暂无关联发货申请，可点击「添加发货单」
+    </div>
     <a-table
+      v-else
       size="small"
       bordered
       :pagination="false"
-      :columns="columns"
+      :columns="tableColumns"
       :data-source="rows"
       row-key="id"
       :scroll="{ x: 980 }"
@@ -34,7 +38,7 @@
             :min="0"
             :precision="2"
             style="width: 100%"
-            placeholder="选填"
+            placeholder="本次回款"
             @update:value="(v) => onAllocChange(record.id, v)"
           />
         </template>
@@ -44,13 +48,12 @@
         <template v-else-if="column.key === 'deliveryCode'">
           {{ record.deliveryCode || '—' }}
         </template>
-        <template v-else-if="column.key === 'action'">
-          <a v-if="record.manual" @click="removeRow(record.id)">移除</a>
-          <span v-else class="muted">自动</span>
+        <template v-else-if="column.key === 'salesOrderNo'">
+          {{ record.salesOrderNo || '—' }}
         </template>
-      </template>
-      <template #emptyText>
-        <a-empty :image="false" description="该销售订单暂无发货申请，可点击「添加发货单」补充" />
+        <template v-else-if="column.key === 'action'">
+          <a @click="removeRow(record.id)">移除</a>
+        </template>
       </template>
     </a-table>
     <div v-if="rows.length" class="order-delivery-footer">
@@ -63,6 +66,7 @@
     <DeliveryOrderSelectModal
       v-model:open="pickerOpen"
       :preferred-sales-order-no="salesOrderNo"
+      :preferred-sales-order-nos="salesOrderNos"
       :preferred-customer-name="customerName"
       :exclude-ids="excludeIds"
       @confirm="onPickDeliveries"
@@ -88,16 +92,23 @@ defineOptions({ name: 'PaymentOrderDeliveryPanel' })
 
 const props = defineProps({
   salesOrderNo: { type: String, default: '' },
+  salesOrderNos: { type: Array, default: () => [] },
   customerName: { type: String, default: '' },
   /** [{ id, deliveryCode, ..., paidAmount, allocAmount, manual }] */
   modelValue: { type: Array, default: () => [] },
+  /** 选中销售订单后是否自动带出该订单发货单 */
+  autoFill: { type: Boolean, default: true },
+  showSalesOrderNo: { type: Boolean, default: false },
+  hideTitle: { type: Boolean, default: false },
 })
 
-const emit = defineEmits(['update:modelValue'])
+const emit = defineEmits(['update:modelValue', 'removed', 'picked'])
 
 const pickerOpen = ref(false)
 
 const rows = computed(() => (Array.isArray(props.modelValue) ? props.modelValue : []))
+
+const pickerDisabled = computed(() => props.autoFill && !props.salesOrderNo)
 
 const columns = [
   { title: '发货单号', key: 'deliveryCode', width: 140, ellipsis: true },
@@ -109,6 +120,15 @@ const columns = [
   { title: '本次回款', key: 'allocAmount', width: 130 },
   { title: '操作', key: 'action', width: 72, fixed: 'right' },
 ]
+
+const tableColumns = computed(() => {
+  if (!props.showSalesOrderNo) return columns
+  return [
+    columns[0],
+    { title: '销售订单号', key: 'salesOrderNo', width: 140, ellipsis: true },
+    ...columns.slice(1),
+  ]
+})
 
 function round2(n) {
   return Math.round((Number(n) || 0) * 100) / 100
@@ -138,6 +158,7 @@ const allocTotal = computed(() => sumDeliveryAllocAmounts(rows.value))
 watch(
   () => props.salesOrderNo,
   (no) => {
+    if (!props.autoFill) return
     if (!no) {
       setRows([])
       return
@@ -167,8 +188,17 @@ function onAllocChange(id, value) {
 }
 
 function removeRow(id) {
+  const removed = rows.value.find((r) => String(r.id) === String(id))
   setRows(rows.value.filter((r) => String(r.id) !== String(id)))
+  emit('removed', removed)
 }
+
+function openPicker() {
+  if (pickerDisabled.value) return
+  pickerOpen.value = true
+}
+
+defineExpose({ openPicker })
 
 function onPickDeliveries(picked) {
   const existing = new Set(rows.value.map((r) => String(r.id)))
@@ -181,6 +211,7 @@ function onPickDeliveries(picked) {
     }
   })
   setRows(next)
+  emit('picked', picked || [])
 }
 </script>
 
@@ -199,6 +230,13 @@ function onPickDeliveries(picked) {
 .order-delivery-title {
   font-size: 14px;
   color: rgba(0, 0, 0, 0.88);
+}
+
+.order-delivery-empty {
+  padding: 4px 0 8px;
+  font-size: 13px;
+  color: rgba(0, 0, 0, 0.45);
+  line-height: 22px;
 }
 
 .order-delivery-footer {

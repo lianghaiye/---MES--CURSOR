@@ -436,7 +436,7 @@ watch(
 const columns = [
   { title: '序号', key: 'index', width: 56, align: 'center', fixed: 'left' },
   { title: '状态', key: 'status', width: 90, fixed: 'left' },
-  { title: '收付款状态', key: 'paymentStatus', width: 100 },
+  { title: '收付款状态', key: 'paymentStatus', width: 100, fixed: 'left' },
   { title: '合同编号', key: 'contractNo', width: 150, fixed: 'left' },
   { title: '合同名称', dataIndex: 'contractName', width: 180, ellipsis: true },
   { title: '收支方向', dataIndex: 'cashDirection', width: 90 },

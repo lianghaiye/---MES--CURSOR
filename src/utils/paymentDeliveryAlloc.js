@@ -40,6 +40,7 @@ export function normalizePaymentDeliveryRow(
   return {
     id,
     deliveryCode,
+    salesOrderNo: mapped.salesOrderNo || order?.orderNo || row?.salesOrderNo || '',
     status,
     deliveryDate,
     qty,
@@ -86,6 +87,36 @@ export function toPaymentDeliveryAllocs(rows = []) {
     .map((r) => ({
       deliveryId: r.id || '',
       deliveryCode: r.deliveryCode,
+      salesOrderNo: r.salesOrderNo || '',
       amount: Number(r.allocAmount) > 0 ? round2(r.allocAmount) : null,
     }))
+}
+
+export function positiveDeliveryAllocations(rows = []) {
+  return (rows || [])
+    .filter((r) => r?.deliveryCode && r.deliveryCode !== '—' && Number(r.allocAmount) > 0)
+    .map((r) => ({
+      deliveryId: r.id || '',
+      deliveryCode: r.deliveryCode,
+      salesOrderNo: r.salesOrderNo || '',
+      amount: round2(r.allocAmount),
+    }))
+}
+
+/** 同一订单下的发货本次回款合计，作为该订单拆分金额 */
+export function groupDeliveryAllocsBySalesOrder(rows = []) {
+  const map = new Map()
+  positiveDeliveryAllocations(rows).forEach((item) => {
+    const no = String(item.salesOrderNo || '').trim()
+    if (!no) return
+    if (!map.has(no)) map.set(no, { salesOrderNo: no, amount: 0, deliveryAllocs: [] })
+    const group = map.get(no)
+    group.amount = round2(group.amount + item.amount)
+    group.deliveryAllocs.push({
+      deliveryId: item.deliveryId,
+      deliveryCode: item.deliveryCode,
+      amount: item.amount,
+    })
+  })
+  return [...map.values()]
 }

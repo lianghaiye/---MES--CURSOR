@@ -88,7 +88,10 @@
             >
               <a-tab-pane key="overview" tab="概览" />
               <a-tab-pane key="linked-orders" :tab="`关联订单 (${linkedOrders.length})`" />
-              <a-tab-pane key="payments" :tab="`${paymentNoun}计划 (${paymentPlan.length})`" />
+              <a-tab-pane
+                key="payments"
+                :tab="isExpense ? `${paymentNoun}计划 (${paymentPlan.length})` : `回款信息 (${paymentPlan.length})`"
+              />
               <a-tab-pane key="changes" :tab="`变更记录 (${changeList.length})`" />
               <a-tab-pane key="attachments" :tab="`附件 (${(record.attachments || []).length})`" />
               <a-tab-pane key="approval" tab="审批信息" />
@@ -396,16 +399,37 @@
                 size="small"
                 bordered
                 :pagination="false"
-                :scroll="{ x: 1100 }"
+                :scroll="{ x: isExpense ? 1100 : 1480 }"
               >
-                <template #bodyCell="{ column, record: row }">
-                  <template v-if="column.key === 'startDate'">
+                <template #bodyCell="{ column, record: row, index }">
+                  <template v-if="column.key === 'index'">
+                    {{ index + 1 }}
+                  </template>
+                  <template v-else-if="column.key === 'planAmount'">
+                    {{ formatMoney(row.planAmount) }}
+                  </template>
+                  <template v-else-if="column.key === 'termStartType'">
+                    {{ row.termStartType || '—' }}
+                  </template>
+                  <template v-else-if="column.key === 'startDate'">
                     <span :class="{ 'muted-empty': !row.startDate }">
                       {{ row.startDate || '待补写' }}
                     </span>
                   </template>
+                  <template v-else-if="column.key === 'dueDate'">
+                    {{ row.dueDate || '—' }}
+                  </template>
+                  <template v-else-if="column.key === 'paid'">
+                    {{ formatMoney(row.paid) }}
+                  </template>
+                  <template v-else-if="column.key === 'unpaid'">
+                    {{ formatMoney(row.unpaid) }}
+                  </template>
                   <template v-else-if="column.key === 'invoiceAmount'">
-                    {{ Number(row.invoiceAmount) > 0 ? row.invoiceAmount : '—' }}
+                    {{ formatMoney(row.invoiceAmount) }}
+                  </template>
+                  <template v-else-if="column.key === 'remainInvoice'">
+                    {{ formatMoney(remainInvoiceAmount(row)) }}
                   </template>
                   <template v-else-if="column.key === 'paymentMethod'">
                     {{ row.paymentMethod || '—' }}
@@ -420,8 +444,11 @@
                   <template v-else-if="column.key === 'actions'">
                     <a-space v-if="canMaintainPayment" :size="8">
                       <a @click="openMaintainNode(row, 'startDate')">维护起算日</a>
-                      <a @click="openMaintainNode(row, 'register')">登记{{ paymentNoun }}</a>
-                      <a @click="openInvoiceNode(row)">登记开票</a>
+                      <a v-if="isExpense" @click="openMaintainNode(row, 'register')">
+                        登记{{ paymentNoun }}
+                      </a>
+                      <a v-if="isExpense" @click="openInvoiceNode(row)">登记开票</a>
+                      <a v-else @click="openIncomeRegister(row)">登记</a>
                     </a-space>
                     <span v-else class="muted">—</span>
                   </template>
@@ -432,6 +459,112 @@
               </a-table>
             </DetailSectionCard>
 
+            <template v-if="!isExpense">
+              <DetailSectionCard title="回款流水">
+                <a-table
+                  :columns="paymentLedgerColumns"
+                  :data-source="paymentLedger"
+                  row-key="id"
+                  size="small"
+                  bordered
+                  :pagination="false"
+                  :scroll="{ x: 1480 }"
+                >
+                  <template #bodyCell="{ column, record: row, index }">
+                    <template v-if="column.key === 'index'">{{ index + 1 }}</template>
+                    <template v-else-if="column.key === 'paymentNo'">
+                      {{ row.paymentNo || '—' }}
+                    </template>
+                    <template v-else-if="column.key === 'nodeName'">
+                      {{ row.nodeName || '—' }}
+                    </template>
+                    <template v-else-if="column.key === 'salesOrderNos'">
+                      {{ paymentSalesOrderText(row) }}
+                    </template>
+                    <template v-else-if="column.key === 'deliveryCodes'">
+                      {{ formatPaymentDeliveryNos(row) }}
+                    </template>
+                    <template v-else-if="column.key === 'amount'">
+                      {{ formatMoney(row.amount) }}
+                    </template>
+                    <template v-else-if="column.key === 'paymentMethod'">
+                      {{ row.paymentMethod || '—' }}
+                    </template>
+                    <template v-else-if="column.key === 'receivedAt'">
+                      {{ row.receivedAt || '—' }}
+                    </template>
+                    <template v-else-if="column.key === 'creator'">
+                      {{ row.creator || '—' }}
+                    </template>
+                    <template v-else-if="column.key === 'createdAt'">
+                      {{ row.createdAt || '—' }}
+                    </template>
+                    <template v-else-if="column.key === 'remark'">
+                      {{ row.remark || '—' }}
+                    </template>
+                  </template>
+                  <template #emptyText>
+                    <a-empty :image="false" description="暂无回款流水" />
+                  </template>
+                </a-table>
+              </DetailSectionCard>
+
+              <DetailSectionCard title="开票信息">
+                <a-table
+                  :columns="invoiceLedgerColumns"
+                  :data-source="invoiceLedger"
+                  row-key="id"
+                  size="small"
+                  bordered
+                  :pagination="false"
+                  :scroll="{ x: 1680 }"
+                >
+                  <template #bodyCell="{ column, record: row, index }">
+                    <template v-if="column.key === 'index'">{{ index + 1 }}</template>
+                    <template v-else-if="column.key === 'invoiceRecordNo'">
+                      {{ row.invoiceRecordNo || '—' }}
+                    </template>
+                    <template v-else-if="column.key === 'nodeName'">
+                      {{ row.nodeName || '—' }}
+                    </template>
+                    <template v-else-if="column.key === 'salesOrderNos'">
+                      {{ formatInvoiceSalesOrderNos(row) }}
+                    </template>
+                    <template v-else-if="column.key === 'deliveryCodes'">
+                      {{ formatInvoiceDeliveryNos(row) }}
+                    </template>
+                    <template v-else-if="column.key === 'amount'">
+                      {{ formatMoney(row.amount) }}
+                    </template>
+                    <template v-else-if="column.key === 'invoiceNo'">
+                      {{ row.invoiceNo || '—' }}
+                    </template>
+                    <template v-else-if="column.key === 'taxRate'">
+                      {{ row.taxRate != null && row.taxRate !== '' ? `${row.taxRate}%` : '—' }}
+                    </template>
+                    <template v-else-if="column.key === 'taxAmount'">
+                      {{ formatLedgerMoney(row.taxAmount) }}
+                    </template>
+                    <template v-else-if="column.key === 'invoiceDate'">
+                      {{ row.invoiceDate || '—' }}
+                    </template>
+                    <template v-else-if="column.key === 'creator'">
+                      {{ row.creator || '—' }}
+                    </template>
+                    <template v-else-if="column.key === 'createdAt'">
+                      {{ row.createdAt || '—' }}
+                    </template>
+                    <template v-else-if="column.key === 'remark'">
+                      {{ row.remark || '—' }}
+                    </template>
+                  </template>
+                  <template #emptyText>
+                    <a-empty :image="false" description="暂无开票信息" />
+                  </template>
+                </a-table>
+              </DetailSectionCard>
+            </template>
+
             <PaymentNodeMaintainModal
               v-model:open="maintainOpen"
               :summary="paymentSummary"
@@ -441,9 +574,19 @@
               @saved="onPaymentMaintained"
             />
             <PaymentInvoiceRegisterModal
+              v-if="isExpense"
               v-model:open="invoiceOpen"
               :summary="paymentSummary"
               :node="invoiceNode"
+              @saved="onPaymentMaintained"
+            />
+            <PaymentRegisterModal
+              v-else
+              v-model:open="incomeRegisterOpen"
+              :summary="paymentSummary"
+              :node="incomeRegisterNode"
+              lock-target
+              default-both
               @saved="onPaymentMaintained"
             />
           </template>
@@ -567,11 +710,20 @@ import {
 import {
   buildContractPaymentPlan,
   buildContractPaymentSummary,
+  listInvoicesForSummary,
+  listPaymentsForSummary,
   refreshPlanAmountsFromContractBase,
   salesPaymentState,
 } from '@/store/salesPaymentStore'
+import {
+  formatInvoiceDeliveryNos,
+  formatInvoiceSalesOrderNos,
+  formatJoinedNos,
+  formatPaymentDeliveryNos,
+} from '@/utils/paymentRegister'
 import PaymentNodeMaintainModal from './components/PaymentNodeMaintainModal.vue'
 import PaymentInvoiceRegisterModal from './components/PaymentInvoiceRegisterModal.vue'
+import PaymentRegisterModal from './components/PaymentRegisterModal.vue'
 import {
   canCreateContractChange,
   diffContractSnapshots,
@@ -612,6 +764,8 @@ const maintainNode = ref(null)
 const maintainMode = ref('startDate')
 const invoiceOpen = ref(false)
 const invoiceNode = ref(null)
+const incomeRegisterOpen = ref(false)
+const incomeRegisterNode = ref(null)
 
 const record = computed(() => {
   void tick.value
@@ -629,14 +783,26 @@ const quota = computed(() => getContractQuotaSummary(record.value || {}))
 const paymentPlan = computed(() => {
   void salesPaymentState.payments
   void salesPaymentState.plans
+  void salesPaymentState.invoices
   void tick.value
   return buildContractPaymentPlan(record.value)
 })
 const paymentSummary = computed(() => {
   void salesPaymentState.payments
   void salesPaymentState.plans
+  void salesPaymentState.invoices
   void tick.value
   return record.value ? buildContractPaymentSummary(record.value) : null
+})
+const paymentLedger = computed(() => {
+  void salesPaymentState.payments
+  void tick.value
+  return listPaymentsForSummary(paymentSummary.value)
+})
+const invoiceLedger = computed(() => {
+  void salesPaymentState.invoices
+  void tick.value
+  return listInvoicesForSummary(paymentSummary.value)
 })
 const canMaintainPayment = computed(
   () =>
@@ -720,7 +886,7 @@ const lineColumns = computed(() => {
   ]
 })
 
-const planColumns = [
+const expensePlanColumns = [
   { title: '节点', dataIndex: 'name', width: 90 },
   { title: '计划金额', dataIndex: 'planAmount', width: 100 },
   { title: '起算类型', dataIndex: 'termStartType', width: 90 },
@@ -733,6 +899,53 @@ const planColumns = [
   { title: '发票号码', key: 'invoiceNo', width: 120, ellipsis: true },
   { title: '逾期', key: 'overdue', width: 70 },
   { title: '操作', key: 'actions', width: 220, fixed: 'right' },
+]
+
+const incomePlanColumns = [
+  { title: '序号', key: 'index', width: 56, align: 'center' },
+  { title: '节点', dataIndex: 'name', width: 90 },
+  { title: '计划金额', key: 'planAmount', width: 110, align: 'right' },
+  { title: '起算类型', key: 'termStartType', width: 90 },
+  { title: '起算日', key: 'startDate', width: 110 },
+  { title: '到期日', key: 'dueDate', width: 110 },
+  { title: '已回', key: 'paid', width: 100, align: 'right' },
+  { title: '未回', key: 'unpaid', width: 100, align: 'right' },
+  { title: '开票金额', key: 'invoiceAmount', width: 110, align: 'right' },
+  { title: '待开票金额', key: 'remainInvoice', width: 110, align: 'right' },
+  { title: '逾期', key: 'overdue', width: 70 },
+  { title: '操作', key: 'actions', width: 160, fixed: 'right' },
+]
+
+const planColumns = computed(() => (isExpense.value ? expensePlanColumns : incomePlanColumns))
+
+const paymentLedgerColumns = [
+  { title: '序号', key: 'index', width: 56, align: 'center' },
+  { title: '回款单号', key: 'paymentNo', width: 150 },
+  { title: '回款节点', key: 'nodeName', width: 100 },
+  { title: '关联销售订单', key: 'salesOrderNos', width: 160, ellipsis: true },
+  { title: '关联发货单', key: 'deliveryCodes', width: 160, ellipsis: true },
+  { title: '回款金额', key: 'amount', width: 110, align: 'right' },
+  { title: '回款方式', key: 'paymentMethod', width: 100 },
+  { title: '到账日期', key: 'receivedAt', width: 110 },
+  { title: '登记人', key: 'creator', width: 90 },
+  { title: '登记时间', key: 'createdAt', width: 150 },
+  { title: '备注', key: 'remark', width: 160, ellipsis: true },
+]
+
+const invoiceLedgerColumns = [
+  { title: '序号', key: 'index', width: 56, align: 'center' },
+  { title: '开票单号', key: 'invoiceRecordNo', width: 150 },
+  { title: '开票节点', key: 'nodeName', width: 100 },
+  { title: '关联销售订单', key: 'salesOrderNos', width: 160, ellipsis: true },
+  { title: '关联发货单', key: 'deliveryCodes', width: 160, ellipsis: true },
+  { title: '开票金额', key: 'amount', width: 110, align: 'right' },
+  { title: '发票号', key: 'invoiceNo', width: 150, ellipsis: true },
+  { title: '税率', key: 'taxRate', width: 80 },
+  { title: '税额', key: 'taxAmount', width: 100, align: 'right' },
+  { title: '开票日期', key: 'invoiceDate', width: 110 },
+  { title: '登记人', key: 'creator', width: 90 },
+  { title: '登记时间', key: 'createdAt', width: 150 },
+  { title: '备注', key: 'remark', width: 160, ellipsis: true },
 ]
 
 const salesLinkedOrderColumns = [
@@ -827,6 +1040,23 @@ function formatMoney(val) {
   })
 }
 
+function formatLedgerMoney(val) {
+  if (val == null || val === '') return '—'
+  return formatMoney(val)
+}
+
+function remainInvoiceAmount(row) {
+  const plan = Number(row?.planAmount) || 0
+  const invoiced = Number(row?.invoiceAmount) || 0
+  return Math.max(0, Math.round((plan - invoiced) * 100) / 100)
+}
+
+function paymentSalesOrderText(row) {
+  const nos = Array.isArray(row?.salesOrderNos) ? row.salesOrderNos : []
+  if (nos.length) return formatJoinedNos(nos)
+  return row?.salesOrderNo || '—'
+}
+
 function formatDateTime(val) {
   if (!val) return '—'
   return String(val)
@@ -867,6 +1097,11 @@ function openMaintainNode(row, mode = 'startDate') {
 function openInvoiceNode(row) {
   invoiceNode.value = row
   invoiceOpen.value = true
+}
+
+function openIncomeRegister(row) {
+  incomeRegisterNode.value = row
+  incomeRegisterOpen.value = true
 }
 
 function onPaymentMaintained() {

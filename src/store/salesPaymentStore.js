@@ -344,13 +344,35 @@ export function normalizePayment(row = {}) {
   }
 }
 
+function normalizeInvoiceSalesOrderNos(row = {}) {
+  if (Array.isArray(row.salesOrderNos) && row.salesOrderNos.length) {
+    return row.salesOrderNos.map((n) => String(n || '').trim()).filter(Boolean)
+  }
+  if (row.salesOrderNo) return [String(row.salesOrderNo).trim()].filter(Boolean)
+  return []
+}
+
+function normalizeInvoiceDeliveryCodes(row = {}) {
+  if (Array.isArray(row.deliveryCodes) && row.deliveryCodes.length) {
+    return row.deliveryCodes.map((n) => String(n || '').trim()).filter(Boolean)
+  }
+  const allocs = Array.isArray(row.deliveryAllocs) ? row.deliveryAllocs : []
+  return allocs.map((a) => String(a?.deliveryCode || '').trim()).filter(Boolean)
+}
+
 export function normalizeInvoice(row = {}) {
+  const salesOrderNos = normalizeInvoiceSalesOrderNos(row)
+  const deliveryCodes = normalizeInvoiceDeliveryCodes(row)
   return {
     id: row.id || `sinv-${Date.now()}`,
     invoiceRecordNo: row.invoiceRecordNo || '',
     linkType: row.linkType || PAYMENT_LINK_TYPE.CONTRACT,
     contractNo: row.contractNo || '',
-    salesOrderNo: row.salesOrderNo || '',
+    salesOrderNo: salesOrderNos[0] || row.salesOrderNo || '',
+    /** 发票覆盖的销售订单（不按订单拆票） */
+    salesOrderNos,
+    /** 发票覆盖的发货单号 */
+    deliveryCodes,
     customerName: row.customerName || '',
     nodeName: row.nodeName || '',
     planId: row.planId || '',
@@ -1047,7 +1069,9 @@ function enrichPlanRow(plan, paidMeta, total) {
   const unpaid = round2(Math.max(0, round2(plan.planAmount) - paid))
   const dueDate = plan.dueDate || calcDueDate(plan.startDate, plan.termDays)
   const overdue = unpaid > 0 && dueDate && dayjs().format('YYYY-MM-DD') > dueDate
-  const invoiceAmount = round2(plan.invoiceAmount)
+  const invoiceAmount = round2(
+    invoicesForPlan(plan).reduce((s, r) => s + (Number(r.amount) || 0), 0),
+  )
   let invoiceStatus = '未开票'
   if (invoiceAmount > 0 && invoiceAmount + 0.001 >= Number(plan.planAmount || 0)) {
     invoiceStatus = '已开票'
@@ -1064,6 +1088,7 @@ function enrichPlanRow(plan, paidMeta, total) {
     paymentTermStart: plan.termStartType,
     paymentMethod: plan.paymentMethod || meta.paymentMethod || '',
     overdue,
+    invoiceAmount,
     invoiceStatus,
   }
 }
@@ -1332,7 +1357,7 @@ export function addSalesPayment(payload) {
 
   const row = normalizePayment({
     ...payload,
-    id: `spay-${Date.now()}`,
+    id: payload.id || `spay-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     paymentNo: payload.paymentNo || generatePaymentNo(),
     customerName,
     contractNo,
@@ -1449,14 +1474,20 @@ export function addSalesInvoice(payload = {}) {
       (plan.linkType === PAYMENT_LINK_TYPE.SALES_ORDER ||
         (!plan.contractNo && plan.salesOrderNo))) ||
     isOrderLink
+  const coverOrderNos = normalizeInvoiceSalesOrderNos(payload)
+  const coverDeliveryCodes = normalizeInvoiceDeliveryCodes(payload)
   const row = normalizeInvoice({
-    id: `sinv-${Date.now()}`,
+    id: payload.id || `sinv-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     invoiceRecordNo: payload.invoiceRecordNo || generateInvoiceRecordNo(),
     linkType: isOrder ? PAYMENT_LINK_TYPE.SALES_ORDER : PAYMENT_LINK_TYPE.CONTRACT,
-    contractNo: isOrder ? '' : plan?.contractNo || '',
+    contractNo: isOrder ? '' : plan?.contractNo || payload.contractNo || '',
     salesOrderNo: isOrder
-      ? plan?.salesOrderNo || payload.salesOrderNo || ''
-      : payload.salesOrderNo || '',
+      ? plan?.salesOrderNo || payload.salesOrderNo || coverOrderNos[0] || ''
+      : payload.salesOrderNo || coverOrderNos[0] || '',
+    salesOrderNos: isOrder
+      ? [plan?.salesOrderNo || payload.salesOrderNo || coverOrderNos[0] || ''].filter(Boolean)
+      : coverOrderNos,
+    deliveryCodes: coverDeliveryCodes,
     customerName:
       payload.customerName ||
       plan?.customerName ||
@@ -1480,6 +1511,14 @@ export function addSalesInvoice(payload = {}) {
   return { ok: true, data: row }
 }
 
+export function invoiceCoversSalesOrder(invoice, salesOrderNo) {
+  const no = String(salesOrderNo || '').trim()
+  if (!invoice || !no) return false
+  if (invoice.salesOrderNo === no) return true
+  const nos = Array.isArray(invoice.salesOrderNos) ? invoice.salesOrderNos : []
+  return nos.includes(no)
+}
+
 export function listInvoicesForSummary(summary) {
   if (!summary) return []
   const list = salesPaymentState.invoices || []
@@ -1487,7 +1526,7 @@ export function listInvoicesForSummary(summary) {
     summary.linkType === PAYMENT_LINK_TYPE.SALES_ORDER ||
     (!summary.contractNo && Boolean(summary.salesOrderNo))
   const rows = isOrder
-    ? list.filter((p) => p.salesOrderNo === summary.salesOrderNo && !p.contractNo)
+    ? list.filter((p) => invoiceCoversSalesOrder(p, summary.salesOrderNo))
     : list.filter((p) => p.contractNo && p.contractNo === summary.contractNo)
   return rows
     .slice()
@@ -1521,6 +1560,70 @@ export function deleteSalesPayment(id) {
   if (idx < 0) return { ok: false, message: '回款记录不存在' }
   salesPaymentState.payments.splice(idx, 1)
   return { ok: true }
+}
+
+export function deleteSalesInvoice(id) {
+  const idx = (salesPaymentState.invoices || []).findIndex((p) => p.id === id)
+  if (idx < 0) return { ok: false, message: '开票记录不存在' }
+  const [removed] = salesPaymentState.invoices.splice(idx, 1)
+  const plan =
+    (removed?.planId && salesPaymentState.plans.find((p) => p.id === removed.planId)) ||
+    (removed?.contractNo && removed?.nodeName
+      ? salesPaymentState.plans.find(
+          (p) => p.contractNo === removed.contractNo && p.name === removed.nodeName,
+        )
+      : null) ||
+    (removed?.salesOrderNo && removed?.nodeName
+      ? salesPaymentState.plans.find(
+          (p) =>
+            !p.contractNo && p.salesOrderNo === removed.salesOrderNo && p.name === removed.nodeName,
+        )
+      : null)
+  refreshPlanInvoiceFromLedger(plan)
+  return { ok: true }
+}
+
+/**
+ * 收入侧合登：回款与开票须同时成功；后一笔失败时撤回已写入记录。
+ * payments / invoices 为待写入 payload 列表。
+ */
+export function registerSalesPaymentAndInvoices({ payments = [], invoices = [] } = {}) {
+  const writtenPaymentIds = []
+  const writtenInvoiceIds = []
+
+  const rollback = () => {
+    writtenInvoiceIds
+      .slice()
+      .reverse()
+      .forEach((id) => deleteSalesInvoice(id))
+    writtenPaymentIds
+      .slice()
+      .reverse()
+      .forEach((id) => deleteSalesPayment(id))
+  }
+
+  for (const payload of payments) {
+    const res = addSalesPayment(payload)
+    if (!res.ok) {
+      rollback()
+      return res
+    }
+    if (res.data?.id) writtenPaymentIds.push(res.data.id)
+  }
+
+  for (const payload of invoices) {
+    const res = addSalesInvoice(payload)
+    if (!res.ok) {
+      rollback()
+      return res
+    }
+    if (res.data?.id) writtenInvoiceIds.push(res.data.id)
+  }
+
+  return {
+    ok: true,
+    data: { paymentIds: writtenPaymentIds, invoiceIds: writtenInvoiceIds },
+  }
 }
 
 export function sumPaymentsByContract(contractNo) {
