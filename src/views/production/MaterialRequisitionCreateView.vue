@@ -1207,7 +1207,10 @@ syncReceiveWarehouse()
 .mr-create-page {
   margin: -12px;
   padding: 12px;
-  height: calc(var(--vh-z, 100vh) - 56px - 40px - 24px);
+  /* 由 page-content 纵向 flex 撑满，避免 100vh 减固定值在矮屏/不同顶栏高度下底部留白 */
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
   min-width: 0;
   background: var(--page-bg, #f0f2f5);
   display: flex;
@@ -1366,5 +1369,14 @@ syncReceiveWarehouse()
   margin-top: 2px;
   font-size: 12px;
   color: rgba(0, 0, 0, 0.45);
+}
+</style>
+
+<style>
+/* 仅本页：内容区纵向 flex，申请页才能贴底，不改其它页面 */
+.page-content:has(.mr-create-page) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 </style>

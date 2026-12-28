@@ -39,11 +39,15 @@
             </a-col>
             <a-col :span="8">
               <a-form-item label="所属车间" name="workshop">
-                <a-input
+                <a-select
                   v-model:value="form.workshop"
                   size="small"
                   allow-clear
-                  placeholder="选填"
+                  show-search
+                  option-filter-prop="label"
+                  placeholder="请选择"
+                  :options="workshopOpts"
+                  style="width: 100%"
                 />
               </a-form-item>
             </a-col>
@@ -130,6 +134,7 @@ import {
   updatePatrolRoute,
 } from '@/store/equipmentStore'
 import { EQUIPMENT_STATUS } from '@/mock/equipmentSeed'
+import { getWorkshopNameOptions } from '@/store/workCenterStore'
 import CheckTaskRouteStopList from '@/views/equipment/components/CheckTaskRouteStopList.vue'
 
 const props = defineProps({
@@ -154,6 +159,13 @@ const editingId = computed(() => {
   return String(route.query.id || '').trim() || ''
 })
 const isEdit = computed(() => Boolean(editingId.value))
+
+const workshopOpts = computed(() => {
+  const names = getWorkshopNameOptions()
+  const current = String(form.workshop || '').trim()
+  const list = current && !names.includes(current) ? [current, ...names] : names
+  return list.map((name) => ({ label: name, value: name }))
+})
 
 const previewColumns = [
   { title: '序号', key: 'index', width: 56, align: 'center' },
@@ -185,7 +197,7 @@ function emptyForm() {
   return {
     code: '',
     name: '',
-    workshop: '',
+    workshop: undefined,
     enabled: true,
     remark: '',
     stops: [],
@@ -212,7 +224,7 @@ function applyRecord(row) {
   }
   form.code = row.code || ''
   form.name = row.name || ''
-  form.workshop = row.workshop || ''
+  form.workshop = row.workshop || undefined
   form.enabled = row.enabled !== false
   form.remark = row.remark || ''
   form.stops = (row.stops || []).map((s, index) => ({
@@ -294,7 +306,7 @@ async function handleSave() {
     const payload = {
       code: form.code,
       name: form.name,
-      workshop: form.workshop,
+      workshop: form.workshop || '',
       enabled: form.enabled,
       remark: form.remark,
       stops,

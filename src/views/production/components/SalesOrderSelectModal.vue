@@ -57,7 +57,7 @@
           :pagination="{ pageSize: 8, size: 'small', showTotal: (t) => `共 ${t} 条` }"
           :row-selection="rowSelection"
           :scroll="{ x: 720, y: 360 }"
-          :custom-row="multiple ? undefined : customRow"
+          :custom-row="customRow"
         >
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'productNames'">
@@ -225,9 +225,29 @@ const rowSelection = computed(() => ({
   },
 }))
 
+function isSelectionControlClick(event) {
+  const el = event?.target
+  return Boolean(
+    el?.closest?.('.ant-checkbox-wrapper, .ant-radio-wrapper, .ant-checkbox, .ant-radio, input'),
+  )
+}
+
 function customRow(record) {
   return {
-    onClick: () => {
+    onClick: (event) => {
+      if (isSelectionControlClick(event)) return
+      if (props.multiple) {
+        const key = record.id
+        const exists = selectedRowKeys.value.includes(key)
+        if (exists) {
+          selectedRows.value = selectedRows.value.filter((r) => r.id !== key)
+        } else {
+          selectedRows.value = [...selectedRows.value, record]
+        }
+        selectedRowKeys.value = selectedRows.value.map((r) => r.id)
+        selectedRow.value = null
+        return
+      }
       selectedRowKeys.value = [record.id]
       selectedRow.value = record
     },

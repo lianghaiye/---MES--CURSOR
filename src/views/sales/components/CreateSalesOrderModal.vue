@@ -151,12 +151,7 @@
               </a-col>
               <a-col :span="6">
                 <a-form-item label="业务员">
-                  <a-select
-                    v-model:value="form.salesperson"
-                    size="small"
-                    :options="salespersonOpts"
-                    show-search
-                  />
+                  <SalespersonSelect v-model="form.salesperson" size="small" />
                 </a-form-item>
               </a-col>
               <a-col :span="6">
@@ -936,7 +931,6 @@ import {
   deliveryModeOptions,
   settlementTypeOptions,
   paymentRatioOptions,
-  salespersonOptions,
 } from '@/mock/salesOrderOptions'
 import { getUrgencyOptions } from '@/constants/urgency'
 import { createLineItem } from '@/mock/salesOrders'
@@ -984,6 +978,7 @@ import {
 import SelectBomMaterialModal from '@/views/product-process/components/SelectBomMaterialModal.vue'
 import CustomerSelect from './CustomerSelect.vue'
 import ContractSelect from './ContractSelect.vue'
+import SalespersonSelect from './SalespersonSelect.vue'
 import SalesLineLongTextCell from './SalesLineLongTextCell.vue'
 import SalesOrderLineEditModal from './SalesOrderLineEditModal.vue'
 import ConfigureSalesSpuVariantModal from './ConfigureSalesSpuVariantModal.vue'
@@ -1528,7 +1523,6 @@ const deliveryModeOpts = deliveryModeOptions.map((v) => ({ label: v, value: v })
 const stockFulfillmentModeOpts = STOCK_FULFILLMENT_MODE_OPTIONS
 const settlementTypeOpts = settlementTypeOptions.map((v) => ({ label: v, value: v }))
 const paymentRatioOpts = paymentRatioOptions.map((v) => ({ label: v, value: v }))
-const salespersonOpts = salespersonOptions.map((v) => ({ label: v, value: v }))
 
 const orderPricing = computed(() =>
   calcOrderAmounts(

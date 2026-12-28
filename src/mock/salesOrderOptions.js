@@ -40,4 +40,20 @@ export const customerOptions = [
   { label: '华东机械制造有限公司', value: '华东机械制造有限公司', contacts: [] },
 ]
 
-export const salespersonOptions = ['admin1', '张三', '李四', '王五']
+/** 销售相关下拉：保留原业务员，并并入人员主数据，便于「选择更多」回填后筛选 */
+export const salespersonOptions = [
+  ...new Set([
+    'admin1',
+    '张三',
+    '李四',
+    '王五',
+    '王芳',
+    '陈磊',
+    '孙琴丽',
+    'testjb',
+    'jb001',
+    '浪潮',
+    '赵六',
+    '陈七',
+  ]),
+]
