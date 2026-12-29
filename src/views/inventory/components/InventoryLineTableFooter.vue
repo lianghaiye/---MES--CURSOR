@@ -110,16 +110,13 @@ export default { name: 'InventoryLineTableFooter' }
 
 <style lang="less" scoped>
 .line-table-foot {
-  /* 明细变长时吸底，滚动整页时「添加明细行」仍可见 */
-  position: sticky;
-  bottom: 0;
-  z-index: 20;
+  /* 跟在最后一行明细后面，避免吸底盖住后续行 */
+  position: static;
   flex-shrink: 0;
   min-width: 0;
   width: 100%;
   border-top: 1px solid #f0f0f0;
   background: #fff;
-  box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.04);
 }
 
 .line-add-row {

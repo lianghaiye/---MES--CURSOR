@@ -16,5 +16,11 @@ export function resolveInboundSourceRoute(order) {
   if (type === '拆解工单') {
     return { path: '/production/disassembly-work-orders', query: { code: no } }
   }
+  if (type === '退料出库' || type === '生产退料' || order.inboundType === '退料入库') {
+    if (order.materialReturnId) {
+      return { path: `/production/material-return/${order.materialReturnId}` }
+    }
+    return { path: '/production/material-return', query: { returnNo: no } }
+  }
   return null
 }

@@ -466,6 +466,14 @@ export function syncPurchaseOrderInboundStatus(orderOrId) {
   return order
 }
 
+/** 按收货/入库实况回写全部采购订单入库状态 */
+export function refreshPurchaseOrderInboundStatusAll() {
+  purchaseOrderState.orders.forEach((order) => {
+    if (!order || order.status === '草稿') return
+    syncPurchaseOrderInboundStatus(order)
+  })
+}
+
 /** 按交货日期刷新全部采购订单逾期状态 */
 export function refreshPurchaseOrderOverdueStatusAll() {
   purchaseOrderState.orders.forEach((order) => {
@@ -1071,6 +1079,7 @@ export function submitReceipt(orderId, receiptLines, extra = {}) {
   })
 
   order.shippingDate = dayjs().format('YYYY-MM-DD')
+  syncPurchaseOrderInboundStatus(order)
   return {
     ok: true,
     message: `已生成收货单「${receipt.receiptNo}」`,

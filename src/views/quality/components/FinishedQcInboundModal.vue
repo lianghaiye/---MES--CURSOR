@@ -613,6 +613,7 @@ function handleSave() {
   saving.value = true
   const created = []
   const failMessages = []
+  const warnMessages = []
   try {
     props.tasks.forEach((task) => {
       const taskLines = active.filter((line) => line.taskId === task.id)
@@ -626,8 +627,10 @@ function handleSave() {
         remark: form.remark,
         lineOverrides,
       })
-      if (result.ok) created.push(result.order)
-      else failMessages.push(`${task.qcNo || task.id}：${result.message}`)
+      if (result.ok) {
+        created.push(result.order)
+        if (result.warnings?.length) warnMessages.push(result.warnings.join('；'))
+      } else failMessages.push(`${task.qcNo || task.id}：${result.message}`)
     })
   } finally {
     saving.value = false
@@ -636,6 +639,9 @@ function handleSave() {
   if (!created.length) {
     message.warning(failMessages[0] || '生成成品入库单失败')
     return
+  }
+  if (warnMessages.length) {
+    message.warning(warnMessages[0])
   }
   if (failMessages.length) {
     message.warning(`已生成 ${created.length} 张，部分失败：${failMessages[0]}`)

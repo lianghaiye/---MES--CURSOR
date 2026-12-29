@@ -35,10 +35,23 @@ function isConfirmedInboundOrder(order) {
   return order?.status === '已完成' || order?.status === '已入库' || order?.status === '已确认'
 }
 
+/** 整单已确认，或该明细已单独确认入库 */
+function isInboundLineConfirmed(order, line) {
+  if ((line?.lineStatus || '') === '已拒绝') return false
+  if ((line?.lineStatus || '') === '已入库') return true
+  return isConfirmedInboundOrder(order)
+}
+
 function isPendingInboundOrder(order) {
   if (!isActiveInboundOrder(order) || isConfirmedInboundOrder(order)) return false
   const status = order.status || ''
-  return status === '待入库' || status === '部分入库' || status === '入库中'
+  // 待处理会映射为待入库；部分入库表示入库单行尚未全部确认
+  return (
+    status === '待入库' ||
+    status === '待处理' ||
+    status === '部分入库' ||
+    status === '入库中'
+  )
 }
 
 function isActivePurchaseReceipt(receipt) {
@@ -62,6 +75,63 @@ function listPurchaseReceiptsForPo(po) {
       isActivePurchaseReceipt(r) &&
       (r.purchaseOrderId === po.id || r.purchaseOrderNo === po.orderNo),
   )
+}
+
+function hasUnfinishedPoInbound(po) {
+  return listInboundOrdersForPo(po).some((order) => isPendingInboundOrder(order))
+}
+
+/**
+ * 有效收货数量：未作废收货单明细（收货数 − 已释放）。
+ * 作废、终结/质检释放后的未保留量不计入，避免关单后仍显示已收货。
+ */
+export function calcPoLineReceiptQty(po, line) {
+  if (!line) return 0
+  const lineId = line.id
+  let total = 0
+  listPurchaseReceiptsForPo(po).forEach((receipt) => {
+    ;(receipt.lineItems || []).forEach((li) => {
+      if (!lineIdMatches(li, lineId)) return
+      const receiptQty = Number(li.receiptQty) || 0
+      const released = Number(li.releasedQty) || 0
+      total += Math.max(0, receiptQty - released)
+    })
+  })
+  return total
+}
+
+/** 关闭不可入数量 B：质检退货 + 已完成未入库退货 */
+function calcPoLineClosedQty(po, line) {
+  let closed = 0
+  try {
+    // eslint-disable-next-line global-require
+    const { calcPoLineQcReturnQty } = require('@/utils/purchaseOrderQc')
+    closed += calcPoLineQcReturnQty(po, line) || 0
+  } catch {
+    /* ignore */
+  }
+  try {
+    // eslint-disable-next-line global-require
+    const { calcPoLineCompletedReturnQty } = require('@/utils/orderReturnLines')
+    closed += calcPoLineCompletedReturnQty(po, line) || 0
+  } catch {
+    /* ignore */
+  }
+  return closed
+}
+
+function lineInboundMetrics(po, line) {
+  const purchaseQty = Number(line?.purchaseQty) || 0
+  const received = calcPoLineReceivedQty(po, line)
+  const closedQty = calcPoLineClosedQty(po, line)
+  const receiptQty = calcPoLineReceiptQty(po, line)
+  return {
+    purchaseQty,
+    received,
+    closedQty,
+    receiptQty,
+    closed: purchaseQty > 0 && received + closedQty >= purchaseQty - 1e-9,
+  }
 }
 
 /**
@@ -114,9 +184,10 @@ export function calcPoLineGrossReceivedQty(po, line) {
   const fromField = Number(line.receivedQty) || 0
   let fromOrders = 0
   listInboundOrdersForPo(po).forEach((order) => {
-    if (!isConfirmedInboundOrder(order)) return
     ;(order.lineItems || []).forEach((li) => {
-      if (lineIdMatches(li, line.id)) fromOrders += Number(li.qty) || 0
+      if (!lineIdMatches(li, line.id)) return
+      if (!isInboundLineConfirmed(order, li)) return
+      fromOrders += Number(li.qty) || 0
     })
   })
   return Math.max(fromField, fromOrders)
@@ -207,42 +278,40 @@ export function poLineHasReceiptOrInboundDoc(po, line) {
   return false
 }
 
-/** 明细入库状态（按已确认入库；入库+已完成退货结清也视为已入库） */
+/**
+ * 明细入库状态（与整单同一优先级，按本行数量判定）
+ * 入库中 > 已退货 > 已入库 > 部分入库 > 已收货 > 部分收货 > 待入库
+ */
 export function calcPoLineInboundStatus(po, line) {
   if (line?.cancelled) return '已入库'
-  const purchaseQty = Number(line?.purchaseQty) || 0
-  const received = calcPoLineReceivedQty(po, line)
-  if (purchaseQty <= 0) return '待入库'
-  if (received <= 0) {
-    // 仅退货结清（无入库）仍算已结清行
-    try {
-      // eslint-disable-next-line global-require
-      const { calcPoLineCompletedReturnQty } = require('@/utils/orderReturnLines')
-      if (calcPoLineCompletedReturnQty(po, line) >= purchaseQty - 1e-9) return '已入库'
-    } catch {
-      /* ignore */
-    }
-    return '待入库'
-  }
-  if (received >= purchaseQty - 1e-9) return '已入库'
-  try {
-    // eslint-disable-next-line global-require
-    const { calcPoLineCompletedReturnQty } = require('@/utils/orderReturnLines')
-    if (received + calcPoLineCompletedReturnQty(po, line) >= purchaseQty - 1e-9) return '已入库'
-  } catch {
-    /* ignore */
-  }
-  return '部分入库'
+  const metrics = lineInboundMetrics(po, line)
+  if (metrics.purchaseQty <= 0) return '待入库'
+  if (calcPoLinePendingInboundQty(po, line) > 1e-9) return '入库中'
+  if (metrics.closed && metrics.received <= 1e-9) return '已退货'
+  if (metrics.closed && metrics.received > 1e-9) return '已入库'
+  if (metrics.received > 1e-9) return '部分入库'
+  if (metrics.receiptQty >= metrics.purchaseQty - 1e-9) return '已收货'
+  if (metrics.receiptQty > 1e-9) return '部分收货'
+  return '待入库'
 }
 
 /** 整单入库状态 */
 export function calcPoHeaderInboundStatus(po) {
   const lines = (po?.lineItems || []).filter((l) => !l.cancelled)
   if (!lines.length) return '已入库'
-  const statuses = lines.map((l) => calcPoLineInboundStatus(po, l))
-  if (statuses.every((s) => s === '已入库')) return '已入库'
-  if (statuses.every((s) => s === '待入库')) return '待入库'
-  return '部分入库'
+  if (hasUnfinishedPoInbound(po)) return '入库中'
+  const metrics = lines.map((line) => lineInboundMetrics(po, line))
+  const allClosed = metrics.every((m) => m.closed)
+  const sumReceived = metrics.reduce((s, m) => s + m.received, 0)
+  if (allClosed && sumReceived <= 1e-9) return '已退货'
+  if (allClosed && sumReceived > 1e-9) return '已入库'
+  if (sumReceived > 1e-9) return '部分入库'
+  const allReceived = metrics.every(
+    (m) => m.purchaseQty > 0 && m.receiptQty >= m.purchaseQty - 1e-9,
+  )
+  if (allReceived) return '已收货'
+  if (metrics.some((m) => m.receiptQty > 1e-9)) return '部分收货'
+  return '待入库'
 }
 
 /**
@@ -289,8 +358,12 @@ export const INBOUND_PROGRESS_TOOLTIP =
 export function poLineInboundStatusColor(status) {
   const map = {
     待入库: 'default',
-    部分入库: 'processing',
+    部分收货: 'gold',
+    已收货: 'orange',
+    入库中: 'processing',
+    部分入库: 'warning',
     已入库: 'success',
+    已退货: 'error',
   }
   return map[status] || 'default'
 }

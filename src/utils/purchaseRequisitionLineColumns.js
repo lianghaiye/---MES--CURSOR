@@ -15,7 +15,42 @@ export const purchaseRequisitionFormLineColumns = [
     ellipsis: true,
   },
   { title: '图号', dataIndex: 'drawingNo', key: 'drawingNo', width: 100, ellipsis: true },
+  { title: '库存数', dataIndex: 'stockQty', key: 'stockQty', width: 90, align: 'right' },
+  { title: '计划采购数', key: 'planPurchaseQty', width: 120 },
   { title: '采购单位', dataIndex: 'unit', key: 'unit', width: 80 },
+  { title: '换算说明', dataIndex: 'convertHint', key: 'convertHint', width: 130, ellipsis: true },
+  {
+    title: '订货尺寸',
+    dataIndex: 'orderSizeText',
+    key: 'orderSizeText',
+    width: 160,
+    ellipsis: true,
+  },
+  { title: '预计结算数量', key: 'settleQty', width: 130 },
+  { title: '指定供应商', key: 'designatedSupplier', width: 96, align: 'center' },
+  { title: '供应商', key: 'supplierName', width: 160 },
+  { title: '收货仓库', key: 'receivingWarehouse', width: 130 },
+  { title: '销售单号', dataIndex: 'salesOrderNo', key: 'salesOrderNo', width: 140, ellipsis: true },
+  { title: '备注', key: 'remark', width: 140, ellipsis: true },
+  { title: '操作', key: 'actions', width: 140, fixed: 'right' },
+]
+
+/** 采购申请详情页明细列：只读；采购单位并入计划采购数，不含操作列 */
+export const purchaseRequisitionDetailLineColumns = [
+  { title: '序号', key: 'index', width: 56, align: 'center' },
+  { title: '采购状态', dataIndex: 'poGenStatus', key: 'poGenStatus', width: 110 },
+  { title: '产品名称', dataIndex: 'productName', key: 'productName', width: 140, ellipsis: true },
+  { title: '产品编码', dataIndex: 'productCode', key: 'productCode', width: 120, ellipsis: true },
+  { title: '规格型号', dataIndex: 'specModel', key: 'specModel', width: 110, ellipsis: true },
+  { title: '材质', dataIndex: 'material', key: 'material', width: 90, ellipsis: true },
+  {
+    title: '变体属性',
+    dataIndex: 'variantSummary',
+    key: 'variantAttr',
+    width: 140,
+    ellipsis: true,
+  },
+  { title: '图号', dataIndex: 'drawingNo', key: 'drawingNo', width: 100, ellipsis: true },
   {
     title: '订货尺寸',
     dataIndex: 'orderSizeText',
@@ -33,10 +68,4 @@ export const purchaseRequisitionFormLineColumns = [
   { title: '收货仓库', key: 'receivingWarehouse', width: 130 },
   { title: '销售单号', dataIndex: 'salesOrderNo', key: 'salesOrderNo', width: 140, ellipsis: true },
   { title: '备注', key: 'remark', width: 140, ellipsis: true },
-  { title: '操作', key: 'actions', width: 140, fixed: 'right' },
 ]
-
-/** 采购申请详情页明细列：只读；采购单位并入计划采购数，不含操作列 */
-export const purchaseRequisitionDetailLineColumns = purchaseRequisitionFormLineColumns.filter(
-  (col) => col.key !== 'actions' && col.key !== 'unit',
-)

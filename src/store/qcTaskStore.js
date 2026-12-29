@@ -459,6 +459,23 @@ function syncSourceReceiptAfterQcSubmit(task) {
     } catch {
       /* ignore */
     }
+    try {
+      const { getPurchaseReceiptById } = require('@/store/purchaseReceiptStore')
+      const {
+        purchaseOrderState,
+        syncPurchaseOrderInboundStatus,
+      } = require('@/store/purchaseOrderStore')
+      const receipt = getPurchaseReceiptById(task.sourceDocId)
+      const po =
+        (receipt?.purchaseOrderId &&
+          purchaseOrderState.orders.find((o) => o.id === receipt.purchaseOrderId)) ||
+        (receipt?.purchaseOrderNo &&
+          purchaseOrderState.orders.find((o) => o.orderNo === receipt.purchaseOrderNo)) ||
+        null
+      if (po) syncPurchaseOrderInboundStatus(po)
+    } catch {
+      /* ignore */
+    }
   }
 }
 

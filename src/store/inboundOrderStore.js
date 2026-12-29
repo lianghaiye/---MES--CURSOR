@@ -632,11 +632,30 @@ function prepareAndApplyInboundLine(order, line) {
 export function confirmInboundOrders(ids, operator = 'admin1') {
   let count = 0
   const blocked = []
+  const warnings = []
   ids.forEach((id) => {
     const order = inboundOrderState.orders.find((o) => o.id === id)
     if (!canConfirmInbound(order)) {
       blocked.push({ docNo: order?.docNo || id, message: '仅待入库/部分入库状态可确认入库' })
       return
+    }
+    const { evaluateFinishedInboundWorkOrderGate } = require('@/utils/finishedInboundWorkOrderGate')
+    const woGate = evaluateFinishedInboundWorkOrderGate(order)
+    if (!woGate.ok) {
+      blocked.push({ docNo: order?.docNo || id, message: woGate.message })
+      return
+    }
+    const { evaluateFinishedInboundQcGate } = require('@/utils/finishedInboundQcGate')
+    const qcGate = evaluateFinishedInboundQcGate(order, {
+      excludeOrderId: order.id,
+      pendingOnly: true,
+    })
+    if (!qcGate.ok) {
+      blocked.push({ docNo: order?.docNo || id, message: qcGate.message })
+      return
+    }
+    if (qcGate.warnings?.length) {
+      warnings.push({ docNo: order?.docNo || id, message: qcGate.warnings.join('；') })
     }
 
     const pendingLines = (order.lineItems || []).filter((l) => {
@@ -722,7 +741,7 @@ export function confirmInboundOrders(ids, operator = 'admin1') {
     appendInboundConfirmLog(order, operator, pendingLines)
     count += 1
   })
-  return { count, blocked }
+  return { count, blocked, warnings }
 }
 
 function appendInboundConfirmLog(order, operator, lines) {
@@ -743,6 +762,16 @@ export function confirmInboundLine(orderId, lineId, operator = 'admin1') {
   if (!canConfirmInbound(order)) {
     return { ok: false, message: '仅待入库/部分入库状态可确认入库' }
   }
+  const { evaluateFinishedInboundWorkOrderGate } = require('@/utils/finishedInboundWorkOrderGate')
+  const woGate = evaluateFinishedInboundWorkOrderGate(order)
+  if (!woGate.ok) return woGate
+  const { evaluateFinishedInboundQcGate } = require('@/utils/finishedInboundQcGate')
+  const qcGate = evaluateFinishedInboundQcGate(order, {
+    excludeOrderId: order.id,
+    lineIds: [lineId],
+    pendingOnly: true,
+  })
+  if (!qcGate.ok) return qcGate
   const line = (order.lineItems || []).find((l) => l.id === lineId)
   if (!line) return { ok: false, message: '明细不存在' }
   if ((line.lineStatus || '待入库') === '已入库') {
@@ -804,7 +833,7 @@ export function confirmInboundLine(orderId, lineId, operator = 'admin1') {
     /* ignore */
   }
   appendInboundConfirmLog(order, operator, [line])
-  return { ok: true, order, line }
+  return { ok: true, order, line, warnings: qcGate.warnings || [] }
 }
 
 /** 入库后：偿还调拨欠量，并按来源销售单补软占用 */
@@ -1303,6 +1332,50 @@ export function createInboundFromFinishedQc(task, partial = {}) {
     return { ok: false, message: `已关联入库单「${task.inboundOrderNo}」` }
   }
 
+  const { evaluateFinishedInboundWorkOrderGate } = require('@/utils/finishedInboundWorkOrderGate')
+  const woGate = evaluateFinishedInboundWorkOrderGate({
+    inboundType: '成品入库',
+    sourceType: '成品检',
+    sourceOrderNo: task.workOrderNo || task.sourceDocNo || '',
+    workOrders:
+      task.workOrderNo || task.workOrderId || task.sourceDocNo
+        ? [
+            {
+              workOrderNo: task.workOrderNo || task.sourceDocNo || '',
+              workOrderId: task.workOrderId || '',
+            },
+          ]
+        : [],
+  })
+  if (!woGate.ok) return woGate
+
+  const { evaluateFinishedInboundQcGate } = require('@/utils/finishedInboundQcGate')
+  const qcGate = evaluateFinishedInboundQcGate({
+    inboundType: '成品入库',
+    sourceType: '成品检',
+    sourceOrderNo: task.workOrderNo || task.sourceDocNo || '',
+    workOrders:
+      task.workOrderNo || task.workOrderId || task.sourceDocNo
+        ? [
+            {
+              workOrderNo: task.workOrderNo || task.sourceDocNo || '',
+              workOrderId: task.workOrderId || '',
+            },
+          ]
+        : [],
+    lineItems: (task.lineItems || []).map((line) => ({
+      itemCode: line.itemCode || task.itemCode || '',
+      itemName: line.itemName || task.itemName || '',
+      qty:
+        Number(line.acceptInboundQty || 0) + Number(line.concessionQty || 0) ||
+        Number(line.inspectQty) ||
+        0,
+      sourceWorkOrderCode: task.workOrderNo || task.sourceDocNo || '',
+      sourceWorkOrderId: task.workOrderId || '',
+    })),
+  })
+  if (!qcGate.ok) return qcGate
+
   const overrides =
     partial.lineOverrides && typeof partial.lineOverrides === 'object' ? partial.lineOverrides : {}
 
@@ -1362,7 +1435,12 @@ export function createInboundFromFinishedQc(task, partial = {}) {
     inboundOrderId: order.id,
   })
 
-  return { ok: true, order, message: `已生成成品入库单「${order.docNo}」` }
+  return {
+    ok: true,
+    order,
+    message: `已生成成品入库单「${order.docNo}」`,
+    warnings: qcGate.warnings || [],
+  }
 }
 
 /**

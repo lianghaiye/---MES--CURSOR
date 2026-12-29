@@ -35,7 +35,7 @@ function isOpenPurchaseOrder(order) {
   if (order.status === '已完成' || order.status === '已作废' || order.status === '已取消') {
     return false
   }
-  if (order.inboundStatus === '已入库') return false
+  if (order.inboundStatus === '已入库' || order.inboundStatus === '已退货') return false
   return true
 }
 

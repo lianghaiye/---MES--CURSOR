@@ -857,10 +857,13 @@ function handleConfirmOne(record) {
   Modal.confirm({
     title: `确认入库 ${record.docNo}？`,
     onOk: () => {
-      const { count, blocked } = confirmInboundOrders([record.id])
+      const { count, blocked, warnings } = confirmInboundOrders([record.id])
       if (blocked.length) {
         message.warning(blocked.map((b) => b.message).join('；'))
         return
+      }
+      if (warnings?.length) {
+        message.warning(warnings.map((w) => w.message).join('；'))
       }
       if (count > 0) {
         message.success('已确认入库')
@@ -875,11 +878,19 @@ function handleConfirmInbound() {
     message.warning('请先选择入库单')
     return
   }
-  const { count, blocked } = confirmInboundOrders(selectedRowKeys.value)
+  const { count, blocked, warnings } = confirmInboundOrders(selectedRowKeys.value)
   if (blocked.length) {
     message.warning(
       blocked
         .map((b) => `${b.docNo}: ${b.message}`)
+        .slice(0, 3)
+        .join('；'),
+    )
+  }
+  if (warnings?.length) {
+    message.warning(
+      warnings
+        .map((w) => `${w.docNo}: ${w.message}`)
         .slice(0, 3)
         .join('；'),
     )
@@ -961,7 +972,7 @@ function handleApproveReject(record) {
 <style lang="less" scoped>
 .inbound-page {
   margin: -12px;
-  padding: 12px;
+  padding: 8px 12px 12px;
   background: var(--page-bg, #f0f2f5);
   min-height: calc(var(--vh-z, 100vh) - 112px);
 }

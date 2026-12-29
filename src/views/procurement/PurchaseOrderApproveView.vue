@@ -9,8 +9,8 @@
             </a-button>
             <span class="page-title">审核采购单</span>
             <a-tag :color="statusColor(record.status)">{{ record.status }}</a-tag>
-            <a-tag :color="inboundColor(record.inboundStatus)">{{
-              record.inboundStatus || '待入库'
+            <a-tag :color="inboundColor(headerInboundStatus)">{{
+              headerInboundStatus || '待入库'
             }}</a-tag>
             <a-tag :color="poLineAccountStatusColor(record.accountStatus || '未入账')">
               {{ record.accountStatus || '未入账' }}
@@ -41,10 +41,8 @@
               <template #bodyCell="{ column, record: line, index }">
                 <template v-if="column.key === 'index'">{{ index + 1 }}</template>
                 <template v-else-if="column.key === 'lineInboundStatus'">
-                  <a-tag
-                    :color="poLineInboundStatusColor(line.inboundStatus || lineInboundStatus(line))"
-                  >
-                    {{ line.inboundStatus || lineInboundStatus(line) }}
+                  <a-tag :color="poLineInboundStatusColor(lineInboundStatus(line))">
+                    {{ lineInboundStatus(line) }}
                   </a-tag>
                 </template>
                 <template v-else-if="column.key === 'lineAccountStatus'">
@@ -69,7 +67,12 @@
                   }}
                 </template>
                 <template v-else-if="column.key === 'stockQty'">
-                  {{ formatQty(line.stockQty) }}
+                  {{
+                    formatQtyWithUnit(
+                      line.stockQty,
+                      line.inventoryUnit || line.unit || line.purchaseUnit,
+                    )
+                  }}
                 </template>
                 <template v-else-if="column.key === 'urgency'">
                   <a-tag :color="urgencyColor(line.urgency)">{{
@@ -168,6 +171,7 @@ import {
   rejectPurchaseOrder,
 } from '@/store/purchaseOrderStore'
 import {
+  calcPoHeaderInboundStatus,
   calcPoLineInboundStatus,
   poLineInboundStatusColor,
   poLineAccountStatusColor,
@@ -201,7 +205,7 @@ const summary = computed(() => {
 /** 与采购订单详情明细一致，不含入库/收货进度列 */
 const lineColumns = [
   { title: '#', key: 'index', width: 48, align: 'center' },
-  { title: '入库状态', key: 'lineInboundStatus', width: 90 },
+  { title: '入库状态', key: 'lineInboundStatus', width: 100 },
   { title: '入账状态', key: 'lineAccountStatus', width: 90 },
   { title: '产品名称', key: 'productName', width: 140, ellipsis: true },
   { title: '产品编号', key: 'productCode', width: 120, ellipsis: true },
@@ -215,7 +219,7 @@ const lineColumns = [
     ellipsis: true,
   },
   { title: '图号', dataIndex: 'drawingNo', width: 100, ellipsis: true },
-  { title: '库存数量', key: 'stockQty', width: 90, align: 'right' },
+  { title: '库存数量', key: 'stockQty', width: 110, align: 'right' },
   { title: '收货仓库', dataIndex: 'receivingWarehouse', width: 110, ellipsis: true },
   { title: '采购数量', key: 'purchaseQty', width: 120, align: 'right' },
   { title: '预计结算数量', dataIndex: 'settleQty', key: 'settleQty', width: 130, align: 'right' },
@@ -246,6 +250,10 @@ const lineColumns = [
 
 const lineTableScrollX = lineColumns.reduce((sum, col) => sum + (col.width || 100), 0)
 
+const headerInboundStatus = computed(() =>
+  record.value ? calcPoHeaderInboundStatus(record.value) : '',
+)
+
 function lineInboundStatus(line) {
   return calcPoLineInboundStatus(record.value, line)
 }
@@ -267,8 +275,7 @@ function statusColor(status) {
 }
 
 function inboundColor(status) {
-  const map = { 待入库: 'default', 部分入库: 'warning', 已入库: 'success' }
-  return map[status] || 'default'
+  return poLineInboundStatusColor(status)
 }
 
 function urgencyColor(urgency) {

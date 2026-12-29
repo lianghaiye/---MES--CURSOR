@@ -383,6 +383,9 @@ function onApprove() {
         message.warning(res.message)
         return
       }
+      if (res.warnings?.length) {
+        message.warning(res.warnings.join('；'))
+      }
       const nos = res.record.inboundDocNo || ''
       message.success(nos ? `已通过，入库单 ${nos}` : '已通过')
       refreshMobileFinishedInbounds()

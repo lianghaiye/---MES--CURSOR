@@ -13,6 +13,8 @@ export function createOutboundLine(partial = {}) {
     drawingNo: '',
     barcodeBatchNo: '',
     shipQty: 1,
+    /** 领料申请数量（生成领料出库单时固化，可与出库数量不同） */
+    applyQty: null,
     weight: null,
     shipWarehouse: '',
     locationNo: '',

@@ -6,6 +6,9 @@ export const OUTBOUND_SALES_ONLY_LINE_KEYS = ['packagingForm', 'deliveryRemark']
 /** 销售出库隐藏的明细列（领料/发料出库展示） */
 export const OUTBOUND_NON_SALES_LINE_KEYS = ['blankSizeText']
 
+/** 仅领料出库展示的明细列 */
+export const OUTBOUND_MATERIAL_REQ_ONLY_LINE_KEYS = ['applyQty']
+
 export const outboundFormLineColumns = [
   { title: '序号', key: 'index', width: 56, align: 'center' },
   { title: '状态', key: 'lineStatus', dataIndex: 'lineStatus', width: 88 },
@@ -33,6 +36,8 @@ export const outboundFormLineColumns = [
   { title: '当前仓库数量', key: 'warehouseStockQty', width: 130, align: 'right' },
   { title: '仓库', key: 'shipWarehouse', width: 120 },
   { title: '货位号', key: 'locationNo', dataIndex: 'locationNo', width: 110, ellipsis: true },
+  /** 领料申请数量；数量与单位合并展示，如「10 米」 */
+  { title: '申请数量', key: 'applyQty', dataIndex: 'applyQty', width: 120 },
   /** 数量与单位合并展示，如「10 米」 */
   { title: '出库数量', key: 'shipQty', width: 120 },
   { title: '出库重量(kg)', key: 'weight', width: 120, align: 'right' },
@@ -65,9 +70,20 @@ export const outboundDetailLineColumns = outboundFormLineColumns.filter(
 export function filterOutboundLineColumns(columns, outboundType) {
   const list = Array.isArray(columns) ? columns : []
   if (outboundType === '销售出库') {
-    return list.filter((c) => !OUTBOUND_NON_SALES_LINE_KEYS.includes(c.key))
+    return list.filter(
+      (c) =>
+        !OUTBOUND_NON_SALES_LINE_KEYS.includes(c.key) &&
+        !OUTBOUND_MATERIAL_REQ_ONLY_LINE_KEYS.includes(c.key),
+    )
   }
-  return list.filter((c) => !OUTBOUND_SALES_ONLY_LINE_KEYS.includes(c.key))
+  if (outboundType === '领料出库') {
+    return list.filter((c) => !OUTBOUND_SALES_ONLY_LINE_KEYS.includes(c.key))
+  }
+  return list.filter(
+    (c) =>
+      !OUTBOUND_SALES_ONLY_LINE_KEYS.includes(c.key) &&
+      !OUTBOUND_MATERIAL_REQ_ONLY_LINE_KEYS.includes(c.key),
+  )
 }
 
 /** 拣选批次列提示 */

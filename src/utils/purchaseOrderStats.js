@@ -54,7 +54,12 @@ function sumPurchaseMetrics(orders, start, end) {
     inboundQty += orderInbound
 
     const overdue = order.overdueStatus || computePurchaseOrderOverdueStatus(order)
-    if (order.status === '进行中' && order.inboundStatus !== '已入库' && overdue === '已逾期') {
+    if (
+      order.status === '进行中' &&
+      order.inboundStatus !== '已入库' &&
+      order.inboundStatus !== '已退货' &&
+      overdue === '已逾期'
+    ) {
       overdueCount += 1
     }
   }

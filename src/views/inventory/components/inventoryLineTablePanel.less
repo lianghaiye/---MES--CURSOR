@@ -33,10 +33,24 @@
     max-width: 100%;
   }
 
-  /* 横向由 ant-table scroll.x 处理；纵向不限高，避免表内纵向滚动条 */
+  /* 横向仍可滚，但隐藏表内滚动条；可见滚动条只留底部合计区 */
   .ant-table-content,
-  .ant-table-body {
+  .ant-table-body,
+  .ant-table-header {
     max-width: 100%;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+
+    &::-webkit-scrollbar {
+      width: 0;
+      height: 0;
+      display: none;
+    }
+  }
+
+  /* Ant Design 粘性横条若出现，一并隐藏，避免与合计条重复 */
+  .ant-table-sticky-scroll {
+    display: none !important;
   }
 }
 

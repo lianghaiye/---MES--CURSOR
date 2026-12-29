@@ -1044,7 +1044,7 @@ function handleBatchInitiateQc() {
 <style lang="less" scoped>
 .outbound-page {
   margin: -12px;
-  padding: 12px;
+  padding: 8px 12px 12px;
   background: var(--page-bg, #f0f2f5);
   min-height: calc(var(--vh-z, 100vh) - 112px);
 }

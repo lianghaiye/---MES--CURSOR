@@ -667,6 +667,7 @@ import {
   canCompletePurchaseOrder,
   getPurchaseOrdersByIds,
   refreshPurchaseOrderOverdueStatusAll,
+  refreshPurchaseOrderInboundStatusAll,
   batchSubmitPurchaseOrders,
 } from '@/store/purchaseOrderStore'
 import {
@@ -677,7 +678,7 @@ import {
   accountStatusOptions,
   inboundStatusOptions,
 } from '@/mock/purchaseOrderOptions'
-import { poLineAccountStatusColor } from '@/utils/purchaseLineInbound'
+import { poLineAccountStatusColor, poLineInboundStatusColor } from '@/utils/purchaseLineInbound'
 import { urgencyLabel, urgencyTagColor } from '@/constants/urgency'
 import GenerateReceiptModal from './components/GenerateReceiptModal.vue'
 import GenerateInboundOrderModal from './components/GenerateInboundOrderModal.vue'
@@ -821,7 +822,7 @@ const baseColumns = [
   { title: '#', key: 'index', width: 48, align: 'center', fixed: 'left' },
   { title: '状态', key: 'status', width: 90, fixed: 'left' },
   { title: '采购单号', key: 'orderNo', dataIndex: 'orderNo', width: 140, fixed: 'left' },
-  { title: '入库状态', key: 'inboundStatus', width: 90 },
+  { title: '入库状态', key: 'inboundStatus', width: 100 },
   { title: '入账状态', key: 'accountStatus', width: 90 },
   { title: '逾期状态', key: 'overdueStatus', width: 90 },
   { title: '紧急度', key: 'urgency', width: 80 },
@@ -859,7 +860,7 @@ const detailBaseColumns = [
   { title: '序号', key: 'index', width: 56, align: 'center', fixed: 'left' },
   { title: '状态', key: 'status', width: 90, fixed: 'left' },
   { title: '采购单号', key: 'orderNo', width: 140, fixed: 'left' },
-  { title: '入库状态', key: 'inboundStatus', width: 90 },
+  { title: '入库状态', key: 'inboundStatus', width: 100 },
   { title: '入账状态', key: 'accountStatus', width: 90 },
   { title: '逾期状态', key: 'overdueStatus', width: 90 },
   { title: '紧急度', key: 'urgency', width: 80 },
@@ -1168,8 +1169,7 @@ function statusColor(status) {
 }
 
 function inboundColor(status) {
-  const map = { 待入库: 'default', 部分入库: 'warning', 已入库: 'success' }
-  return map[status] || 'default'
+  return poLineInboundStatusColor(status)
 }
 
 function overdueStatusOf(record) {
@@ -1246,6 +1246,7 @@ function handleReset() {
 }
 
 onMounted(() => {
+  refreshPurchaseOrderInboundStatusAll()
   refreshPurchaseOrderOverdueStatusAll()
 })
 

@@ -135,6 +135,9 @@
         <a-tab-pane key="material-req" tab="领料信息">
           <WorkOrderMaterialReqTab :work-order="workOrder" />
         </a-tab-pane>
+        <a-tab-pane key="material-return" tab="退料信息">
+          <WorkOrderMaterialReturnTab :work-order="workOrder" />
+        </a-tab-pane>
         <a-tab-pane key="purchase" tab="采购">
           <WorkOrderPurchaseInfoTab :work-order="workOrder" />
         </a-tab-pane>
@@ -196,6 +199,7 @@ import WorkOrderDispatchTab from './WorkOrderDispatchTab.vue'
 import WorkOrderDetailTab from './WorkOrderDetailTab.vue'
 import WorkOrderScheduleInfoTab from './WorkOrderScheduleInfoTab.vue'
 import WorkOrderMaterialReqTab from './WorkOrderMaterialReqTab.vue'
+import WorkOrderMaterialReturnTab from './WorkOrderMaterialReturnTab.vue'
 import WorkOrderPurchaseInfoTab from './WorkOrderPurchaseInfoTab.vue'
 import WorkOrderOutsourcingInfoTab from './WorkOrderOutsourcingInfoTab.vue'
 import WorkOrderInboundInfoTab from './WorkOrderInboundInfoTab.vue'

@@ -26,7 +26,8 @@
 
 .list-page {
   margin: -12px;
-  padding: 12px;
+  /* 上 8px：全局标签白盒与首个内容白盒间距；左右仍 12 以对齐标签 */
+  padding: 8px 12px 12px;
   /* 与 page-content / --page-bg 同色，避免再叠一层可见灰盒 */
   background: var(--page-bg, #f0f2f5);
   min-height: calc(var(--vh-z, 100vh) - 112px);

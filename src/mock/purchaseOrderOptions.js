@@ -13,7 +13,15 @@ export const poStatusOptions = [
 
 export const poSourceOptions = ['新增', '采购申请', '外购销售']
 
-export const inboundStatusOptions = ['待入库', '部分入库', '已入库']
+export const inboundStatusOptions = [
+  '待入库',
+  '部分收货',
+  '已收货',
+  '入库中',
+  '部分入库',
+  '已入库',
+  '已退货',
+]
 
 /** 采购订单整单入账状态（对账口径） */
 export const accountStatusOptions = ['未入账', '入账待确认', '部分入账', '已入账']

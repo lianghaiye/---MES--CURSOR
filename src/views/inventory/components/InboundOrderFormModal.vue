@@ -797,6 +797,8 @@ import SalesOrderSelectModal from '@/views/production/components/SalesOrderSelec
 import { findSalesOrderByOrderNo, getSalesOrderById } from '@/store/salesOrderStore'
 import InboundWorkOrderList from './InboundWorkOrderList.vue'
 import { resolveInboundWorkOrders } from '@/utils/inboundWorkOrders'
+import { evaluateFinishedInboundWorkOrderGate } from '@/utils/finishedInboundWorkOrderGate'
+import { evaluateFinishedInboundQcGate } from '@/utils/finishedInboundQcGate'
 import {
   findSalesOrderByNoOrId,
   previewInboundDedicatedSplit,
@@ -1184,6 +1186,9 @@ function handleConfirmLineInbound(record) {
     message.warning(res.message || '确认入库失败')
     return
   }
+  if (res.warnings?.length) {
+    message.warning(res.warnings.join('；'))
+  }
   message.success(
     res.order?.status === '已入库'
       ? '明细已入库，入库单已全部完成'
@@ -1555,6 +1560,31 @@ function validateInboundForm() {
       return false
     }
   }
+  if (form.inboundType === '成品入库') {
+    const gateSource = {
+      inboundType: '成品入库',
+      workOrders: form.workOrders || [],
+      sourceOrderNo: props.editRecord?.sourceOrderNo || '',
+      sourceType: props.editRecord?.sourceType || '',
+      lineItems: form.lineItems,
+      id: props.editRecord?.id || '',
+    }
+    const woGate = evaluateFinishedInboundWorkOrderGate(gateSource)
+    if (!woGate.ok) {
+      message.warning(woGate.message)
+      return false
+    }
+    const qcGate = evaluateFinishedInboundQcGate(gateSource, {
+      excludeOrderId: props.editRecord?.id || '',
+    })
+    if (!qcGate.ok) {
+      message.warning(qcGate.message)
+      return false
+    }
+    if (qcGate.warnings?.length) {
+      message.warning(qcGate.warnings.join('；'))
+    }
+  }
 
   const skuCheck = validateLinesSkuResolved(form.lineItems)
   if (!skuCheck.ok) {
@@ -1649,12 +1679,15 @@ function handleSaveAndConfirm() {
         message.warning('保存成功但无法确认入库')
         return Promise.reject()
       }
-      const { count, blocked } = confirmInboundOrders([orderId])
+      const { count, blocked, warnings } = confirmInboundOrders([orderId])
       saving.value = false
       if (blocked?.length) {
         message.warning(blocked.map((b) => b.message).join('；'))
         emit('saved', saved.order)
         return Promise.reject()
+      }
+      if (warnings?.length) {
+        message.warning(warnings.map((w) => w.message).join('；'))
       }
       if (count > 0) {
         message.success(isEdit.value ? '已保存并确认入库' : '已创建并确认入库')

@@ -7,7 +7,7 @@
             <div class="header-left">
               <span class="order-no">{{ record.orderNo }}</span>
               <a-tag :color="statusColor(displayOrderStatus)">{{ displayOrderStatus }}</a-tag>
-              <a-tag :color="inboundColor(record.inboundStatus)">{{ record.inboundStatus }}</a-tag>
+              <a-tag :color="inboundColor(headerInboundStatus)">{{ headerInboundStatus }}</a-tag>
               <a-tag :color="poLineAccountStatusColor(record.accountStatus || '未入账')">
                 {{ record.accountStatus || '未入账' }}
               </a-tag>
@@ -160,12 +160,8 @@
                     {{ lineInboundProgress(line) }}
                   </template>
                   <template v-else-if="column.key === 'lineInboundStatus'">
-                    <a-tag
-                      :color="
-                        poLineInboundStatusColor(line.inboundStatus || lineInboundStatus(line))
-                      "
-                    >
-                      {{ line.inboundStatus || lineInboundStatus(line) }}
+                    <a-tag :color="poLineInboundStatusColor(lineInboundStatus(line))">
+                      {{ lineInboundStatus(line) }}
                     </a-tag>
                   </template>
                   <template v-else-if="column.key === 'lineAccountStatus'">
@@ -546,6 +542,7 @@ import { calcPurchaseOrderDetailSummary } from '@/mock/purchaseOrderDetail'
 import { computePurchaseOrderOverdueStatus } from '@/mock/purchaseOrders'
 import {
   getPurchaseOrderById,
+  syncPurchaseOrderInboundStatus,
   canGenerateReceipt,
   canGenerateInbound,
   explainCannotGenerateReceiptOrInbound,
@@ -567,6 +564,7 @@ import {
   calcPoLineAppliedOccupyQty,
   calcPoLineGrossReceivedQty,
   calcPoLineInboundSettleQty,
+  calcPoHeaderInboundStatus,
   calcPoLineInboundStatus,
   calcPoLineReceivedQty,
   formatInboundProgress,
@@ -698,7 +696,7 @@ const priceChangeApprovalGroups = computed(() =>
 
 const lineColumns = [
   { title: '序号', key: 'index', width: 56, align: 'center' },
-  { title: '入库状态', key: 'lineInboundStatus', width: 90 },
+  { title: '入库状态', key: 'lineInboundStatus', width: 100 },
   { title: '入账状态', key: 'lineAccountStatus', width: 90 },
   { title: '入库进度', key: 'inboundProgress', width: 180, ellipsis: true },
   { title: '产品名称', key: 'productName', width: 140, ellipsis: true },
@@ -810,7 +808,8 @@ function splitDocNos(value) {
 
 function loadRecord() {
   loading.value = true
-  record.value = getPurchaseOrderById(route.params.id)
+  const found = getPurchaseOrderById(route.params.id)
+  record.value = found ? syncPurchaseOrderInboundStatus(found) : null
   loading.value = false
 
   if (record.value) {
@@ -973,7 +972,16 @@ function lineProductCode(line) {
   return line.productCode || line.itemCode || '—'
 }
 
+const headerInboundStatus = computed(() => {
+  void purchaseReceiptState.receipts
+  void qcTaskState.tasks
+  if (!record.value) return ''
+  return calcPoHeaderInboundStatus(record.value)
+})
+
 function lineInboundStatus(line) {
+  void purchaseReceiptState.receipts
+  void qcTaskState.tasks
   return calcPoLineInboundStatus(record.value, line)
 }
 
@@ -1066,8 +1074,7 @@ function statusColor(status) {
 }
 
 function inboundColor(status) {
-  const map = { 待入库: 'default', 部分入库: 'warning', 已入库: 'success' }
-  return map[status] || 'default'
+  return poLineInboundStatusColor(status)
 }
 
 function overdueStatusOf(order) {

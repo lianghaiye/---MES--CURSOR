@@ -677,7 +677,7 @@ export function filterPurchaseOrders(list, filters) {
  */
 export function computePurchaseOrderOverdueStatus(order, now = dayjs()) {
   if (!order) return '未逾期'
-  if (order.inboundStatus === '已入库') return '未逾期'
+  if (order.inboundStatus === '已入库' || order.inboundStatus === '已退货') return '未逾期'
   if (order.status !== '进行中') return '未逾期'
   const deliveryDate = String(order.deliveryDate || '').slice(0, 10)
   if (!deliveryDate) return '未逾期'

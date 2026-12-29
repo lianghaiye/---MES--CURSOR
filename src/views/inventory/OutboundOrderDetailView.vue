@@ -75,7 +75,7 @@
                 :tab="`关联单据 (${relatedOutsourcingReturns.length})`"
               />
               <a-tab-pane
-                v-if="isMaterialReqOutbound"
+                v-if="isLineSideTransferOutbound"
                 key="related"
                 :tab="`关联单据 (${relatedInbounds.length})`"
               />
@@ -114,7 +114,7 @@
             <DetailSectionCard title="基本信息">
               <OutboundOrderBasicInfoSection
                 :record="record"
-                :is-material-req-outbound="isMaterialReqOutbound"
+                :is-material-req-outbound="isLineSideTransferOutbound"
               >
                 <template #sourceOrderNo>
                   <a v-if="record.sourceOrderNo" class="link-code" @click="goSource">{{
@@ -171,6 +171,9 @@
                   </template>
                   <template v-else-if="column.key === 'locationNo'">
                     {{ line.locationNo || '—' }}
+                  </template>
+                  <template v-else-if="column.key === 'applyQty'">
+                    {{ formatOutboundApplyQty(line, record) }}
                   </template>
                   <template v-else-if="column.key === 'shipQty'">
                     {{ formatQtyWithUnit(line.shipQty, resolveOutboundStockUnit(line)) }}
@@ -243,6 +246,9 @@
                         <template v-if="col.key === 'index'">合计</template>
                         <template v-else-if="col.key === 'itemCode'">
                           项数 {{ lineSummary.lineCount }}
+                        </template>
+                        <template v-else-if="col.key === 'applyQty'">
+                          {{ formatQty(lineSummary.applyQtyTotal) }}
                         </template>
                         <template v-else-if="col.key === 'shipQty'">
                           {{ formatQty(lineSummary.shipQtyTotal) }}
@@ -351,7 +357,7 @@
             </DetailSectionCard>
           </template>
 
-          <template v-else-if="infoTab === 'related' && isMaterialReqOutbound">
+          <template v-else-if="infoTab === 'related' && isLineSideTransferOutbound">
             <DetailSectionCard title="关联单据">
               <a-table
                 :columns="relatedInboundColumns"
@@ -360,7 +366,7 @@
                 size="small"
                 bordered
                 :pagination="false"
-                :locale="{ emptyText: '暂无领入仓入库单（确认出库后生成）' }"
+                :locale="{ emptyText: relatedInboundEmptyText }"
               >
                 <template #bodyCell="{ column, record: row, index }">
                   <template v-if="column.key === 'index'">{{ index + 1 }}</template>
@@ -768,6 +774,7 @@ import {
   normalizePieceSerialNos,
   resolveOutboundStockUnit,
 } from '@/utils/outboundLineHelpers'
+import { formatOutboundApplyQty, resolveOutboundApplyQty } from '@/utils/outboundApplyQty'
 import { InfoCircleOutlined } from '@ant-design/icons-vue'
 import OutboundOrderBasicInfoSection from './components/OutboundOrderBasicInfoSection.vue'
 import OutboundRefuseModal from './components/OutboundRefuseModal.vue'
@@ -810,6 +817,15 @@ const refuseModalOpen = ref(false)
 const printModalOpen = ref(false)
 
 const isMaterialReqOutbound = computed(() => record.value?.outboundType === '领料出库')
+const isMaterialReturnOutbound = computed(() => record.value?.outboundType === '退料出库')
+const isLineSideTransferOutbound = computed(
+  () => isMaterialReqOutbound.value || isMaterialReturnOutbound.value,
+)
+const relatedInboundEmptyText = computed(() =>
+  isMaterialReturnOutbound.value
+    ? '暂无退回仓入库单（确认出库后生成）'
+    : '暂无领入仓入库单（确认出库后生成）',
+)
 const isPurchaseReturnOutbound = computed(() => record.value?.outboundType === '采购退货')
 const isOutsourcingReturnOutbound = computed(() => record.value?.outboundType === '外协退货')
 const isSalesOutbound = computed(() => record.value?.outboundType === '销售出库')
@@ -822,7 +838,7 @@ const showGenericRelatedTab = computed(
     !isSalesOutbound.value &&
     !isPurchaseReturnOutbound.value &&
     !isOutsourcingReturnOutbound.value &&
-    !isMaterialReqOutbound.value &&
+    !isLineSideTransferOutbound.value &&
     !isTransferOutbound.value &&
     !isStocktakeOutbound.value &&
     !isIssueOutbound.value,
@@ -1046,10 +1062,15 @@ const linkedQc = computed(() => {
 const lineSummary = computed(() => {
   const lines = record.value?.lineItems || []
   const shipQtyTotal = lines.reduce((sum, line) => sum + (Number(line.shipQty) || 0), 0)
+  const applyQtyTotal = lines.reduce(
+    (sum, line) => sum + (Number(resolveOutboundApplyQty(line, record.value)) || 0),
+    0,
+  )
   const weightTotal = lines.reduce((sum, line) => sum + (Number(line.weight) || 0), 0)
   const totalPrice = lines.reduce((sum, line) => sum + (Number(line.totalPrice) || 0), 0)
   return {
     lineCount: lines.length,
+    applyQtyTotal: Math.round(applyQtyTotal * 1000) / 1000,
     shipQtyTotal: Math.round(shipQtyTotal * 1000) / 1000,
     weightTotal: Math.round(weightTotal * 1000) / 1000,
     totalPrice: Math.round(totalPrice * 100) / 100,
@@ -1152,6 +1173,12 @@ function openPrint() {
 }
 
 function goSource() {
+  if (record.value?.outboundType === '退料出库' && record.value?.materialReturnId) {
+    const path = `/production/material-return/${record.value.materialReturnId}`
+    openTab(path, `退料单 ${record.value.materialReturnNo || record.value.sourceOrderNo || ''}`.trim())
+    router.push(path)
+    return
+  }
   if (record.value?.outboundType === '销售出库' && record.value?.linkedDeliveryId) {
     const path = `/sales/delivery/${record.value.linkedDeliveryId}`
     openTab(path, `发货单 ${record.value.linkedDeliveryCode || ''}`)

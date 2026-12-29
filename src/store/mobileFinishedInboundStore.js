@@ -16,6 +16,8 @@ import { addInboundOrder, getInboundOrderById } from '@/store/inboundOrderStore'
 import { INBOUND_SOURCE } from '@/mock/inboundOptions'
 import { snapshotWorkOrdersForInbound } from '@/utils/inboundWorkOrders'
 import { AUTO_APPROVE_TYPES, isAutoApproveEnabled } from '@/store/functionParamStore'
+import { evaluateFinishedInboundWorkOrderGate } from '@/utils/finishedInboundWorkOrderGate'
+import { evaluateFinishedInboundQcGate } from '@/utils/finishedInboundQcGate'
 
 export const MOBILE_FINISHED_INBOUND_STORAGE_KEY = 'i_doms_mobile_finished_inbounds'
 const SEED_VERSION_KEY = 'i_doms_mobile_finished_inbounds_seed_v'
@@ -339,6 +341,16 @@ export function submitFinishedInboundApplication(payload) {
     }
   }
 
+  const gateSource = {
+    ...payload,
+    inboundType: '成品入库',
+    lines,
+  }
+  const woGate = evaluateFinishedInboundWorkOrderGate(gateSource)
+  if (!woGate.ok) return woGate
+  const qcGate = evaluateFinishedInboundQcGate(gateSource)
+  if (!qcGate.ok) return qcGate
+
   const channel = payload.sourceChannel || 'web'
   const autoApprove = isAutoApproveEnabled(AUTO_APPROVE_TYPES.FINISHED_INBOUND)
   const auditStatus = autoApprove ? FINISHED_INBOUND_AUDIT.APPROVED : FINISHED_INBOUND_AUDIT.PENDING
@@ -382,7 +394,7 @@ export function submitFinishedInboundApplication(payload) {
   }
 
   mobileFinishedInboundState.items.unshift(record)
-  return { ok: true, record: enrich(record), order, orders }
+  return { ok: true, record: enrich(record), order, orders, warnings: qcGate.warnings || [] }
 }
 
 export function approveFinishedInboundApplication(id, auditor = '管理员') {
@@ -391,6 +403,14 @@ export function approveFinishedInboundApplication(id, auditor = '管理员') {
   if (normalizeReq(row).auditStatus !== FINISHED_INBOUND_AUDIT.PENDING) {
     return { ok: false, message: '仅待审核申请可审核通过' }
   }
+  const gateSource = {
+    ...row,
+    inboundType: '成品入库',
+  }
+  const woGate = evaluateFinishedInboundWorkOrderGate(gateSource)
+  if (!woGate.ok) return woGate
+  const qcGate = evaluateFinishedInboundQcGate(gateSource)
+  if (!qcGate.ok) return qcGate
   if (!listInboundRefs(row).length) {
     const inboundResult = createInboundForApplication(row)
     if (!inboundResult.ok) return inboundResult
@@ -400,7 +420,7 @@ export function approveFinishedInboundApplication(id, auditor = '管理员') {
   row.rejectReason = ''
   row.auditor = auditor
   row.auditedAt = formatNow()
-  return { ok: true, record: enrich(row) }
+  return { ok: true, record: enrich(row), warnings: qcGate.warnings || [] }
 }
 
 export function rejectFinishedInboundApplication(id, reason = '', auditor = '管理员') {

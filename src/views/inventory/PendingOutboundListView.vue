@@ -1151,7 +1151,7 @@ function handleBatchInitiateQc() {
 <style lang="less" scoped>
 .pending-outbound-page {
   margin: -12px;
-  padding: 12px;
+  padding: 8px 12px 12px;
   background: var(--page-bg, #f0f2f5);
   flex: 1 1 auto;
   min-height: 0;

@@ -264,6 +264,7 @@ export function replenishScrapOrder(id, form) {
           itemCode: order.itemCode,
           specModel: order.specModel,
           shipQty: order.qty,
+          applyQty: order.qty,
           shipWarehouse: warehouse,
           unit: order.unit || '件',
         }),

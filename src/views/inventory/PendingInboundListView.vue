@@ -922,10 +922,13 @@ function handleConfirmOne(record) {
   Modal.confirm({
     title: `确认入库 ${order.docNo}？`,
     onOk: () => {
-      const { count, blocked } = confirmInboundOrders([order.id])
+      const { count, blocked, warnings } = confirmInboundOrders([order.id])
       if (blocked.length) {
         message.warning(blocked.map((b) => b.message).join('；'))
         return
+      }
+      if (warnings?.length) {
+        message.warning(warnings.map((w) => w.message).join('；'))
       }
       if (count > 0) {
         message.success('已确认入库')
@@ -940,11 +943,19 @@ function handleConfirmInbound() {
     message.warning('请先选择入库单')
     return
   }
-  const { count, blocked } = confirmInboundOrders(selectedOrderIds.value)
+  const { count, blocked, warnings } = confirmInboundOrders(selectedOrderIds.value)
   if (blocked.length) {
     message.warning(
       blocked
         .map((b) => `${b.docNo}: ${b.message}`)
+        .slice(0, 3)
+        .join('；'),
+    )
+  }
+  if (warnings?.length) {
+    message.warning(
+      warnings
+        .map((w) => `${w.docNo}: ${w.message}`)
         .slice(0, 3)
         .join('；'),
     )
@@ -1084,7 +1095,7 @@ function handleRefuseInbound() {
 <style lang="less" scoped>
 .pending-inbound-page {
   margin: -12px;
-  padding: 12px;
+  padding: 8px 12px 12px;
   background: var(--page-bg, #f0f2f5);
   flex: 1 1 auto;
   min-height: 0;

@@ -71,7 +71,10 @@ const fields = computed(() => {
       format: (row) => outboundSourceLabel(row.sourceChannel),
     },
     { key: 'warehouse', label: '出库仓库' },
-    { key: 'receiveWarehouse', label: '领入仓库' },
+    {
+      key: 'receiveWarehouse',
+      label: r.outboundType === '退料出库' ? '退回仓库' : '领入仓库',
+    },
     { key: 'requisitionDept', label: '申请部门' },
     { key: 'outboundTime', label: '出库时间' },
     {
@@ -87,6 +90,7 @@ const fields = computed(() => {
       label: '出厂质检',
       slot: 'factoryQc',
       hideWhenMaterialReq: true,
+      hideWhenMaterialReturn: true,
     },
     { key: 'remark', label: '备注', fullRow: true },
   ]
@@ -102,7 +106,11 @@ const fields = computed(() => {
 })
 
 const visibleFields = computed(() =>
-  fields.value.filter((f) => !(f.hideWhenMaterialReq && props.isMaterialReqOutbound)),
+  fields.value.filter((f) => {
+    if (f.hideWhenMaterialReq && props.isMaterialReqOutbound) return false
+    if (f.hideWhenMaterialReturn && props.record?.outboundType === '退料出库') return false
+    return true
+  }),
 )
 </script>
 

@@ -35,6 +35,14 @@ export function isMaterialReqInbound(order) {
   return order?.inboundType === '领料入库' || order?.sourceType === '领料出库'
 }
 
+export function isMaterialReturnInbound(order) {
+  return (
+    order?.inboundType === '退料入库' ||
+    order?.sourceType === '退料出库' ||
+    order?.sourceType === '生产退料'
+  )
+}
+
 export function isPurchaseInbound(order) {
   return (
     order?.inboundType === '采购入库' ||
@@ -78,9 +86,9 @@ export function isRemnantInbound(order) {
   return order?.inboundType === '余料入库' || order?.sourceType === '下料结算'
 }
 
-/** 领料入库 → 关联领料出库单 */
+/** 领料入库 / 退料入库 → 关联出库单 */
 export function listRelatedOutboundsForInbound(inbound) {
-  if (!inbound || !isMaterialReqInbound(inbound)) return []
+  if (!inbound || (!isMaterialReqInbound(inbound) && !isMaterialReturnInbound(inbound))) return []
   const byId = new Map()
   const push = (row) => {
     if (row?.id) byId.set(row.id, row)

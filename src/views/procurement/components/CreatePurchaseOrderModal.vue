@@ -298,7 +298,7 @@
                     <span v-else>{{ lineVariantDisplay(record) || '—' }}</span>
                   </template>
                   <template v-else-if="column.key === 'stockQty'">
-                    {{ formatQty(record.stockQty) }}
+                    {{ formatQtyWithUnit(record.stockQty, resolveLineStockUnit(record)) }}
                   </template>
                   <template v-else-if="column.key === 'purchaseQty'">
                     <InventoryLineEditableCell
@@ -627,6 +627,8 @@
           </div>
         </div>
       </div>
+      <!-- 页底留白：明细表可继续上滚到视口中部操作 -->
+      <div v-if="pageMode" class="page-scroll-spacer" aria-hidden="true" />
     </div>
 
     <template #footer>
@@ -1019,7 +1021,7 @@ function filterUnitOption(input, option) {
 }
 
 const { columnSettings, columnDrawerOpen, displayColumns, tableScrollX, defaultColumnSettings } =
-  useTableColumnSettings('purchase-order-form-lines-v10', purchaseOrderFormLineColumns, {
+  useTableColumnSettings('purchase-order-form-lines-v11', purchaseOrderFormLineColumns, {
     minScrollX: 2450,
     pinEdgeColumns: false,
     pinActionColumn: true,
@@ -1170,7 +1172,8 @@ function normalizeLineItems(items) {
     itemName: line.itemName || line.productName || '',
     itemCode: line.itemCode || line.productCode || '',
     drawingNo: line.drawingNo || '',
-    stockQty: line.stockQty ?? 0,
+    stockQty: resolveLineStockQty(line),
+    inventoryUnit: resolveLineStockUnit(line),
     deliveryDate: line.deliveryDate || '',
     salesOrderNo: line.salesOrderNo || '',
     urgency: line.urgency || '正常',
@@ -1338,7 +1341,7 @@ function mapContractLineToPoLine(cl, contract) {
     purchaseQty: qty,
     unit: cl.unit || resolvePurchaseUnit(master || {}),
     purchaseUnit: cl.unit || resolvePurchaseUnit(master || {}),
-    inventoryUnit: resolveInventoryUnit(master || {}),
+    inventoryUnit: resolveMasterStockUnit(master) || resolveInventoryUnit(master || {}),
     unitPriceExTax: unitPrice,
     taxRate,
     deliveryDate: cl.deliveryDate || headerDeliveryDateStr(),
@@ -1494,9 +1497,53 @@ function onContactChange(name) {
   if (c?.phone) form.contactPhone = c.phone
 }
 
+function findStockMasterByCode(code) {
+  const key = String(code || '').trim()
+  if (!key) return null
+  return (
+    productInfoState.products.find((p) => p.code === key) ||
+    materialInfoState.materials.find((m) => m.code === key) ||
+    mockInventory.find((m) => m.code === key) ||
+    null
+  )
+}
+
+function resolveMasterStockUnit(master) {
+  if (!master) return ''
+  if (master.isVariableLength) {
+    return String(master.stockUnit || master.inventoryUnit || master.unit || '').trim()
+  }
+  return String(master.inventoryUnit || master.stockUnit || master.unit || '').trim()
+}
+
 function resolveStockQty(code) {
-  const inv = mockInventory.find((m) => m.code === code)
-  return inv?.stockQty ?? 0
+  const master = findStockMasterByCode(code)
+  if (master && master.stockQty != null && master.stockQty !== '') {
+    const n = Number(master.stockQty)
+    if (Number.isFinite(n)) return n
+  }
+  return 0
+}
+
+function resolveLineStockQty(record = {}) {
+  const code = String(record.productCode || record.itemCode || '').trim()
+  if (code) {
+    const master = findStockMasterByCode(code)
+    if (master && master.stockQty != null && master.stockQty !== '') {
+      const n = Number(master.stockQty)
+      if (Number.isFinite(n)) return n
+    }
+  }
+  return record.stockQty ?? 0
+}
+
+function resolveLineStockUnit(record = {}) {
+  const code = String(record.productCode || record.itemCode || '').trim()
+  const fromMaster = resolveMasterStockUnit(findStockMasterByCode(code))
+  if (fromMaster) return fromMaster
+  return String(
+    record.inventoryUnit || record.stockUnit || record.unit || record.purchaseUnit || '',
+  ).trim()
 }
 
 function resolveMasterRecord(payload) {
@@ -1540,7 +1587,10 @@ function mapPickerToPoLine(payload) {
     purchaseQty: 1,
     unit: converted.purchaseUnit || resolvePurchaseUnit(master || payload),
     purchaseUnit: converted.purchaseUnit || resolvePurchaseUnit(master || payload),
-    inventoryUnit: converted.inventoryUnit || resolveInventoryUnit(master || payload),
+    inventoryUnit:
+      resolveMasterStockUnit(master) ||
+      converted.inventoryUnit ||
+      resolveInventoryUnit(master || payload),
     packageContent: converted.purchaseConvertRate,
     purchaseConvertRate: converted.purchaseConvertRate,
     convertHint: converted.convertHint,
@@ -1654,7 +1704,7 @@ function onVariantConfigConfirm(payload) {
     target.taxRate = Number(master.inputTaxRate ?? target.taxRate ?? 13)
     target.unit = resolvePurchaseUnit(master)
     target.purchaseUnit = target.unit
-    target.inventoryUnit = resolveInventoryUnit(master)
+    target.inventoryUnit = resolveMasterStockUnit(master) || resolveInventoryUnit(master)
     const converted = convertStockDemandToPurchase(1, master)
     const convertRate = converted.purchaseConvertRate
     target.packageContent = convertRate
@@ -2100,6 +2150,13 @@ function handleSave() {
   display: flex;
   flex-direction: column;
   min-width: 0;
+}
+
+/* 不用 padding-bottom，避免明细合计栏 sticky 被抬高 */
+.page-scroll-spacer {
+  height: 40vh;
+  flex-shrink: 0;
+  pointer-events: none;
 }
 
 .section-block {

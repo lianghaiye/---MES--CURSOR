@@ -330,6 +330,9 @@
                 <template v-else-if="column.key === 'locationNo'">
                   {{ record.locationNo || '—' }}
                 </template>
+                <template v-else-if="column.key === 'applyQty'">
+                  {{ formatOutboundApplyQty(record, applyQtyOrder) }}
+                </template>
                 <template v-else-if="column.key === 'shipQty'">
                   <InventoryLineEditableCell
                     :active="isLineCellEditing(record.id, 'shipQty')"
@@ -517,6 +520,9 @@
               <template v-else-if="column.key === 'itemCode'"
                 >项数 {{ lineSummary.lineCount }}</template
               >
+              <template v-else-if="column.key === 'applyQty'">
+                {{ formatQty(lineSummary.applyQtyTotal) }}
+              </template>
               <template v-else-if="column.key === 'shipQty'">
                 {{ formatQty(lineSummary.shipQtyTotal) }}
               </template>
@@ -719,6 +725,11 @@ import {
   resolveOutboundStockUnit,
   syncLineTotalFromUnit,
 } from '@/utils/outboundLineHelpers'
+import {
+  formatOutboundApplyQty,
+  resolveOutboundApplyQty,
+  stampOutboundApplyQty,
+} from '@/utils/outboundApplyQty'
 import { createOutboundLine } from '@/mock/outboundOrders'
 import { getBatchById, listBatches, stockBatchState } from '@/store/stockBatchStore'
 import { formatOutboundBatchPickLabel } from '@/utils/inboundOrderSize'
@@ -1073,8 +1084,8 @@ const {
   columnDrawerOpen,
   displayColumns: rawDisplayColumns,
   defaultColumnSettings,
-} = useTableColumnSettings('outbound-form-lines-v11', baseLineColumns, {
-  minScrollX: 1874,
+} = useTableColumnSettings('outbound-form-lines-v12', baseLineColumns, {
+  minScrollX: 1994,
   pinEdgeColumns: false,
   pinActionColumn: true,
 })
@@ -1085,13 +1096,25 @@ const displayColumns = computed(() =>
 
 const lineScrollX = computed(() => displayColumns.value.reduce((s, c) => s + (c.width || 80), 0))
 
+const applyQtyOrder = computed(() => ({
+  outboundType: form.outboundType,
+  materialReqId: form.materialReqId,
+  materialReqNo: form.materialReqNo,
+  sourceOrderNo: props.editRecord?.sourceOrderNo || form.materialReqNo || '',
+}))
+
 const lineSummary = computed(() => {
   const lines = form.lineItems.filter((l) => l.itemCode)
   const shipQtyTotal = lines.reduce((sum, line) => sum + (Number(line.shipQty) || 0), 0)
+  const applyQtyTotal = lines.reduce(
+    (sum, line) => sum + (Number(resolveOutboundApplyQty(line, applyQtyOrder.value)) || 0),
+    0,
+  )
   const weightTotal = lines.reduce((sum, line) => sum + (Number(line.weight) || 0), 0)
   const totalPrice = lines.reduce((sum, line) => sum + (Number(line.totalPrice) || 0), 0)
   return {
     lineCount: lines.length,
+    applyQtyTotal: Math.round(applyQtyTotal * 1000) / 1000,
     shipQtyTotal: Math.round(shipQtyTotal * 1000) / 1000,
     weightTotal: Math.round(weightTotal * 1000) / 1000,
     totalPrice: Math.round(totalPrice * 100) / 100,
@@ -1197,6 +1220,7 @@ function loadEditForm(record) {
       if (isOutboundDualUnitLine(row)) {
         applyBatchAllocationsToLine(row, getLineBatchAllocations(row))
       }
+      stampOutboundApplyQty(row, record)
       return row
     }),
   })
@@ -1731,6 +1755,7 @@ function buildPayload() {
       .filter((l) => l.itemCode)
       .map((l) => {
         const row = enrichOutboundLine({ ...l })
+        stampOutboundApplyQty(row, form)
         if (canOutboundBatchPick(row) && isLineManualBatchPick(row)) {
           row.manualBatchPick = true
           row.manualPickBatchIds = getManualPickBatchIds(row)

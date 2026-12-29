@@ -27,6 +27,7 @@ import { STOCKTAKE_STATUS, normalizeStocktakeStatus } from '@/mock/stocktakeOpti
 import { TRANSFER_STATUS } from '@/mock/transferOptions'
 import { ECN_STATUS } from '@/constants/ecn'
 import { mobileMaterialReqState, MATERIAL_REQ_AUDIT } from '@/store/mobileMaterialReqStore'
+import { materialReturnState, MATERIAL_RETURN_AUDIT } from '@/store/materialReturnStore'
 import { purchaseRequisitionState } from '@/store/purchaseRequisitionStore'
 import { countPendingPurchaseLines } from '@/utils/pendingPurchaseList'
 
@@ -39,6 +40,7 @@ const WORK_ORDER_BADGE_PATHS = [
   '/production/disassembly-work-orders',
   '/production/qc-work-orders',
   '/production/material-requisition',
+  '/production/material-return',
 ]
 
 const ORDER_APPROVE_BADGE_PATHS = [
@@ -171,6 +173,12 @@ function countMaterialReqPendingApprove() {
   }).length
 }
 
+function countMaterialReturnPendingApprove() {
+  return (materialReturnState.items || []).filter(
+    (row) => (row?.auditStatus || MATERIAL_RETURN_AUDIT.PENDING) === MATERIAL_RETURN_AUDIT.PENDING,
+  ).length
+}
+
 export function countPendingByPath(path) {
   switch (path) {
     case '/production/work-orders':
@@ -183,6 +191,8 @@ export function countPendingByPath(path) {
       return qcWorkOrderState.orders.filter((o) => o.status === PENDING_DISPATCH).length
     case '/production/material-requisition':
       return countMaterialReqPendingApprove()
+    case '/production/material-return':
+      return countMaterialReturnPendingApprove()
     case '/sales/orders':
       return countSalesPendingApprove()
     case '/sales/order-changes':

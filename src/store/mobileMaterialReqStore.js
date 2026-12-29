@@ -432,6 +432,7 @@ function createOutboundForRequisition(record) {
     material: line.material,
     drawingNo: line.drawingNo,
     shipQty: line.shipQty,
+    applyQty: line.shipQty,
     unit: line.unit || '件',
     shipWarehouse: String(line.shipWarehouse || draft.warehouse || '').trim() || '未指定仓库',
     stockQty: line.warehouseStockQty ?? null,

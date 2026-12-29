@@ -6,6 +6,7 @@ export const inboundTypeOptions = [
   '半成品入库',
   '盘点入库',
   '领料入库',
+  '退料入库',
   '调拨入库',
   '报废入库',
   '余料入库',

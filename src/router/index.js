@@ -667,6 +667,24 @@ const routes = [
         meta: { title: '领料申请详情', listPath: '/production/material-requisition' },
       },
       {
+        path: 'production/material-return',
+        name: 'production-material-return',
+        component: () => import('@/views/production/MaterialReturnManagementView.vue'),
+        meta: { title: '退料管理' },
+      },
+      {
+        path: 'production/material-return/create',
+        name: 'production-material-return-create',
+        component: () => import('@/views/production/MaterialReturnCreateView.vue'),
+        meta: { title: '申请退料', listPath: '/production/material-return' },
+      },
+      {
+        path: 'production/material-return/:id',
+        name: 'production-material-return-detail',
+        component: () => import('@/views/production/MaterialReturnDetailView.vue'),
+        meta: { title: '退料申请详情', listPath: '/production/material-return' },
+      },
+      {
         path: 'production/finished-inbound',
         name: 'production-finished-inbound',
         component: () => import('@/views/production/FinishedInboundManagementView.vue'),

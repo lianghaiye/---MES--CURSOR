@@ -14,7 +14,7 @@ export const purchaseOrderFormLineColumns = [
     ellipsis: true,
   },
   { title: '图号', dataIndex: 'drawingNo', key: 'drawingNo', width: 100, ellipsis: true },
-  { title: '库存数量', dataIndex: 'stockQty', key: 'stockQty', width: 90, align: 'right' },
+  { title: '库存数量', dataIndex: 'stockQty', key: 'stockQty', width: 110, align: 'right' },
   { title: '收货仓库', key: 'receivingWarehouse', width: 110 },
   { title: '采购数量', key: 'purchaseQty', width: 100 },
   { title: '采购单位', dataIndex: 'unit', key: 'unit', width: 90 },

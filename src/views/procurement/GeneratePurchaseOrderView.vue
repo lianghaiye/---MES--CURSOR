@@ -141,7 +141,7 @@
         </template>
 
         <template v-else-if="column.key === 'stockQty'">
-          {{ formatStockQty(record.stockQty) }}
+          {{ formatStockQty(record) }}
         </template>
 
         <template v-else-if="column.key === 'designatedSupplier'">
@@ -338,7 +338,7 @@
           </a-col>
           <a-col :span="8">
             <a-form-item label="库存数量">
-              <a-input :value="formatStockQty(lineEditDraft.stockQty)" disabled />
+              <a-input :value="formatStockQty(lineEditDraft)" disabled />
             </a-form-item>
           </a-col>
           <a-col :span="8">
@@ -575,7 +575,7 @@ import TableColumnSettingButton from '@/components/TableColumnSettingButton.vue'
 import { useTableColumnSettings } from '@/composables/useTableColumnSettings'
 import { calcTableScrollX, getColumnKey } from '@/utils/tableColumnSettings'
 import { useTabs } from '@/composables/useTabs'
-import { formatQty, inputNumberFormatter, inputNumberParser } from '@/utils/numberFormat'
+import { formatQty, formatQtyWithUnit, inputNumberFormatter, inputNumberParser } from '@/utils/numberFormat'
 
 defineOptions({ name: 'GeneratePurchaseOrderView' })
 
@@ -640,7 +640,7 @@ const purchaseUnitOpts = computed(() => {
 })
 
 const { columnSettings, columnDrawerOpen, displayColumns, defaultColumnSettings } =
-  useTableColumnSettings('generate-purchase-order-lines-v7', generatePurchaseOrderColumns, {
+  useTableColumnSettings('generate-purchase-order-lines-v8', generatePurchaseOrderColumns, {
     minScrollX: 3200,
     pinEdgeColumns: false,
     pinIndexColumn: true,
@@ -823,8 +823,12 @@ watch(
   { immediate: true },
 )
 
-function formatStockQty(val) {
-  return formatQty(val)
+function formatStockQty(record) {
+  if (record == null || typeof record !== 'object') return formatQty(record)
+  return formatQtyWithUnit(
+    record.stockQty,
+    record.inventoryUnit || record.unit,
+  )
 }
 
 function dateValue(val) {

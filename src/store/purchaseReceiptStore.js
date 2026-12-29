@@ -131,6 +131,26 @@ function nowText() {
   return dayjs().format('YYYY-MM-DD HH:mm:ss')
 }
 
+function syncLinkedPurchaseOrder(receipt) {
+  const poId = receipt?.purchaseOrderId
+  const poNo = receipt?.purchaseOrderNo
+  if (!poId && !poNo) return
+  try {
+    // eslint-disable-next-line global-require
+    const {
+      purchaseOrderState,
+      syncPurchaseOrderInboundStatus,
+    } = require('@/store/purchaseOrderStore')
+    const po =
+      (poId && purchaseOrderState.orders.find((o) => o.id === poId)) ||
+      (poNo && purchaseOrderState.orders.find((o) => o.orderNo === poNo)) ||
+      null
+    if (po) syncPurchaseOrderInboundStatus(po)
+  } catch {
+    /* ignore */
+  }
+}
+
 export function addPurchaseReceipt(partial = {}) {
   const receiptNo =
     String(partial.receiptNo || '').trim() ||
@@ -147,6 +167,7 @@ export function addPurchaseReceipt(partial = {}) {
   })
   draft.receiptStatus = deriveReceiptDocStatus(draft, partial.receiptStatus)
   purchaseReceiptState.receipts.unshift(draft)
+  syncLinkedPurchaseOrder(draft)
   return draft
 }
 
@@ -270,6 +291,7 @@ export function voidPurchaseReceipt(id) {
     return { ok: false, message: `收货单「${receipt.receiptNo}」不可作废` }
   }
   updatePurchaseReceipt(id, { receiptStatus: '作废' })
+  syncLinkedPurchaseOrder(getPurchaseReceiptById(id) || receipt)
   return { ok: true, message: `收货单「${receipt.receiptNo}」已作废` }
 }
 
@@ -289,6 +311,7 @@ export function completePurchaseReceipt(id) {
   const { buildReceiptCloseRelease } = require('@/utils/purchaseReceiptSettle')
   const { lineItems } = buildReceiptCloseRelease(receipt)
   updatePurchaseReceipt(id, { receiptStatus: '已完成', lineItems })
+  syncLinkedPurchaseOrder(getPurchaseReceiptById(id) || receipt)
   return { ok: true, message: `收货单「${receipt.receiptNo}」已完成` }
 }
 
@@ -308,6 +331,7 @@ export function terminatePurchaseReceipt(id) {
   const { buildReceiptCloseRelease } = require('@/utils/purchaseReceiptSettle')
   const { lineItems } = buildReceiptCloseRelease(receipt)
   updatePurchaseReceipt(id, { receiptStatus: '已终结', lineItems })
+  syncLinkedPurchaseOrder(getPurchaseReceiptById(id) || receipt)
   return {
     ok: true,
     message: `收货单「${receipt.receiptNo}」已终结，未入库占用已释放，可在采购订单重新收货`,

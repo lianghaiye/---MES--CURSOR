@@ -471,6 +471,9 @@ function onSubmit() {
       message.warning(res.message || '提交失败')
       return
     }
+    if (res.warnings?.length) {
+      message.warning(res.warnings.join('；'))
+    }
     const nos = res.record?.inboundDocNo
     message.success(
       nos ? `提交成功，已生成入库单 ${nos}` : `提交成功，申请单 ${res.record?.reqNo || ''}`,

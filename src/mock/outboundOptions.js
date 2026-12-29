@@ -1,6 +1,7 @@
 export const outboundTypeOptions = [
   '销售出库',
   '领料出库',
+  '退料出库',
   '盘点出库',
   '采购退货',
   '外协退货',

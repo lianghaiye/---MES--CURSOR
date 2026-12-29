@@ -217,9 +217,6 @@
                 <template v-else-if="column.key === 'stockQty'">
                   {{ formatQty(record.stockQty) }}
                 </template>
-                <template v-else-if="column.key === 'demandQty'">
-                  {{ formatQtyWithUnit(record.demandQty, lineInventoryUnit(record)) }}
-                </template>
                 <template v-else-if="column.key === 'convertHint'">
                   {{ formatConvertHint(record) }}
                 </template>
@@ -399,7 +396,6 @@
 <script setup>
 import {
   formatQty,
-  formatQtyWithUnit,
   inputNumberFormatter,
   inputNumberParser,
   roundNumber,
@@ -435,7 +431,6 @@ import { getPurchaseUnitOptions, unitState } from '@/store/unitStore'
 import {
   convertStockDemandToPurchase,
   purchaseQtyToStockQty,
-  resolveInventoryUnit,
   resolveLinePurchaseConvertRate,
 } from '@/utils/purchaseUomConvert'
 import {
@@ -483,6 +478,11 @@ const props = defineProps({
 const emit = defineEmits(['update:open', 'saved'])
 
 const isEdit = computed(() => Boolean(props.editRecord?.id))
+const formLineColumns = isEdit.value
+  ? purchaseRequisitionFormLineColumns
+  : purchaseRequisitionFormLineColumns.filter(
+      (col) => col.key !== 'poGenStatus' && col.key !== 'salesOrderNo',
+    )
 const { isActive, shellTitle, handleCancel, closeAfterSave } = useFormCreateModal(props, emit, {
   listPath: '/procurement/purchase-req',
   getTitle: () => (isEdit.value ? '编辑采购申请单' : '新增采购申请单'),
@@ -512,11 +512,15 @@ const salespersonOpts = salespersonOptions.map((v) => ({ label: v, value: v }))
 const CURRENT_USER = 'admin1'
 
 const { columnSettings, columnDrawerOpen, displayColumns, tableScrollX, defaultColumnSettings } =
-  useTableColumnSettings('purchase-req-form-lines-v10', purchaseRequisitionFormLineColumns, {
-    minScrollX: 1560,
-    pinEdgeColumns: false,
-    pinActionColumn: true,
-  })
+  useTableColumnSettings(
+    isEdit.value ? 'purchase-req-form-lines-v12' : 'purchase-req-form-lines-create-v2',
+    formLineColumns,
+    {
+      minScrollX: 1560,
+      pinEdgeColumns: false,
+      pinActionColumn: true,
+    },
+  )
 
 const lineScrollX = tableScrollX
 
@@ -980,14 +984,6 @@ function resolveLineMaster(record) {
     })
   }
   return materialInfoState.materials.find((m) => m.code === code) || null
-}
-
-/** 库存需求展示用库存单位（行上优先，缺省回退主数据） */
-function lineInventoryUnit(record) {
-  const fromLine = String(record?.inventoryUnit || record?.stockUnit || '').trim()
-  if (fromLine) return fromLine
-  const master = resolveLineMaster(record)
-  return master ? resolveInventoryUnit(master) : ''
 }
 
 function onUnitChange(record) {

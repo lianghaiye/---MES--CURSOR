@@ -37,7 +37,7 @@ export const generatePurchaseOrderColumns = [
     width: 160,
     ellipsis: true,
   },
-  { title: '库存数量', key: 'stockQty', dataIndex: 'stockQty', width: 90, align: 'right' },
+  { title: '库存数量', key: 'stockQty', dataIndex: 'stockQty', width: 110, align: 'right' },
   { title: '计划采购量', key: 'planPurchaseQty', width: 110, required: true },
   { title: '采购单位', key: 'unit', dataIndex: 'unit', width: 100, required: true },
   { title: '预计结算数量', key: 'settleQty', width: 160 },

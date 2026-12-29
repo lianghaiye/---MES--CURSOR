@@ -40,6 +40,7 @@ import { formatBatchAttrsText } from '@/utils/outboundLineColumns'
 import { getWarehouseStockQty } from '@/utils/outboundLineHelpers'
 import { isWarehouseNegativeInventoryAllowed } from '@/store/warehouseStore'
 import { transferOutboundToReceiveWarehouse } from '@/utils/outboundReceiveTransfer'
+import { transferReturnOutboundToShipWarehouse } from '@/utils/outboundReturnTransfer'
 import { preallocateDeliveryBatches } from '@/utils/salesOrderDedicatedStock'
 import { persistJson, safeSetItem } from '@/utils/safeStorage'
 import {
@@ -354,6 +355,13 @@ function syncMaterialReqAfterRefuse(order) {
       })
       .catch(() => {})
   }
+  if (order.outboundType === '退料出库') {
+    import('@/store/materialReturnStore')
+      .then(({ syncMaterialReturnOnOutboundRefuse }) => {
+        syncMaterialReturnOnOutboundRefuse(order)
+      })
+      .catch(() => {})
+  }
 }
 
 /** 拒绝出库：未扣账单据置为已拒绝；领料出库同步回写申请单 */
@@ -479,6 +487,21 @@ export function confirmOutbound(ids, { operator = 'admin1' } = {}) {
       blocked.push({ docNo: order.docNo, message: transfer.message || '领入仓调入失败' })
       return
     }
+    const returnTransfer = transferReturnOutboundToShipWarehouse(order, {
+      lineIds: pendingIds,
+      operator,
+    })
+    if (!returnTransfer.ok) {
+      blocked.push({ docNo: order.docNo, message: returnTransfer.message || '退料入库失败' })
+      return
+    }
+    if (returnTransfer.inboundOrder) {
+      import('@/store/materialReturnStore')
+        .then(({ syncMaterialReturnOnOutboundConfirm }) => {
+          syncMaterialReturnOnOutboundConfirm(order, returnTransfer.inboundOrder)
+        })
+        .catch(() => {})
+    }
 
     recomputeOutboundOrderStatus(order)
     order.auditor = operator
@@ -486,7 +509,9 @@ export function confirmOutbound(ids, { operator = 'admin1' } = {}) {
     const action = order.status === '部分出库' ? '部分确认出库' : '整单确认出库'
     const inboundRemark = transfer.inboundOrder?.docNo
       ? `；生成领料入库单 ${transfer.inboundOrder.docNo}`
-      : ''
+      : returnTransfer.inboundOrder?.docNo
+        ? `；生成退料入库单 ${returnTransfer.inboundOrder.docNo}`
+        : ''
     appendOutboundOperationLog(order, {
       action,
       operator,
@@ -527,6 +552,20 @@ export function confirmOutboundLine(orderId, lineId, { operator = 'admin1' } = {
   if (!transfer.ok) {
     return { ok: false, message: transfer.message || '领入仓调入失败' }
   }
+  const returnTransfer = transferReturnOutboundToShipWarehouse(order, {
+    lineIds: [lineId],
+    operator,
+  })
+  if (!returnTransfer.ok) {
+    return { ok: false, message: returnTransfer.message || '退料入库失败' }
+  }
+  if (returnTransfer.inboundOrder) {
+    import('@/store/materialReturnStore')
+      .then(({ syncMaterialReturnOnOutboundConfirm }) => {
+        syncMaterialReturnOnOutboundConfirm(order, returnTransfer.inboundOrder)
+      })
+      .catch(() => {})
+  }
 
   recomputeOutboundOrderStatus(order)
   order.auditor = operator
@@ -534,7 +573,9 @@ export function confirmOutboundLine(orderId, lineId, { operator = 'admin1' } = {
   const action = order.status === '部分出库' ? '部分确认出库' : '整单确认出库'
   const inboundRemark = transfer.inboundOrder?.docNo
     ? `；生成领料入库单 ${transfer.inboundOrder.docNo}`
-    : ''
+    : returnTransfer.inboundOrder?.docNo
+      ? `；生成退料入库单 ${returnTransfer.inboundOrder.docNo}`
+      : ''
   appendOutboundOperationLog(order, {
     action,
     operator,

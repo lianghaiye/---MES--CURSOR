@@ -144,7 +144,7 @@
 
       <a-tab-pane v-if="showRelatedTab" key="related" :tab="`关联单据 (${relatedTabCount})`">
         <div class="tab-scroll-body">
-          <DetailSectionCard v-if="isMaterialReqType" title="关联单据">
+          <DetailSectionCard v-if="isMaterialReqType || isMaterialReturnType" title="关联单据">
             <a-table
               :columns="relatedOutboundColumns"
               :data-source="relatedOutbounds"
@@ -676,6 +676,7 @@ import { QC_TASK_RESULT } from '@/constants/qcTaskResult'
 import { getQcTaskRouteBundle } from '@/utils/qcTaskRoutes'
 import {
   isMaterialReqInbound,
+  isMaterialReturnInbound,
   isPurchaseInbound,
   isFinishedOrSemiInbound,
   isStocktakeInbound,
@@ -773,6 +774,7 @@ const lineColumns = inboundDetailLineColumns
 const lineScrollX = computed(() => lineColumns.reduce((s, c) => s + (c.width || 80), 0))
 
 const isMaterialReqType = computed(() => isMaterialReqInbound(record.value))
+const isMaterialReturnType = computed(() => isMaterialReturnInbound(record.value))
 const isPurchaseType = computed(() => isPurchaseInbound(record.value))
 const isFinishedType = computed(() => isFinishedOrSemiInbound(record.value))
 const isStocktakeType = computed(() => isStocktakeInbound(record.value))
@@ -800,6 +802,7 @@ const qcLines = computed(() =>
 const showRelatedTab = computed(
   () =>
     isMaterialReqType.value ||
+    isMaterialReturnType.value ||
     isPurchaseType.value ||
     isStocktakeType.value ||
     isTransferType.value ||
@@ -815,7 +818,7 @@ const showQcTab = computed(() => isPurchaseType.value || isFinishedType.value)
 const showCutSettleTab = computed(() => isRemnantType.value)
 
 const relatedTabCount = computed(() => {
-  if (isMaterialReqType.value) return relatedOutbounds.value.length
+  if (isMaterialReqType.value || isMaterialReturnType.value) return relatedOutbounds.value.length
   if (isPurchaseType.value)
     return relatedPurchaseOrders.value.length + relatedPurchaseReceipts.value.length
   if (isStocktakeType.value) return relatedStocktakes.value.length

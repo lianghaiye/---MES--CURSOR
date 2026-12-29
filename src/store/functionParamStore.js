@@ -308,8 +308,15 @@ function normalizePurchaseMergeMode(mode) {
 /** 质检门控：按业务类型配置（强管控阻断 / 弱管控仅预警） */
 export const QC_GATE_POLICY_PARAM_OPTIONS = [
   { value: 'soft', label: '弱管控（仅预警）' },
-  { value: 'hard', label: '强管控（阻断下游）', disabled: true },
+  { value: 'hard', label: '强管控（阻断下游）' },
 ]
+
+/** 当期开放强管控的业务类型；其余类型仍仅弱管控 */
+export const QC_GATE_HARD_ENABLED_SCOPES = ['成品检']
+
+export function isQcGateHardEnabled(bizScope) {
+  return QC_GATE_HARD_ENABLED_SCOPES.includes(String(bizScope || '').trim())
+}
 
 export const QC_GATE_POLICY_BIZ_SCOPES = [
   '来料质检',
@@ -320,22 +327,24 @@ export const QC_GATE_POLICY_BIZ_SCOPES = [
 ]
 
 export const QC_GATE_POLICY_DESCRIPTION =
-  '按质检业务类型配置下游门控强度。弱管控：未检/不合格等场景 Toast 预警，不拦截入库、报工、出库操作；强管控：直接阻断。当期仅开放弱管控，强管控后续开放。'
+  '按质检业务类型配置下游门控强度。弱管控：已发起质检但未完成或不合格时 Toast 预警，不拦截。成品检强管控：已有成品检且未完成、不通过无可入库数量、或入库数量超过合格+让步时阻断；工单没有成品检、快速入库未关联工单时不阻断。来料/外协/过程检/出厂检强管控后续开放。'
 
-function normalizeQcGatePolicyParam(value) {
+export const BLOCK_FINISHED_INBOUND_UNTIL_WO_COMPLETE_DESCRIPTION =
+  '关闭：工单未完成也可申请、生成并确认成品入库。开启：关联工单须为「已完成」，否则不允许提交成品入库申请、由成品检生成成品入库单、手工新建成品入库单，以及确认入库。快速入库未关联工单时不受此限制。默认关闭。'
+
+function normalizeQcGatePolicyParam(value, bizScope) {
   const v = String(value || '').trim()
-  if (v === 'strong') return 'hard'
-  if (v === 'weak') return 'soft'
-  const hit = QC_GATE_POLICY_PARAM_OPTIONS.find((o) => o.value === v)
-  // 当期仅开放弱管控；历史 hard / 非法值一律回落 soft
-  if (hit && !hit.disabled) return hit.value
+  if (v === 'strong' || v === 'hard') {
+    return isQcGateHardEnabled(bizScope) ? 'hard' : 'soft'
+  }
+  if (v === 'weak' || v === 'soft') return 'soft'
   return 'soft'
 }
 
 function normalizeQcGatePolicyMap(map = {}) {
   const result = {}
   QC_GATE_POLICY_BIZ_SCOPES.forEach((scope) => {
-    result[scope] = normalizeQcGatePolicyParam(map?.[scope])
+    result[scope] = normalizeQcGatePolicyParam(map?.[scope], scope)
   })
   return result
 }
@@ -351,6 +360,7 @@ export const AUTO_APPROVE_TYPES = {
   SALES_CONTRACT_CHANGE: 'salesContractChange',
   FINISHED_INBOUND: 'finishedInbound',
   MATERIAL_REQUISITION: 'materialRequisition',
+  MATERIAL_RETURN: 'materialReturn',
   SPARE_REQUISITION: 'spareRequisition',
   INVENTORY_DEDUCT: 'inventoryDeduct',
   SCRAP_ORDER: 'scrapOrder',
@@ -367,6 +377,7 @@ export const AUTO_APPROVE_OPTIONS = [
   { value: AUTO_APPROVE_TYPES.SALES_CONTRACT_CHANGE, label: '合同变更审批' },
   { value: AUTO_APPROVE_TYPES.FINISHED_INBOUND, label: '成品入库申请' },
   { value: AUTO_APPROVE_TYPES.MATERIAL_REQUISITION, label: '领料申请' },
+  { value: AUTO_APPROVE_TYPES.MATERIAL_RETURN, label: '退料申请' },
   { value: AUTO_APPROVE_TYPES.SPARE_REQUISITION, label: '备件申领' },
   { value: AUTO_APPROVE_TYPES.INVENTORY_DEDUCT, label: '库存扣减' },
   { value: AUTO_APPROVE_TYPES.SCRAP_ORDER, label: '报废单审批' },
@@ -376,6 +387,7 @@ export const AUTO_APPROVE_DESCRIPTION =
   '勾选后对应单据提交即自动审批通过。勾选「销售订单变更」后，订单变更单提交即回写基本信息与销售明细（数量、交期、税率、单价、折扣、取消行及客户等）；勾选「采购订单价格变更」后，价格变更单提交即回写采购订单有效价；勾选「外协订单价格变更」后，价格变更单提交即回写外协订单有效价。' +
   '勾选「合同审批」后，销售合同提交即自动生效；勾选「合同变更审批」后，合同变更单提交即自动应用到合同。自动审批时审核人显示为「系统自动审批」。' +
   '未勾选「领料申请」时，领料申请单需人工审核（待审核 → 审核通过 / 审核驳回）。' +
+  '未勾选「退料申请」时，退料申请单需人工审核；勾选后提交即审核通过并生成退料出库单。' +
   '未勾选「备件申领」时，备件申领单需人工审核（待审核 → 审核通过 / 审核驳回）；勾选后提交即审核通过并生成备件出库单。' +
   '未勾选「成品入库申请」时，成品入库申请单需人工审核（待审核 → 审核通过 / 审核驳回）；勾选后提交即审核通过并生成成品入库单。' +
   '「库存扣减」自动确认仅对「自主领料+完工后预扣+确认」生效：勾选后生成扣减单即自动确认；未勾选则须人工确认。' +
@@ -414,6 +426,7 @@ function createDefaultAutoApproveDocs() {
     [AUTO_APPROVE_TYPES.SALES_CONTRACT_CHANGE]: false,
     [AUTO_APPROVE_TYPES.FINISHED_INBOUND]: false,
     [AUTO_APPROVE_TYPES.MATERIAL_REQUISITION]: false,
+    [AUTO_APPROVE_TYPES.MATERIAL_RETURN]: false,
     [AUTO_APPROVE_TYPES.SPARE_REQUISITION]: false,
     [AUTO_APPROVE_TYPES.INVENTORY_DEDUCT]: false,
     [AUTO_APPROVE_TYPES.SCRAP_ORDER]: false,
@@ -492,7 +505,7 @@ export const FUNCTION_PARAM_CATEGORIES = [
   {
     key: 'production',
     label: '生产与计划',
-    description: '生产计划、工单物料、报工与工资推送相关配置。',
+    description: '生产计划、工单物料、报工、成品入库与工资推送相关配置。',
   },
   {
     key: 'quality',
@@ -767,6 +780,13 @@ export const FUNCTION_PARAM_ROWS = [
     controlType: 'switch',
   },
   {
+    key: 'blockFinishedInboundUntilWorkOrderComplete',
+    category: 'production',
+    scenario: '工单未完成不允许成品入库',
+    description: BLOCK_FINISHED_INBOUND_UNTIL_WO_COMPLETE_DESCRIPTION,
+    controlType: 'switch',
+  },
+  {
     key: 'salaryPushMode',
     category: 'production',
     scenario: '工资推送',
@@ -942,6 +962,8 @@ function loadFromStorage() {
           purchaseOrderMergeMode: normalizePurchaseMergeMode(parsed.purchaseOrderMergeMode),
           qcDefaultGatePolicy: normalizeQcGatePolicyParam(parsed.qcDefaultGatePolicy),
           qcGatePolicyByBizScope: normalizeQcGatePolicyMap(parsed.qcGatePolicyByBizScope),
+          blockFinishedInboundUntilWorkOrderComplete:
+            parsed.blockFinishedInboundUntilWorkOrderComplete === true,
           displayParams: normalizeDisplayParams(parsed.displayParams),
         }
       }
@@ -993,6 +1015,7 @@ export const functionParamState = reactive({
     purchaseOrderMergeMode: PURCHASE_MERGE_MODES.MANUAL,
     qcDefaultGatePolicy: 'soft',
     qcGatePolicyByBizScope: normalizeQcGatePolicyMap(),
+    blockFinishedInboundUntilWorkOrderComplete: false,
     displayParams: createDefaultDisplayParams(),
   },
 })
@@ -1383,18 +1406,18 @@ export function setQcDefaultGatePolicy(value) {
 export function getQcGatePolicyByBizScope(bizScope) {
   const scope = String(bizScope || '').trim()
   const map = functionParamState.params.qcGatePolicyByBizScope || {}
-  if (scope && map[scope]) return normalizeQcGatePolicyParam(map[scope])
+  if (scope && map[scope]) return normalizeQcGatePolicyParam(map[scope], scope)
   return getQcDefaultGatePolicy()
 }
 
 export function setQcGatePolicyByBizScope(bizScope, policy) {
   const scope = String(bizScope || '').trim()
   if (!scope) return { ok: false, message: 'bizScope 不能为空' }
-  const normalized = normalizeQcGatePolicyParam(policy)
-  const hit = QC_GATE_POLICY_PARAM_OPTIONS.find((o) => o.value === String(policy || '').trim())
-  if (hit?.disabled || (String(policy || '').trim() === 'hard' && normalized === 'soft')) {
-    return { ok: false, message: '当期仅开放弱管控，强管控后续开放' }
+  const requested = String(policy || '').trim()
+  if ((requested === 'hard' || requested === 'strong') && !isQcGateHardEnabled(scope)) {
+    return { ok: false, message: '该业务类型强管控后续开放' }
   }
+  const normalized = normalizeQcGatePolicyParam(policy, scope)
   if (!functionParamState.params.qcGatePolicyByBizScope) {
     functionParamState.params.qcGatePolicyByBizScope = normalizeQcGatePolicyMap()
   }
@@ -1410,6 +1433,16 @@ export function getQcGatePolicyMap() {
 export function setQcGatePolicyMap(map = {}) {
   functionParamState.params.qcGatePolicyByBizScope = normalizeQcGatePolicyMap(map)
   functionParamState.params.qcDefaultGatePolicy = 'soft'
+  return { ok: true }
+}
+
+/** 工单未完成是否禁止成品入库（默认关闭） */
+export function isBlockFinishedInboundUntilWorkOrderComplete() {
+  return functionParamState.params.blockFinishedInboundUntilWorkOrderComplete === true
+}
+
+export function setBlockFinishedInboundUntilWorkOrderComplete(value) {
+  functionParamState.params.blockFinishedInboundUntilWorkOrderComplete = Boolean(value)
   return { ok: true }
 }
 

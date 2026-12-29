@@ -61,7 +61,7 @@
           <DetailSectionCard title="基本信息">
             <OutboundOrderBasicInfoSection
               :record="record"
-              :is-material-req-outbound="isMaterialReqOutbound"
+              :is-material-req-outbound="isLineSideTransferOutbound"
             >
               <template #sourceOrderNo>
                 <span>{{ record.sourceOrderNo || '—' }}</span>
@@ -111,6 +111,9 @@
                 </template>
                 <template v-else-if="column.key === 'locationNo'">
                   {{ line.locationNo || '—' }}
+                </template>
+                <template v-else-if="column.key === 'applyQty'">
+                  {{ formatOutboundApplyQty(line, record) }}
                 </template>
                 <template v-else-if="column.key === 'shipQty'">
                   {{ formatQtyWithUnit(line.shipQty, resolveOutboundStockUnit(line)) }}
@@ -276,7 +279,7 @@
       </a-tab-pane>
 
       <a-tab-pane
-        v-if="isMaterialReqOutbound"
+        v-if="isLineSideTransferOutbound"
         key="related"
         :tab="`关联单据 (${relatedInbounds.length})`"
       >
@@ -289,7 +292,7 @@
               size="small"
               bordered
               :pagination="false"
-              :locale="{ emptyText: '暂无领入仓入库单（确认出库后生成）' }"
+              :locale="{ emptyText: relatedInboundEmptyText }"
             >
               <template #bodyCell="{ column, record: row, index }">
                 <template v-if="column.key === 'index'">{{ index + 1 }}</template>
@@ -713,6 +716,7 @@ import {
   normalizePieceSerialNos,
   resolveOutboundStockUnit,
 } from '@/utils/outboundLineHelpers'
+import { formatOutboundApplyQty } from '@/utils/outboundApplyQty'
 import { resolveOutboundWorkOrders } from '@/utils/outboundWorkOrders'
 import { inboundOrderState } from '@/store/inboundOrderStore'
 import { inboundStatusColor } from '@/mock/inboundOptions'
@@ -818,6 +822,15 @@ const lineColumns = computed(() =>
 const lineScrollX = computed(() => lineColumns.value.reduce((s, c) => s + (c.width || 80), 0))
 
 const isMaterialReqOutbound = computed(() => record.value?.outboundType === '领料出库')
+const isMaterialReturnOutbound = computed(() => record.value?.outboundType === '退料出库')
+const isLineSideTransferOutbound = computed(
+  () => isMaterialReqOutbound.value || isMaterialReturnOutbound.value,
+)
+const relatedInboundEmptyText = computed(() =>
+  isMaterialReturnOutbound.value
+    ? '暂无退回仓入库单（确认出库后生成）'
+    : '暂无领入仓入库单（确认出库后生成）',
+)
 const isPurchaseReturnOutbound = computed(() => record.value?.outboundType === '采购退货')
 const isOutsourcingReturnOutbound = computed(() => record.value?.outboundType === '外协退货')
 const isSalesOutbound = computed(() => record.value?.outboundType === '销售出库')
@@ -830,7 +843,7 @@ const showGenericRelatedTab = computed(
     !isSalesOutbound.value &&
     !isPurchaseReturnOutbound.value &&
     !isOutsourcingReturnOutbound.value &&
-    !isMaterialReqOutbound.value &&
+    !isLineSideTransferOutbound.value &&
     !isTransferOutbound.value &&
     !isStocktakeOutbound.value &&
     !isIssueOutbound.value,

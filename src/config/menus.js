@@ -110,6 +110,11 @@ export const sideMenus = {
       path: '/production/material-requisition',
     },
     {
+      key: 'material-return',
+      label: '退料管理',
+      path: '/production/material-return',
+    },
+    {
       key: 'finished-inbound',
       label: '成品入库',
       path: '/production/finished-inbound',
@@ -588,6 +593,9 @@ export const routeTitles = {
   '/production/material-requisition': '领料管理',
   '/production/material-requisition/create': '申请领料',
   '/production/material-requisition/:id': '领料申请详情',
+  '/production/material-return': '退料管理',
+  '/production/material-return/create': '申请退料',
+  '/production/material-return/:id': '退料申请详情',
   '/production/finished-inbound': '成品入库',
   '/production/finished-inbound/create': '申请成品入库',
   '/production/finished-inbound/:id': '成品入库申请详情',
@@ -819,6 +827,7 @@ export const dynamicRouteTitles = [
   { pattern: /^\/report-management\/process-report\/wo\/[^/]+$/, title: '任务报工详情' },
   { pattern: /^\/report-management\/process-report\/[^/]+$/, title: '工序报工详情' },
   { pattern: /^\/production\/rework-orders\/(?!new$)[^/]+$/, title: '返工单详情' },
+  { pattern: /^\/production\/material-return\/(?!create$)[^/]+$/, title: '退料申请详情' },
   { pattern: /^\/labor-salary\/labor-hour\/[^/]+$/, title: '工时详情' },
   { pattern: /^\/planning\/design-task\/[^/]+\/detail$/, title: '设计任务详情' },
 ]

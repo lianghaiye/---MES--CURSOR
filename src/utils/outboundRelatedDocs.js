@@ -57,7 +57,12 @@ export function listRelatedInboundsForOutbound(outbound) {
       return
     }
     if (docNo && (o.outboundDocNo === docNo || o.sourceOrderNo === docNo)) {
-      if (o.inboundType === '领料入库' || o.sourceType === '领料出库') {
+      if (
+        o.inboundType === '领料入库' ||
+        o.sourceType === '领料出库' ||
+        o.inboundType === '退料入库' ||
+        o.sourceType === '退料出库'
+      ) {
         byId.set(o.id, o)
       }
     }

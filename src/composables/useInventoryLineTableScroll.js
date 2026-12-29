@@ -29,7 +29,7 @@ function debounce(fn, wait) {
  * 出入库/采购等新增页明细表：
  * - 不定高、不出现表内纵向滚动；行随内容撑开，整页上下滚动查看
  * - 标题栏由 FormCreateShell sticky 固定
- * - 横向滚动：底部合计区域可见滚动条，表头/表体同步 scrollLeft
+ * - 横向滚动：仅底部合计区显示滚动条，表头/表体同步 scrollLeft（表内横条已隐藏）
  */
 export function useInventoryLineTableScroll({ scrollX, getRowCount }) {
   const panelRef = ref(null)

@@ -28,6 +28,13 @@ function isConfirmedInboundOrder(order) {
   return order?.status === '已完成' || order?.status === '已入库' || order?.status === '已确认'
 }
 
+/** 整单已确认，或该明细已单独确认入库 */
+function isInboundLineConfirmed(order, line) {
+  if ((line?.lineStatus || '') === '已拒绝') return false
+  if ((line?.lineStatus || '') === '已入库') return true
+  return isConfirmedInboundOrder(order)
+}
+
 function isActiveInboundOrder(order) {
   if (!order) return false
   const status = order.status || ''
@@ -62,10 +69,9 @@ export function listInboundOrdersForReceipt(receipt) {
 export function calcReceiptLineConfirmedInboundQty(receipt, receiptLine) {
   let total = 0
   listInboundOrdersForReceipt(receipt).forEach((order) => {
-    if (!isConfirmedInboundOrder(order)) return
     ;(order.lineItems || []).forEach((li) => {
       if (!matchReceiptLine(receiptLine, li)) return
-      if ((li.lineStatus || '') === '已拒绝') return
+      if (!isInboundLineConfirmed(order, li)) return
       total += Number(li.qty) || 0
     })
   })
