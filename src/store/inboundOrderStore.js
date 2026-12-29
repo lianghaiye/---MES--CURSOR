@@ -1,6 +1,11 @@
 import { reactive, watch } from 'vue'
 import dayjs from 'dayjs'
-import { cloneInboundSeedOrders, createInboundLine, createInboundOrder } from '@/mock/inboundOrders'
+import {
+  cloneInboundSeedOrders,
+  createInboundLine,
+  createInboundOrder,
+  ensureOiocDualUnitInboundOrder,
+} from '@/mock/inboundOrders'
 import { ensureCrossDemoInboundOrders } from '@/mock/crossModuleDemoSeed'
 import { ensureMultiUnitFlowInboundOrders } from '@/mock/multiUnitFlowDemoSeed'
 import { ensureOneItemOneCodeInventoryInboundOrders } from '@/mock/oneItemOneCodeInventoryDemoSeed'
@@ -130,10 +135,12 @@ function initOrders() {
     shouldReseed() || !stored?.length
       ? cloneInboundSeedOrders().map(normalizeLegacyOrder)
       : stored.map(normalizeLegacyOrder)
-  return ensureOneItemOneCodeInventoryInboundOrders(
-    ensureMultiUnitFlowInboundOrders(
-      ensurePurchaseSettleDemoInboundOrders(
-        ensurePeriodSettleDemoInboundOrders(ensureCrossDemoInboundOrders(base)),
+  return ensureOiocDualUnitInboundOrder(
+    ensureOneItemOneCodeInventoryInboundOrders(
+      ensureMultiUnitFlowInboundOrders(
+        ensurePurchaseSettleDemoInboundOrders(
+          ensurePeriodSettleDemoInboundOrders(ensureCrossDemoInboundOrders(base)),
+        ),
       ),
     ),
   )

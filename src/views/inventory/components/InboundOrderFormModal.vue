@@ -449,37 +449,55 @@
                         />
                       </template>
                     </InventoryLineEditableCell>
-                    <InventoryLineEditableCell
-                      v-else
-                      :active="isLineCellEditing(record.id, 'stockUnitQty')"
-                      :display="
-                        formatQtyWithUnit(
-                          getStockUnitQtyValue(record),
-                          resolveInboundStockUnit(record),
-                        )
-                      "
-                      :empty="
-                        getUniformPieceValue(record) == null || getUniformPieceValue(record) === ''
-                      "
-                      numeric
-                      @activate="startLineCellEdit(record.id, 'stockUnitQty')"
-                      @end="endLineCellEdit"
-                    >
-                      <template #edit="{ endEdit }">
-                        <a-input-number
-                          :value="getUniformPieceValue(record)"
-                          :min="0.001"
-                          :precision="4"
-                          size="small"
-                          style="width: 100%"
-                          autofocus
-                          placeholder="单件数量"
-                          @update:value="(v) => onLineStockUnitQtyInput(record, v)"
-                          @blur="endEdit"
-                          @pressEnter="endEdit"
-                        />
-                      </template>
-                    </InventoryLineEditableCell>
+                    <div v-else class="stock-qty-cell">
+                      <InventoryLineEditableCell
+                        v-if="shouldOpenInboundQtyEditModal(record)"
+                        :display="
+                          formatQtyWithUnit(
+                            inboundQtyModalFilledValue(record),
+                            resolveInboundStockUnit(record),
+                          )
+                        "
+                        :empty="inboundQtyModalFilledValue(record) == null"
+                        placeholder="点击填写"
+                        numeric
+                        @activate="openInboundQtyEditModal(record)"
+                      />
+                      <InventoryLineEditableCell
+                        v-else
+                        :active="isLineCellEditing(record.id, 'stockUnitQty')"
+                        :display="
+                          formatQtyWithUnit(
+                            getStockUnitQtyValue(record),
+                            resolveInboundStockUnit(record),
+                          )
+                        "
+                        :empty="
+                          getUniformPieceValue(record) == null || getUniformPieceValue(record) === ''
+                        "
+                        numeric
+                        @activate="startLineCellEdit(record.id, 'stockUnitQty')"
+                        @end="endLineCellEdit"
+                      >
+                        <template #edit="{ endEdit }">
+                          <a-input-number
+                            :value="getUniformPieceValue(record)"
+                            :min="0.001"
+                            :precision="4"
+                            size="small"
+                            style="width: 100%"
+                            autofocus
+                            placeholder="单件数量"
+                            @update:value="(v) => onLineStockUnitQtyInput(record, v)"
+                            @blur="endEdit"
+                            @pressEnter="endEdit"
+                          />
+                        </template>
+                      </InventoryLineEditableCell>
+                      <div v-if="inboundUniformQtyHint(record)" class="stock-qty-calc-hint">
+                        {{ inboundUniformQtyHint(record) }}
+                      </div>
+                    </div>
                   </template>
                   <span v-else class="cell-disabled">{{
                     formatQtyWithUnit(record.qty, resolveInboundStockUnit(record))
@@ -764,6 +782,7 @@ import { createInboundLine } from '@/mock/inboundOrders'
 import {
   INBOUND_ENTRY_MODE,
   allowsInboundTotalEntry,
+  coerceInboundEntryMode,
   isOneItemOneCodeBarcode,
 } from '@/utils/variableLengthMaterial'
 import { useSpuVariantConfig } from '@/composables/useSpuVariantConfig'
@@ -1196,6 +1215,51 @@ function allowsLineTotalEntry(line) {
 
 function isOneItemOneCodeLine(line) {
   return isOneItemOneCodeBarcode(line?.barcodeType)
+}
+
+/** 一物一码且点收数量不为 1：列表点入库数量改走明细编辑弹窗 */
+function shouldOpenInboundQtyEditModal(line) {
+  if (!isInboundDualUnitLine(line) || !isOneItemOneCodeLine(line)) return false
+  return Number(line?.purchaseQty) !== 1
+}
+
+function openInboundQtyEditModal(record) {
+  if (!record?.itemCode) {
+    message.warning('请先选择物品')
+    return
+  }
+  openLineEdit(record, 'edit')
+}
+
+/** 弹窗路径下：未填单件/逐件时列表不展示默认件数，避免误看成已填入库总量 */
+function inboundQtyModalFilledValue(line) {
+  const mode = coerceInboundEntryMode(line?.inboundEntryMode, line?.barcodeType)
+  if (mode === INBOUND_ENTRY_MODE.PIECE) {
+    const pieces = line?.pieceValues || line?.pieceLengths || line?.pieceWeights || []
+    if (!Array.isArray(pieces) || !pieces.some((v) => Number(v) > 0)) return null
+    const total = getStockUnitQtyValue(line)
+    return total == null || total === '' ? null : total
+  }
+  const per = Number(getUniformPieceValue(line))
+  if (!(per > 0)) return null
+  const total = getStockUnitQtyValue(line)
+  return total == null || total === '' ? null : total
+}
+
+function inboundUniformQtyHint(line) {
+  if (!shouldOpenInboundQtyEditModal(line)) return ''
+  const pieceCount = Number(line.purchaseQty)
+  if (!(pieceCount > 1)) return ''
+  const total = Number(getStockUnitQtyValue(line))
+  if (!(total > 0)) return ''
+  const unit = resolveInboundStockUnit(line)
+  const mode = coerceInboundEntryMode(line.inboundEntryMode, line.barcodeType)
+  if (mode === INBOUND_ENTRY_MODE.PIECE) {
+    return `各件合计=${formatQty(total)}${unit}`
+  }
+  const per = Number(getUniformPieceValue(line))
+  if (!(per > 0)) return ''
+  return `${formatQty(pieceCount)}×${formatQty(per)}${unit}=${formatQty(total)}${unit}`
 }
 
 function onLineStockUnitQtyInput(line, value) {
@@ -1786,6 +1850,21 @@ defineExpose({
   margin-left: 4px;
   color: rgba(0, 0, 0, 0.45);
   font-size: 12px;
+}
+
+.stock-qty-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.stock-qty-calc-hint {
+  font-size: 12px;
+  line-height: 18px;
+  color: #1677ff;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .cell-disabled {

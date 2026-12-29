@@ -95,6 +95,106 @@ function dualUnitLine(partial = {}) {
   })
 }
 
+export const OIOC_DUAL_INBOUND_DEMO_ID = 'ib-demo-oioc-dual-001'
+export const OIOC_DUAL_INBOUND_DEMO_DOC_NO = '1-20261229-OIOC1'
+
+/** 待入库：一物一码 + 采购单位≠库存单位，便于点收入库数量填写 */
+export function createOiocDualUnitPendingInboundOrder() {
+  const today = dayjs().format('YYYY-MM-DD')
+  return createInboundOrder({
+    id: OIOC_DUAL_INBOUND_DEMO_ID,
+    docNo: OIOC_DUAL_INBOUND_DEMO_DOC_NO,
+    inboundType: '采购入库',
+    status: '待入库',
+    sourceChannel: INBOUND_SOURCE.MANUAL,
+    warehouse: '原料仓',
+    warehouseKeeper: 'admin1',
+    inboundDate: today,
+    deliveryDate: today,
+    itemType: '物料',
+    supplier: '钢材供应商乙',
+    sourceOrderNo: 'PO20261229001',
+    sourceType: '采购订单',
+    handler: 'admin1',
+    creator: '管理员',
+    createdAt: `${today} 09:10:00`,
+    remark:
+      '演示：一物一码多单位（根→米 / 根→kg）。点收≠1 时点入库数量打开明细编辑；填写后显示点收×单件=入库总量',
+    lineItems: [
+      dualUnitLine({
+        id: 'ib-demo-oioc-dual-001-l1',
+        itemCode: 'WL-BAR-45-20',
+        itemName: '圆钢 45# φ20',
+        specModel: 'φ20',
+        material: '45#',
+        barcodeType: '一物一码',
+        purchaseUnit: '根',
+        purchaseQty: 3,
+        unit: '米',
+        stockUnit: '米',
+        inboundMeasureMode: 'length',
+        inboundEntryMode: 'uniform',
+        uniformValue: 12,
+        qty: 36,
+        unitPrice: 42,
+        totalPrice: 1512,
+        warehouse: '原料仓',
+        locationNo: 'B-02-02',
+      }),
+      dualUnitLine({
+        id: 'ib-demo-oioc-dual-001-l2',
+        itemCode: 'WL-CHANNEL-10',
+        itemName: '槽钢 Q235 10#',
+        specModel: '10#',
+        material: 'Q235',
+        barcodeType: '一物一码',
+        purchaseUnit: '根',
+        purchaseQty: 4,
+        unit: '米',
+        stockUnit: '米',
+        inboundMeasureMode: 'length',
+        inboundEntryMode: 'uniform',
+        uniformValue: undefined,
+        qty: null,
+        unitPrice: 55,
+        totalPrice: null,
+        warehouse: '原料仓',
+        locationNo: 'B-02-01',
+      }),
+      dualUnitLine({
+        id: 'ib-demo-oioc-dual-001-l3',
+        itemCode: 'WL-FLAT-Q235-50x8',
+        itemName: '扁钢 Q235 50×8',
+        specModel: '50×8',
+        material: 'Q235',
+        barcodeType: '一物一码',
+        purchaseUnit: '根',
+        purchaseQty: 3,
+        unit: 'kg',
+        stockUnit: 'kg',
+        inboundMeasureMode: 'generic',
+        inboundEntryMode: 'piece',
+        pieceValues: [12.4, 11.8, 13.1],
+        pieceWeights: [12.4, 11.8, 13.1],
+        qty: 37.3,
+        unitPrice: 6.8,
+        totalPrice: 253.64,
+        warehouse: '原料仓',
+        locationNo: 'C-01-01',
+      }),
+    ],
+  })
+}
+
+export function ensureOiocDualUnitInboundOrder(orders = []) {
+  const demo = createOiocDualUnitPendingInboundOrder()
+  const list = Array.isArray(orders) ? [...orders] : []
+  const idx = list.findIndex((row) => row?.id === demo.id)
+  if (idx === -1) list.unshift(demo)
+  else list[idx] = { ...list[idx], ...demo, id: demo.id }
+  return list
+}
+
 /**
  * 入库单种子（v6）：含单位口径演示（单单位 / 双单位 / 结算 / 采购≠结算 / 三口径）+ 原双单位条码演示。
  * 刷新后若 seed version 变化会整表重载。
@@ -372,6 +472,9 @@ export function cloneInboundSeedOrders() {
         }),
       ],
     }),
+
+    // 待入库：一物一码多单位（点收≠1 打开明细编辑）
+    createOiocDualUnitPendingInboundOrder(),
 
     // 2 待入库：一物一码（统一单件）
     createInboundOrder({

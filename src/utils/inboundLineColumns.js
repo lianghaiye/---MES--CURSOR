@@ -26,7 +26,7 @@ export const inboundFormLineColumns = [
   /** 点收数量：按采购单位计，如「3 根」；单单位时与入库数量同值 */
   { title: '点收数量', key: 'qty', width: 120 },
   /** 入库数量：按库存单位入账，如「36 米」；单单位同点收数量 */
-  { title: '入库数量', key: 'stockUnitQty', width: 130 },
+  { title: '入库数量', key: 'stockUnitQty', width: 180 },
   /** 有结算单位时展示，如「55.5 kg」 */
   { title: '结算数量', key: 'settleQty', width: 150 },
   { title: '入库仓库', key: 'warehouse', width: 120 },
@@ -46,7 +46,7 @@ export const RECEIVE_QTY_TIP =
 
 /** 入库数量列提示文案（库存单位入账量） */
 export const STOCK_UNIT_QTY_TIP =
-  '采购单位≠库存单位时，按库存单位填写的实际入账量。一批一码/一类一码：默认填合计，生成一个批次；一物一码：默认填单件数量，每个数量各生成一个批次。'
+  '采购单位≠库存单位时，按库存单位填写的实际入账量。一批一码/一类一码：默认填合计，生成一个批次；一物一码：默认填单件数量。点收数量不为 1 时，点击本列打开明细编辑填写；填写后显示「点收数量×单件数量=入库总量」。'
 
 /** 结算数量列提示 */
 export const SETTLE_QTY_TIP =
