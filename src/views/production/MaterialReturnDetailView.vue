@@ -207,14 +207,20 @@ function goInbound(row) {
 function onApprove() {
   Modal.confirm({
     title: '审核通过',
-    content: `确认通过退料单 ${record.value.returnNo}？`,
+    content: `确认通过退料单 ${record.value.returnNo}？通过后将生成退料出库单和退料入库单。`,
     onOk() {
       const res = approveMaterialReturn(record.value.id)
       if (!res.ok) {
         message.warning(res.message)
         return
       }
-      message.success('已通过')
+      const outboundNo = res.record.outboundDocNo
+      const inboundNo = res.record.inboundDocNo
+      message.success(
+        outboundNo || inboundNo
+          ? `已通过，出库单 ${outboundNo || '—'}，入库单 ${inboundNo || '—'}`
+          : '已通过',
+      )
     },
   })
 }

@@ -178,6 +178,7 @@ export function canApproveOutbound(order) {
 
 /** 待出库可整单拒绝出库（未实际扣账前） */
 export function canRefuseOutbound(order) {
+  if (order?.outboundType === '退料出库' && (order.inboundOrderId || order.inboundDocNo)) return false
   if (!order || normalizeOutboundStatus(order.status) !== '待出库') return false
   const lines = order.lineItems || []
   if (!lines.length) return true
@@ -189,6 +190,7 @@ export function canRefuseOutbound(order) {
 
 /** 明细行是否可拒绝出库 */
 export function canRefuseOutboundLine(order, line) {
+  if (order?.outboundType === '退料出库' && (order.inboundOrderId || order.inboundDocNo)) return false
   if (!order || !line) return false
   const head = normalizeOutboundStatus(order.status)
   if (head !== '待出库' && head !== '部分出库') return false
@@ -495,10 +497,15 @@ export function confirmOutbound(ids, { operator = 'admin1' } = {}) {
       blocked.push({ docNo: order.docNo, message: returnTransfer.message || '退料入库失败' })
       return
     }
-    if (returnTransfer.inboundOrder) {
+    const returnInbounds = returnTransfer.inboundOrders?.length
+      ? returnTransfer.inboundOrders
+      : returnTransfer.inboundOrder
+        ? [returnTransfer.inboundOrder]
+        : []
+    if (returnInbounds.length) {
       import('@/store/materialReturnStore')
         .then(({ syncMaterialReturnOnOutboundConfirm }) => {
-          syncMaterialReturnOnOutboundConfirm(order, returnTransfer.inboundOrder)
+          syncMaterialReturnOnOutboundConfirm(order, returnInbounds)
         })
         .catch(() => {})
     }
@@ -507,10 +514,11 @@ export function confirmOutbound(ids, { operator = 'admin1' } = {}) {
     order.auditor = operator
     order.auditDate = dayjs().format('YYYY-MM-DD HH:mm:ss')
     const action = order.status === '部分出库' ? '部分确认出库' : '整单确认出库'
+    const returnInboundNos = returnInbounds.map((item) => item.docNo).filter(Boolean).join('、')
     const inboundRemark = transfer.inboundOrder?.docNo
       ? `；生成领料入库单 ${transfer.inboundOrder.docNo}`
-      : returnTransfer.inboundOrder?.docNo
-        ? `；生成退料入库单 ${returnTransfer.inboundOrder.docNo}`
+      : returnInboundNos
+        ? `；生成退料入库单 ${returnInboundNos}`
         : ''
     appendOutboundOperationLog(order, {
       action,
@@ -559,10 +567,15 @@ export function confirmOutboundLine(orderId, lineId, { operator = 'admin1' } = {
   if (!returnTransfer.ok) {
     return { ok: false, message: returnTransfer.message || '退料入库失败' }
   }
-  if (returnTransfer.inboundOrder) {
+  const returnInbounds = returnTransfer.inboundOrders?.length
+    ? returnTransfer.inboundOrders
+    : returnTransfer.inboundOrder
+      ? [returnTransfer.inboundOrder]
+      : []
+  if (returnInbounds.length) {
     import('@/store/materialReturnStore')
       .then(({ syncMaterialReturnOnOutboundConfirm }) => {
-        syncMaterialReturnOnOutboundConfirm(order, returnTransfer.inboundOrder)
+        syncMaterialReturnOnOutboundConfirm(order, returnInbounds)
       })
       .catch(() => {})
   }
@@ -571,10 +584,11 @@ export function confirmOutboundLine(orderId, lineId, { operator = 'admin1' } = {
   order.auditor = operator
   order.auditDate = dayjs().format('YYYY-MM-DD HH:mm:ss')
   const action = order.status === '部分出库' ? '部分确认出库' : '整单确认出库'
+  const returnInboundNos = returnInbounds.map((item) => item.docNo).filter(Boolean).join('、')
   const inboundRemark = transfer.inboundOrder?.docNo
     ? `；生成领料入库单 ${transfer.inboundOrder.docNo}`
-    : returnTransfer.inboundOrder?.docNo
-      ? `；生成退料入库单 ${returnTransfer.inboundOrder.docNo}`
+    : returnInboundNos
+      ? `；生成退料入库单 ${returnInboundNos}`
       : ''
   appendOutboundOperationLog(order, {
     action,
@@ -1074,11 +1088,61 @@ function applyOutboundStockMovements(order, { lineIds } = {}) {
 }
 
 /** 校验是否可确认出库（出厂质检门控读取功能参数：弱预警 / 强阻断） */
+function hasLinkedMaterialReturnInbound(order) {
+  if (!order || order.outboundType !== '退料出库') return false
+  if (order.inboundOrderId || order.inboundDocNo) return true
+  try {
+    const { inboundOrderState } = require('@/store/inboundOrderStore')
+    return (inboundOrderState.orders || []).some(
+      (row) =>
+        row.inboundType === '退料入库' &&
+        (row.outboundOrderId === order.id || row.outboundDocNo === order.docNo),
+    )
+  } catch {
+    return false
+  }
+}
+
+/**
+ * 退料入库确认后，把对应退料出库明细记为已出库并扣减线边仓。
+ * 不在这里生成入库单。
+ */
+export function shipMaterialReturnOutboundLines(order, lineIds, operator = 'admin1') {
+  if (!order || order.outboundType !== '退料出库') {
+    return { ok: false, message: '不是退料出库单' }
+  }
+  const ids = (lineIds || []).filter((id) => {
+    const line = (order.lineItems || []).find((l) => l.id === id)
+    return line && (line.lineStatus || '待出库') !== '已出库' && (line.lineStatus || '') !== '已拒绝'
+  })
+  if (!ids.length) return { ok: true, order }
+
+  const stockCheck = applyOutboundStockMovements(order, { lineIds: ids })
+  if (!stockCheck.ok) return stockCheck
+
+  ids.forEach((lineId) => {
+    const line = order.lineItems.find((l) => l.id === lineId)
+    if (line) line.lineStatus = '已出库'
+  })
+  recomputeOutboundOrderStatus(order)
+  order.auditor = operator
+  order.auditDate = dayjs().format('YYYY-MM-DD HH:mm:ss')
+  appendOutboundOperationLog(order, {
+    action: order.status === '部分出库' ? '部分确认出库' : '整单确认出库',
+    operator,
+    remark: `退料入库确认后自动出库，本次 ${ids.length} 行`,
+  })
+  return { ok: true, order }
+}
+
 export function validateOutboundForConfirm(order) {
   if (!order) return { ok: false, message: '出库单不存在' }
   if (order.status === '已出库') return { ok: false, code: 'already_done', message: '已出库' }
   if (order.status !== '待出库' && order.status !== '部分出库') {
     return { ok: false, message: '仅「待出库 / 部分出库」状态可确认出库' }
+  }
+  if (hasLinkedMaterialReturnInbound(order)) {
+    return { ok: false, message: '请确认对应的退料入库单，确认后本单自动记为已出库' }
   }
 
   if (order.outboundType !== '销售出库') {

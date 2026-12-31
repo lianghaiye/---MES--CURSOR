@@ -699,6 +699,15 @@ export function confirmInboundOrders(ids, operator = 'admin1') {
       return
     }
 
+    if (order.inboundType === '退料入库' || order.sourceType === '生产退料') {
+      const { settleMaterialReturnOnInboundConfirm } = require('@/utils/materialReturnInboundConfirm')
+      const settled = settleMaterialReturnOnInboundConfirm(order, pendingLines, operator)
+      if (!settled.ok) {
+        blocked.push({ docNo: order.docNo, message: settled.message || '退料出库扣账失败' })
+        return
+      }
+    }
+
     for (const line of pendingLines) {
       const prep = prepareAndApplyInboundLine(order, line)
       if (!prep.ok) {
@@ -739,6 +748,14 @@ export function confirmInboundOrders(ids, operator = 'admin1') {
       /* ignore */
     }
     appendInboundConfirmLog(order, operator, pendingLines)
+    if (order.inboundType === '退料入库' || order.sourceType === '生产退料') {
+      try {
+        const { syncMaterialReturnOnInboundConfirm } = require('@/store/materialReturnStore')
+        syncMaterialReturnOnInboundConfirm(order)
+      } catch {
+        /* ignore */
+      }
+    }
     count += 1
   })
   return { count, blocked, warnings }
@@ -802,6 +819,12 @@ export function confirmInboundLine(orderId, lineId, operator = 'admin1') {
     return { ok: true, order, line }
   }
 
+  if (order.inboundType === '退料入库' || order.sourceType === '生产退料') {
+    const { settleMaterialReturnOnInboundConfirm } = require('@/utils/materialReturnInboundConfirm')
+    const settled = settleMaterialReturnOnInboundConfirm(order, [line], operator)
+    if (!settled.ok) return settled
+  }
+
   const prep = prepareAndApplyInboundLine(order, line)
   if (!prep.ok) return prep
 
@@ -833,6 +856,14 @@ export function confirmInboundLine(orderId, lineId, operator = 'admin1') {
     /* ignore */
   }
   appendInboundConfirmLog(order, operator, [line])
+  if (order.inboundType === '退料入库' || order.sourceType === '生产退料') {
+    try {
+      const { syncMaterialReturnOnInboundConfirm } = require('@/store/materialReturnStore')
+      syncMaterialReturnOnInboundConfirm(order)
+    } catch {
+      /* ignore */
+    }
+  }
   return { ok: true, order, line, warnings: qcGate.warnings || [] }
 }
 

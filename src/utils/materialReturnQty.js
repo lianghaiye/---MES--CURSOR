@@ -76,18 +76,79 @@ function addIssued(map, line, order) {
   map.set(key, prev)
 }
 
-function collectIssuedMap({ workOrderId, workOrderCode, req } = {}) {
+function resolveWorkOrderRefs({ workOrderId, workOrderCode, workOrders } = {}) {
+  const list = []
+  const push = (id, code) => {
+    const nextId = String(id || '').trim()
+    const nextCode = String(code || '').trim()
+    if (!nextId && !nextCode) return
+    if (
+      list.some(
+        (row) => (nextId && row.id === nextId) || (nextCode && row.code === nextCode),
+      )
+    ) {
+      return
+    }
+    list.push({ id: nextId, code: nextCode })
+  }
+  ;(workOrders || []).forEach((wo) => {
+    push(wo?.id || wo?.workOrderId, wo?.code || wo?.workOrderCode)
+  })
+  push(workOrderId, workOrderCode)
+  return list
+}
+
+function resolveReqList({ req, reqs } = {}) {
+  if (Array.isArray(reqs) && reqs.length) return reqs.filter(Boolean)
+  return req ? [req] : []
+}
+
+function resolveReqWorkOrderRefs(reqList = []) {
+  const merged = []
+  reqList.forEach((req) => {
+    resolveWorkOrderRefs({
+      workOrderId: req?.workOrderId,
+      workOrderCode: req?.workOrderCode,
+      workOrders: req?.workOrders,
+    }).forEach((ref) => {
+      if (
+        merged.some(
+          (row) => (ref.id && row.id === ref.id) || (ref.code && row.code === ref.code),
+        )
+      ) {
+        return
+      }
+      merged.push(ref)
+    })
+  })
+  return merged
+}
+
+function collectIssuedMap({ workOrderId, workOrderCode, workOrders, req, reqs } = {}) {
   const map = new Map()
+  const reqList = resolveReqList({ req, reqs })
+  const refs = resolveWorkOrderRefs({ workOrderId, workOrderCode, workOrders })
   ;(outboundState.orders || []).forEach((order) => {
     if (order.outboundType !== '领料出库') return
     if (!['已出库', '部分出库'].includes(order.status)) return
-    const hit = req
-      ? outboundMatchesReq(order, req)
-      : outboundMatchesWorkOrder(order, workOrderId, workOrderCode)
+    const hit = reqList.length
+      ? reqList.some((item) => outboundMatchesReq(order, item))
+      : refs.some((ref) => outboundMatchesWorkOrder(order, ref.id, ref.code))
     if (!hit) return
     ;(order.lineItems || []).forEach((line) => addIssued(map, line, order))
   })
   return map
+}
+
+function deductedQtyOfRefs(refs, itemCode) {
+  if (!refs.length) return 0
+  return round3(refs.reduce((sum, ref) => sum + deductedQtyOf(ref.id, ref.code, itemCode), 0))
+}
+
+function cutSettleQtyOfRefs(refs, itemCode, fallbackCode) {
+  const codes = [...new Set(refs.map((ref) => ref.code).filter(Boolean))]
+  if (!codes.length) return cutSettleQtyOf(fallbackCode, itemCode)
+  return round3(codes.reduce((sum, code) => sum + cutSettleQtyOf(code, itemCode), 0))
 }
 
 function deductedQtyOf(workOrderId, workOrderCode, itemCode) {
@@ -145,18 +206,25 @@ function occupiedReturnQty(returns, itemCode, fromWarehouse, excludeId) {
  * @param {object} opts
  * @param {string} [opts.workOrderId]
  * @param {string} [opts.workOrderCode]
+ * @param {object[]} [opts.workOrders] 多工单合并退料
  * @param {object} [opts.req] 原领料申请
+ * @param {object[]} [opts.reqs] 多张原领料申请合并退料
  * @param {object[]} [opts.returns] 已有退料单
  * @param {string} [opts.excludeReturnId]
  */
 export function listReturnableMaterialLines(opts = {}) {
   const issuedMap = collectIssuedMap(opts)
-  const workOrderCode = opts.workOrderCode || opts.req?.workOrderCode || ''
-  const workOrderId = opts.workOrderId || opts.req?.workOrderId || ''
+  const reqList = resolveReqList(opts)
+  const refs = reqList.length ? resolveReqWorkOrderRefs(reqList) : resolveWorkOrderRefs(opts)
+  const firstReq = reqList[0]
+  const workOrderCode = opts.workOrderCode || firstReq?.workOrderCode || refs[0]?.code || ''
+  const workOrderId = opts.workOrderId || firstReq?.workOrderId || refs[0]?.id || ''
   const rows = []
   issuedMap.forEach((item) => {
-    const deductedQty = deductedQtyOf(workOrderId, workOrderCode, item.itemCode)
-    const cutSettleQty = cutSettleQtyOf(workOrderCode, item.itemCode)
+    const deductedQty = refs.length
+      ? deductedQtyOfRefs(refs, item.itemCode)
+      : deductedQtyOf(workOrderId, workOrderCode, item.itemCode)
+    const cutSettleQty = cutSettleQtyOfRefs(refs, item.itemCode, workOrderCode)
     const returnedQty = occupiedReturnQty(
       opts.returns,
       item.itemCode,
@@ -183,13 +251,19 @@ export function listReturnableMaterialLines(opts = {}) {
 export function validateReturnLines(lines, returnableLines) {
   if (!lines?.length) return { ok: false, message: '请至少添加一条退料明细' }
   const map = new Map(
-    (returnableLines || []).map((r) => [`${r.itemCode}::${r.fromWarehouse}::${r.returnWarehouse}`, r]),
+    (returnableLines || []).map((r) => [`${r.itemCode}::${r.fromWarehouse}`, r]),
   )
   for (const line of lines) {
     const qty = num(line.returnQty)
     const name = line.itemName || line.itemCode
     if (!(qty > 0)) return { ok: false, message: `「${name}」退料数量须大于 0` }
-    const key = `${line.itemCode}::${line.fromWarehouse || ''}::${line.returnWarehouse || ''}`
+    if (!String(line.fromWarehouse || '').trim()) {
+      return { ok: false, message: `「${name}」缺少出库仓，无法退料` }
+    }
+    if (!String(line.returnWarehouse || '').trim()) {
+      return { ok: false, message: `「${name}」请选择退回仓库` }
+    }
+    const key = `${line.itemCode}::${line.fromWarehouse || ''}`
     const hit =
       map.get(key) ||
       (returnableLines || []).find((r) => r.itemCode === line.itemCode)

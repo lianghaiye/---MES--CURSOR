@@ -1,6 +1,7 @@
 /**
  * 生产退料申请（前端 Mock）
- * 审核通过后：有线边仓则生成退料出库；无线边仓则生成待入库的退料入库。
+ * 审核通过后：按出库仓+退回仓库生成退料出库（待出库），同时生成退料入库（待入库）。
+ * 仓管确认退料入库后，扣减线边仓、出库单记已出库，入库仓账面增加。
  */
 import { reactive, watch } from 'vue'
 import dayjs from 'dayjs'
@@ -15,7 +16,6 @@ import {
   appendOutboundOrder,
   getOutboundOrderById,
   outboundState,
-  resolveOutboundInitialStatus,
 } from '@/store/outboundStore'
 import { addInboundOrder } from '@/store/inboundOrderStore'
 import { OUTBOUND_SOURCE } from '@/mock/outboundOptions'
@@ -138,6 +138,16 @@ watch(
   { deep: true },
 )
 
+function summarizeReturnWarehouses(row) {
+  const names = []
+  ;(row?.lines || []).forEach((line) => {
+    const name = String(line.returnWarehouse || '').trim()
+    if (name && !names.includes(name)) names.push(name)
+  })
+  if (names.length) return names.join('、')
+  return String(row?.returnWarehouse || '').trim()
+}
+
 function enrich(row) {
   return {
     ...row,
@@ -145,6 +155,7 @@ function enrich(row) {
     auditStatus: row.auditStatus || MATERIAL_RETURN_AUDIT.PENDING,
     outboundStatus: row.outboundStatus || '—',
     inboundStatus: row.inboundStatus || '—',
+    returnWarehouse: summarizeReturnWarehouses(row),
   }
 }
 
@@ -206,32 +217,20 @@ function groupReturnLinesByWarehouse(record) {
   return [...groups.values()]
 }
 
-function createOutboundForReturn(record) {
+function createDocsAfterApprove(record) {
   const groups = groupReturnLinesByWarehouse(record)
   if (!groups.length) return { ok: false, message: '请至少添加一条退料明细' }
   const orders = []
+  const inbounds = []
   for (const group of groups) {
-    if (!group.fromWh) return { ok: false, message: '请选择退料出库仓（线边仓）' }
+    if (!group.fromWh) {
+      return { ok: false, message: '退料明细缺少出库仓，无法生成退料出库单' }
+    }
     if (!group.returnWh) return { ok: false, message: '请选择退回仓库' }
-    const lineItems = group.lines.map((line) => ({
-      itemCode: line.itemCode,
-      itemName: line.itemName,
-      itemType: '物料',
-      specModel: line.specModel,
-      material: line.material,
-      drawingNo: line.drawingNo,
-      shipQty: line.returnQty,
-      applyQty: line.returnQty,
-      unit: line.unit || '件',
-      shipWarehouse: group.fromWh,
-      lineSource: '生产退料',
-      sourceDocNo: record.returnNo,
-      workOrderNo: record.workOrderCode || '',
-    }))
-    const result = appendOutboundOrder({
+    const outboundResult = appendOutboundOrder({
       id: `ob-mret-${Date.now()}-${orders.length}`,
       outboundType: '退料出库',
-      status: resolveOutboundInitialStatus('退料出库'),
+      status: '待出库',
       handler: record.applicant || '管理员',
       creator: record.applicant || '管理员',
       warehouse: group.fromWh,
@@ -246,62 +245,74 @@ function createOutboundForReturn(record) {
       workOrders: record.workOrders || [],
       remark: record.reason ? `生产退料：${record.reason}` : `生产退料（${record.returnNo}）`,
       sourceChannel: OUTBOUND_SOURCE.BUSINESS,
-      lineItems,
+      lineItems: group.lines.map((line) => ({
+        itemCode: line.itemCode,
+        itemName: line.itemName,
+        itemType: '物料',
+        specModel: line.specModel,
+        material: line.material,
+        drawingNo: line.drawingNo,
+        shipQty: line.returnQty,
+        applyQty: line.returnQty,
+        unit: line.unit || '件',
+        shipWarehouse: group.fromWh,
+        returnWarehouse: group.returnWh,
+        lineSource: '生产退料',
+        sourceDocNo: record.returnNo,
+        workOrderNo: record.workOrderCode || '',
+        materialReturnLineId: line.id,
+      })),
     })
-    if (!result.ok) return result
-    orders.push(result.order)
-  }
-  return { ok: true, orders, order: orders[0] }
-}
-
-function createPendingInboundForReturn(record) {
-  const groups = groupReturnLinesByWarehouse(record)
-  if (!groups.length) return { ok: false, message: '请至少添加一条退料明细' }
-  const inbounds = []
-  for (const group of groups) {
-    if (!group.returnWh) return { ok: false, message: '请选择退回仓库' }
+    if (!outboundResult.ok) return outboundResult
+    const outbound = outboundResult.order
     const inbound = addInboundOrder({
       inboundType: '退料入库',
       status: '待入库',
       warehouse: group.returnWh,
+      fromWarehouse: group.fromWh,
       itemType: '物料',
       sourceOrderNo: record.returnNo,
       sourceType: '生产退料',
+      outboundOrderId: outbound.id,
+      outboundDocNo: outbound.docNo,
       handler: record.applicant || '管理员',
       creator: record.applicant || '管理员',
       remark: record.reason ? `生产退料：${record.reason}` : `生产退料（${record.returnNo}）`,
       materialReturnId: record.id,
       materialReturnNo: record.returnNo,
-      lineItems: group.lines.map((line) => ({
-        itemCode: line.itemCode,
-        itemName: line.itemName,
-        specModel: line.specModel,
-        material: line.material,
-        drawingNo: line.drawingNo,
-        qty: line.returnQty,
-        unit: line.unit || '件',
-        warehouse: group.returnWh,
-        sourceDocNo: record.returnNo,
-        lineSource: '生产',
-      })),
+      lineItems: group.lines.map((line) => {
+        const outboundLine = (outbound.lineItems || []).find(
+          (row) => row.materialReturnLineId === line.id,
+        )
+        return {
+          itemCode: line.itemCode,
+          itemName: line.itemName,
+          specModel: line.specModel,
+          material: line.material,
+          drawingNo: line.drawingNo,
+          qty: line.returnQty,
+          unit: line.unit || '件',
+          warehouse: group.returnWh,
+          fromWarehouse: group.fromWh,
+          sourceDocNo: record.returnNo,
+          lineSource: '生产',
+          materialReturnLineId: line.id,
+          outboundLineId: outboundLine?.id || '',
+        }
+      }),
     })
+    outbound.inboundOrderId = inbound.id
+    outbound.inboundDocNo = inbound.docNo
+    orders.push(outbound)
     inbounds.push(inbound)
   }
-  return { ok: true, inbound: inbounds[0], inbounds }
-}
-
-function createDocsAfterApprove(record) {
-  if (String(record.fromWarehouse || '').trim()) {
-    const outboundResult = createOutboundForReturn(record)
-    if (!outboundResult.ok) return outboundResult
-    applyOutboundRefs(record, outboundResult.orders)
-    return outboundResult
-  }
-  const inboundResult = createPendingInboundForReturn(record)
-  if (!inboundResult.ok) return inboundResult
-  applyInboundRefs(record, inboundResult.inbounds || [inboundResult.inbound])
-  record.outboundStatus = '无需出库'
-  return inboundResult
+  applyOutboundRefs(record, orders)
+  applyInboundRefs(record, inbounds)
+  record.outboundStatus = orders.every((o) => o.status === '待出库')
+    ? '待出库'
+    : orders[0]?.status || '待出库'
+  record.inboundStatus = '待入库'
+  return { ok: true, orders, order: orders[0], inbounds, inbound: inbounds[0] }
 }
 
 export function submitMaterialReturn(payload) {
@@ -309,12 +320,13 @@ export function submitMaterialReturn(payload) {
   const returnable = listReturnableMaterialLines({
     workOrderId: payload.workOrderId,
     workOrderCode: payload.workOrderCode,
+    workOrders: payload.workOrders,
     req: payload.req,
+    reqs: payload.reqs,
     returns: materialReturnState.items,
   })
   const check = validateReturnLines(lines, returnable)
   if (!check.ok) return check
-  if (!payload.returnWarehouse) return { ok: false, message: '请选择退回仓库' }
 
   const autoApprove = isAutoApproveEnabled(AUTO_APPROVE_TYPES.MATERIAL_RETURN)
   const record = {
@@ -328,7 +340,7 @@ export function submitMaterialReturn(payload) {
     materialReqNo: payload.materialReqNo || payload.req?.reqNo || '',
     workshop: payload.workshop || '',
     fromWarehouse: payload.fromWarehouse || lines[0]?.fromWarehouse || '',
-    returnWarehouse: payload.returnWarehouse,
+    returnWarehouse: summarizeReturnWarehouses({ lines }),
     reason: payload.reason || '',
     remark: payload.remark || '',
     lineCount: lines.length,
@@ -402,7 +414,46 @@ export function syncMaterialReturnOnOutboundConfirm(order, inboundOrder) {
   if (statuses.length && statuses.every((s) => s === '已出库')) row.outboundStatus = '已出库'
   else if (statuses.some((s) => s === '已出库' || s === '部分出库')) row.outboundStatus = '部分出库'
   else row.outboundStatus = (getOutboundOrderById(order.id) || order).status || '已出库'
-  if (inboundOrder) applyInboundRef(row, inboundOrder)
+  const inbounds = (Array.isArray(inboundOrder) ? inboundOrder : [inboundOrder]).filter(Boolean)
+  if (inbounds.length) applyInboundRefs(row, inbounds)
+  return enrich(row)
+}
+
+export function syncMaterialReturnOnInboundConfirm(inbound, outbound) {
+  const row = materialReturnState.items.find(
+    (r) =>
+      r.id === inbound?.materialReturnId ||
+      r.returnNo === inbound?.materialReturnNo ||
+      r.id === outbound?.materialReturnId ||
+      r.returnNo === outbound?.materialReturnNo,
+  )
+  if (!row) return null
+  const relatedOut = (row.outboundOrders || [])
+    .map((ref) => getOutboundOrderById(ref.id) || ref)
+    .filter(Boolean)
+  const outStatuses = relatedOut.map((o) => o.status || '')
+  if (outStatuses.length && outStatuses.every((s) => s === '已出库')) row.outboundStatus = '已出库'
+  else if (outStatuses.some((s) => s === '已出库' || s === '部分出库')) row.outboundStatus = '部分出库'
+  else if (outbound?.status) row.outboundStatus = outbound.status
+
+  const { inboundOrderState } = require('@/store/inboundOrderStore')
+  const relatedIn = (inboundOrderState.orders || []).filter(
+    (o) => o.materialReturnId === row.id || o.materialReturnNo === row.returnNo,
+  )
+  if (relatedIn.length) {
+    row.inboundId = row.inboundId || relatedIn[0].id
+    row.inboundDocNo = relatedIn.map((o) => o.docNo).filter(Boolean).join('、')
+    row.inboundStatus = relatedIn.every((o) => o.status === '已入库')
+      ? '已入库'
+      : relatedIn.some((o) => o.status === '已入库' || o.status === '部分入库')
+        ? '部分入库'
+        : relatedIn[0].status || '待入库'
+  }
+  if (outbound) {
+    row.outboundOrders = (row.outboundOrders || []).map((ref) =>
+      ref.id === outbound.id ? { ...ref, status: outbound.status } : ref,
+    )
+  }
   return enrich(row)
 }
 

@@ -823,7 +823,7 @@ const isLineSideTransferOutbound = computed(
 )
 const relatedInboundEmptyText = computed(() =>
   isMaterialReturnOutbound.value
-    ? '暂无退回仓入库单（确认出库后生成）'
+    ? '暂无退回仓入库单'
     : '暂无领入仓入库单（确认出库后生成）',
 )
 const isPurchaseReturnOutbound = computed(() => record.value?.outboundType === '采购退货')
