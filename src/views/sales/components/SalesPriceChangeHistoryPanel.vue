@@ -58,7 +58,7 @@
           :data-source="record.lines || []"
           :pagination="false"
           :row-class-name="(line) => (line.cancelled ? 'line-cancelled' : '')"
-          :scroll="{ x: 1960 }"
+          :scroll="{ x: 2260 }"
         >
           <template #bodyCell="{ column, record: line }">
             <template v-if="column.key === 'productName'">
@@ -113,6 +113,17 @@
             <template v-else-if="column.key === 'deltaAmountInTax'">
               <span :class="deltaClass(line.deltaAmountInTax)">
                 {{ formatPriceChangeMoney(line.deltaAmountInTax) }}
+              </span>
+            </template>
+            <template v-else-if="column.dataIndex === 'oldSupplementDesc'">
+              {{ displayLineText(line.oldSupplementDesc) }}
+            </template>
+            <template v-else-if="column.key === 'newSupplementDesc'">
+              <span
+                :class="{ 'cell-changed': supplementChanged(line) }"
+                :title="displayLineText(line.newSupplementDesc)"
+              >
+                {{ displayLineText(line.newSupplementDesc) }}
               </span>
             </template>
             <template v-else>
@@ -204,6 +215,8 @@ const lineColumns = [
   { title: '新行优惠', key: 'newLineDiscountAmount', width: 100, align: 'right' },
   { title: '差额（不含税）', key: 'deltaAmountExTax', width: 118, align: 'right' },
   { title: '差额（含税）', key: 'deltaAmountInTax', width: 110, align: 'right' },
+  { title: '原补充说明', dataIndex: 'oldSupplementDesc', width: 140, ellipsis: true },
+  { title: '新补充说明', key: 'newSupplementDesc', width: 160, ellipsis: true },
 ]
 
 function headerDiffs(record) {
@@ -212,6 +225,15 @@ function headerDiffs(record) {
 
 function numChanged(a, b) {
   return Math.abs((Number(a) || 0) - (Number(b) || 0)) > 1e-9
+}
+
+function displayLineText(value) {
+  const text = String(value || '').trim()
+  return text || '—'
+}
+
+function supplementChanged(row) {
+  return String(row?.newSupplementDesc || '').trim() !== String(row?.oldSupplementDesc || '').trim()
 }
 
 function customerDisplay(record) {

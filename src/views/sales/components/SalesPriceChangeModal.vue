@@ -42,7 +42,7 @@
           type="warning"
           show-icon
           class="pending-alert"
-          message="待审核：通过后将回写基本信息与销售明细（数量、交期、税率、单价、折扣、取消行）。后续发货按变更后数量与单价计算。"
+          message="待审核：通过后将回写基本信息与销售明细（数量、交期、税率、单价、折扣、补充说明、取消行）。后续发货按变更后数量与单价计算。"
         />
 
         <div class="section-block reason-block">
@@ -481,6 +481,27 @@
                   {{ formatPriceChangeMoney(record.deltaAmountInTax) }}
                 </span>
               </template>
+              <template v-else-if="column.dataIndex === 'oldSupplementDesc'">
+                {{ displayLineText(record.oldSupplementDesc) }}
+              </template>
+              <template v-else-if="column.key === 'newSupplementDesc'">
+                <div
+                  v-if="!isLocked && !record.cancelled"
+                  :class="{ 'cell-changed': supplementChanged(record) }"
+                >
+                  <SalesLineLongTextCell
+                    :value="record.newSupplementDesc"
+                    @edit="openSupplementEdit(record)"
+                  />
+                </div>
+                <span
+                  v-else
+                  :class="{ 'cell-changed': supplementChanged(record) }"
+                  :title="displayLineText(record.newSupplementDesc)"
+                >
+                  {{ displayLineText(record.newSupplementDesc) }}
+                </span>
+              </template>
               <template v-else-if="column.key === 'action'">
                 <template v-if="isLocked">
                   <a-tag v-if="record.cancelled" color="default">已取消</a-tag>
@@ -561,6 +582,27 @@
       </template>
     </template>
   </FormCreateShell>
+
+  <a-modal
+    v-model:open="supplementEdit.open"
+    title="编辑补充说明"
+    :width="720"
+    :mask-closable="false"
+    destroy-on-close
+    @cancel="supplementEdit.open = false"
+  >
+    <a-textarea
+      v-model:value="supplementEdit.draft"
+      :rows="8"
+      placeholder="请输入补充说明"
+      show-count
+      :maxlength="5000"
+    />
+    <template #footer>
+      <a-button @click="supplementEdit.open = false">取消</a-button>
+      <a-button type="primary" @click="confirmSupplementEdit">确定</a-button>
+    </template>
+  </a-modal>
 </template>
 
 <script>
@@ -599,6 +641,7 @@ import {
   snapshotOrderChangeHeader,
   summarizePriceChangeLines,
 } from '@/utils/salesPriceChange'
+import SalesLineLongTextCell from './SalesLineLongTextCell.vue'
 import {
   approveSalesPriceChange,
   canApplySalesPriceChange,
@@ -635,7 +678,11 @@ const FieldChangeHint = defineComponent({
   setup(props) {
     return () => {
       if (!props.diff) return null
-      return h('div', { class: 'field-change-hint' }, `原${props.diff.label}：${props.diff.oldValue}`)
+      return h(
+        'div',
+        { class: 'field-change-hint' },
+        `原${props.diff.label}：${props.diff.oldValue}`,
+      )
     }
   },
 })
@@ -823,6 +870,58 @@ function priceInChanged(row) {
   return numChanged(row?.newUnitPriceInTax, row?.oldUnitPriceInTax)
 }
 
+function displayLineText(value) {
+  const text = String(value || '').trim()
+  return text || '—'
+}
+
+function supplementChanged(row) {
+  return String(row?.newSupplementDesc || '').trim() !== String(row?.oldSupplementDesc || '').trim()
+}
+
+const supplementEdit = reactive({
+  open: false,
+  record: null,
+  draft: '',
+})
+
+function openSupplementEdit(record) {
+  supplementEdit.record = record
+  supplementEdit.draft = record?.newSupplementDesc || ''
+  supplementEdit.open = true
+}
+
+function confirmSupplementEdit() {
+  if (supplementEdit.record) {
+    supplementEdit.record.newSupplementDesc = supplementEdit.draft || ''
+  }
+  supplementEdit.open = false
+}
+
+function hydrateSupplementFromOrder(row, order) {
+  const hasOld = row?.oldSupplementDesc != null
+  const hasNew = row?.newSupplementDesc != null
+  if (hasOld || hasNew) {
+    return {
+      ...row,
+      oldSupplementDesc: hasOld
+        ? String(row.oldSupplementDesc || '')
+        : String(row.supplementDesc || ''),
+      newSupplementDesc: hasNew
+        ? String(row.newSupplementDesc || '')
+        : hasOld
+          ? String(row.oldSupplementDesc || '')
+          : String(row.supplementDesc || ''),
+    }
+  }
+  if (props.readOnly || !order) {
+    return { ...row, oldSupplementDesc: '', newSupplementDesc: '' }
+  }
+  const line = (order.lineItems || []).find((item) => item.id === row.salesLineId)
+  const fallback = String(line?.supplementDesc || '')
+  return { ...row, oldSupplementDesc: fallback, newSupplementDesc: fallback }
+}
+
 const moneyKeys = new Set([
   'oldUnitPriceExTax',
   'oldUnitPriceInTax',
@@ -883,6 +982,8 @@ const allColumns = [
   { title: '新行优惠', key: 'newLineDiscountAmount', width: 100, align: 'right' },
   { title: '差额（不含税）', key: 'deltaAmountExTax', width: 118, align: 'right' },
   { title: '差额（含税）', key: 'deltaAmountInTax', width: 110, align: 'right' },
+  { title: '原补充说明', dataIndex: 'oldSupplementDesc', width: 140, ellipsis: true },
+  { title: '新补充说明', key: 'newSupplementDesc', width: 160 },
   { title: '操作', key: 'action', width: 88, align: 'center', fixed: 'right' },
 ]
 
@@ -959,7 +1060,9 @@ function loadFromPending(change, order) {
   form.oldCustomerName = String(form.headerOld.customerName || '').trim()
   form.newCustomerName = String(form.header.customerName || form.oldCustomerName).trim()
   taxModeExcluding.value = change.taxModeExcluding !== false
-  form.lines = attachDiscountPercent(change.lines || [])
+  form.lines = attachDiscountPercent(
+    (change.lines || []).map((row) => hydrateSupplementFromOrder(row, order)),
+  )
 }
 
 function hydrateForm() {
@@ -1452,6 +1555,11 @@ function handleReject() {
 
 .price-change-table {
   :deep(.line-editor.cell-changed .ant-input-number-input) {
+    color: #cf1322;
+    font-weight: 600;
+  }
+
+  :deep(.cell-changed .preview) {
     color: #cf1322;
     font-weight: 600;
   }

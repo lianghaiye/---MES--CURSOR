@@ -177,7 +177,12 @@ export function listOrderChangeCompareRows(record) {
       )
     }
     if (numDiffer(line.newQty, line.oldQty)) {
-      push('qty', '数量', formatQtyUnit(line.oldQty, line.unit), formatQtyUnit(line.newQty, line.unit))
+      push(
+        'qty',
+        '数量',
+        formatQtyUnit(line.oldQty, line.unit),
+        formatQtyUnit(line.newQty, line.unit),
+      )
     }
     if (scalarDiffer(line.newDeliveryDate, line.oldDeliveryDate)) {
       push('delivery', '交货日期', line.oldDeliveryDate || '—', line.newDeliveryDate || '—')
@@ -207,6 +212,16 @@ export function listOrderChangeCompareRows(record) {
         '折扣',
         formatPriceChangeDiscount(line.oldLineDiscountRate),
         formatPriceChangeDiscount(line.newLineDiscountRate),
+      )
+    }
+    if (
+      String(line.newSupplementDesc || '').trim() !== String(line.oldSupplementDesc || '').trim()
+    ) {
+      push(
+        'supplement',
+        '补充说明',
+        String(line.oldSupplementDesc || '').trim() || '—',
+        String(line.newSupplementDesc || '').trim() || '—',
       )
     }
   })
@@ -307,6 +322,9 @@ export function isPriceChangeLineChanged(row) {
   if (!row) return false
   if (Boolean(row.cancelled) !== Boolean(row.oldCancelled)) return true
   if (String(row.newDeliveryDate || '') !== String(row.oldDeliveryDate || '')) return true
+  if (String(row.newSupplementDesc || '').trim() !== String(row.oldSupplementDesc || '').trim()) {
+    return true
+  }
   const checks = [
     [row.newUnitPriceExTax, row.oldUnitPriceExTax],
     [row.newUnitPriceInTax, row.oldUnitPriceInTax],
@@ -345,6 +363,8 @@ export function buildPriceChangeDraftLines(order) {
         appliedShipQty,
         oldDeliveryDate: deliveryDate,
         newDeliveryDate: deliveryDate,
+        oldSupplementDesc: String(line.supplementDesc || ''),
+        newSupplementDesc: String(line.supplementDesc || ''),
         oldTaxRate: taxRate,
         newTaxRate: taxRate,
         taxRate,
@@ -450,6 +470,10 @@ export function normalizePriceChangeLine(row, taxModeExcluding = true) {
   if (next.taxRate == null || next.taxRate === '') next.taxRate = next.newTaxRate
   if (next.oldDeliveryDate == null) next.oldDeliveryDate = next.deliveryDate || ''
   if (next.newDeliveryDate == null) next.newDeliveryDate = next.deliveryDate || next.oldDeliveryDate
+  if (next.oldSupplementDesc == null) next.oldSupplementDesc = next.supplementDesc || ''
+  if (next.newSupplementDesc == null) {
+    next.newSupplementDesc = next.oldSupplementDesc
+  }
   if (next.oldCancelled == null) next.oldCancelled = false
   if (next.cancelled == null) next.cancelled = false
   if (next.appliedShipQty == null) next.appliedShipQty = 0

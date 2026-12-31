@@ -1,7 +1,7 @@
 /**
  * 订单变更「全字段改动」演示：
  * - 基本信息 ORDER_CHANGE_HEADER_KEYS 每一项原/新都不同 → 详情橙色「原→新」
- * - 明细数量/交期/税率/单价/折扣均改动，另有一行取消 → 原/新列对照
+ * - 明细数量/交期/税率/单价/折扣/补充说明均改动，另有一行取消 → 原/新列对照
  * 变更单状态：待审核（销售单列表展示为「变更中」）
  */
 import dayjs from 'dayjs'
@@ -99,6 +99,7 @@ export function buildSalesOrderChangeFullDiffDemoSalesOrder() {
         totalPriceExTax: 17000,
         totalPriceInTax: 19210,
         deliveryDate: '2026-12-10',
+        supplementDesc: '变更前：泵体防腐涂装',
         deliveryMode: '整件',
         businessType: '自产销售',
       }),
@@ -120,6 +121,7 @@ export function buildSalesOrderChangeFullDiffDemoSalesOrder() {
         totalPriceExTax: 12000,
         totalPriceInTax: 13560,
         deliveryDate: '2026-12-12',
+        supplementDesc: '电机接线盒防水',
         deliveryMode: '整件',
         businessType: '自产销售',
       }),
@@ -143,7 +145,7 @@ export function buildSalesOrderChangeFullDiffDemoPriceChange() {
     headerNew: snapshotOrderChangeHeader(HEADER_NEW),
     taxModeExcluding: true,
     lines: [
-      // 行1：数量/交期/税率/单价/折扣全部改动
+      // 行1：数量/交期/税率/单价/折扣/补充说明全部改动
       {
         salesLineId: SALES_ORDER_CHANGE_FULL_DIFF_DEMO.linePump,
         productCode: 'CP2610004',
@@ -157,6 +159,8 @@ export function buildSalesOrderChangeFullDiffDemoPriceChange() {
         appliedShipQty: 0,
         oldDeliveryDate: '2026-12-10',
         newDeliveryDate: '2026-12-20',
+        oldSupplementDesc: '变更前：泵体防腐涂装',
+        newSupplementDesc: '变更后：泵体防腐涂装并加装防护罩',
         oldTaxRate: 13,
         newTaxRate: 9,
         taxRate: 9,
@@ -184,6 +188,8 @@ export function buildSalesOrderChangeFullDiffDemoPriceChange() {
         appliedShipQty: 0,
         oldDeliveryDate: '2026-12-12',
         newDeliveryDate: '2026-12-12',
+        oldSupplementDesc: '电机接线盒防水',
+        newSupplementDesc: '电机接线盒防水',
         oldTaxRate: 13,
         newTaxRate: 13,
         taxRate: 13,

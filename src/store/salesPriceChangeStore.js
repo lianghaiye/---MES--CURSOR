@@ -510,6 +510,9 @@ function applyApprovedPrices(change) {
     if (row.newDeliveryDate != null) {
       line.deliveryDate = String(row.newDeliveryDate || '').slice(0, 10)
     }
+    if (row.newSupplementDesc != null) {
+      line.supplementDesc = String(row.newSupplementDesc || '')
+    }
     if (row.newTaxRate != null && row.newTaxRate !== '') {
       line.taxRate = Number(row.newTaxRate) || 0
     }
