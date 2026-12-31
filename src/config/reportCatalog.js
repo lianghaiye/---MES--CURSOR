@@ -80,6 +80,16 @@ export const REPORT_CATALOG = [
     desc: '按工单汇总物料消耗（库存扣减）与物料成本、参与工人数与人工成本（工时工资），并给出成本合计。',
   },
   {
+    key: 'work-order-material-cost',
+    title: '工单用料核对表',
+    group: 'production',
+    groupLabel: '生产报表',
+    path: '/report/work-order-material-cost',
+    question: '这张工单计划用料和实际确认耗用差多少？',
+    timeFieldLabel: '计划日期',
+    desc: '按已执行工单核对 EBOM 计划用量与已确认实耗。待下发、已下发未执行的工单不进入本表。计划日期展示开工日与完工日。系统核对中表示工单还有未完成事项：未完工、仍有余料，或扣减/退料/下料结算尚未确认；全部完成后为系统核对完成。计划金额优先取批次金额。',
+  },
+  {
     key: 'purchase-order-exec',
     title: '采购订单执行表',
     group: 'procurement',

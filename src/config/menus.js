@@ -16,8 +16,6 @@ export const topModules = [
   { key: 'engineering-change', label: '工程变更', path: '/engineering-change/ecn-list' },
   { key: 'after-sales', label: '售后管理', path: '/after-sales' },
   { key: 'industrial-id', label: '工业标识', path: '/industrial-id' },
-  { key: 'basic-config', label: '基础配置', path: '/basic-config' },
-  { key: 'system', label: '系统管理', path: '/system' },
 ]
 
 /**
@@ -28,6 +26,8 @@ export const moreModules = [
   { key: 'board', label: '看板管理', path: '/board/catalog' },
   { key: 'equipment', label: '设备管理', path: '/equipment/overview' },
   { key: 'report', label: '报表中心', path: '/report' },
+  { key: 'basic-config', label: '基础配置', path: '/basic-config' },
+  { key: 'system', label: '系统管理', path: '/system' },
 ]
 
 /** 各模块左侧子菜单 */
@@ -402,6 +402,11 @@ export const sideMenus = {
           label: '生产工单成本表',
           path: '/report/work-order-cost',
         },
+        {
+          key: 'work-order-material-cost',
+          label: '工单用料核对表',
+          path: '/report/work-order-material-cost',
+        },
       ],
     },
     {
@@ -755,6 +760,7 @@ export const routeTitles = {
   '/report/sales-order-cost': '销售订单成本表',
   '/report/work-order-progress': '工单进度表',
   '/report/work-order-cost': '生产工单成本表',
+  '/report/work-order-material-cost': '工单用料核对表',
   '/report/purchase-order-exec': '采购订单执行表',
   '/report/outsourcing-order-exec': '外协订单执行表',
   '/report/inventory-io-balance': '库存收发存表',

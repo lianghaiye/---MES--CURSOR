@@ -1,5 +1,5 @@
 import { reactive, watch } from 'vue'
-import { topModules } from '@/config/menus'
+import { moreModules, topModules } from '@/config/menus'
 
 const STORAGE_KEY = 'i_doms_system_dict_v6'
 const LEGACY_STORAGE_KEYS = [
@@ -15,9 +15,9 @@ export const DICT_STATUS = {
   DISABLED: '停用',
 }
 
-/** 所属模块选项（与顶栏业务模块对齐） */
-export const DICT_MODULE_OPTIONS = topModules
-  .filter((m) => m.key !== 'home')
+/** 所属模块选项（与顶栏业务模块对齐；看板/设备/报表不进字典模块） */
+export const DICT_MODULE_OPTIONS = [...topModules, ...moreModules]
+  .filter((m) => !['home', 'board', 'equipment', 'report'].includes(m.key))
   .map((m) => ({ label: m.label, value: m.label }))
 
 const BUILTIN_SEED = [

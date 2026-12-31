@@ -1839,6 +1839,18 @@ const routes = [
         meta: { title: '生产工单成本表' },
       },
       {
+        path: 'report/work-order-material-cost',
+        name: 'report-work-order-material-cost',
+        component: () => import('@/views/report/WorkOrderMaterialCostReportView.vue'),
+        meta: { title: '工单用料核对表' },
+      },
+      {
+        path: 'report/work-order-material-cost/:workOrderNo',
+        name: 'report-work-order-material-cost-detail',
+        component: () => import('@/views/report/WorkOrderMaterialCostDetailView.vue'),
+        meta: { title: '工单用料明细' },
+      },
+      {
         path: 'report/purchase-order-exec',
         name: 'report-purchase-order-exec',
         component: () => import('@/views/report/ReportQueryView.vue'),
